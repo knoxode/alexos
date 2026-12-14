@@ -24,6 +24,12 @@
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOK15SDpqlZl1jB6flTYJpTzOam4mavCmxKGhmwDZTIm powerskater3@gmail.com"
   ];
 
+  # Shared OpenCode server (paperclip on plex) access to the alexos hosts over
+  # WireGuard; private key is in Infisical /stacks/paperclip.
+  opencodeServerKeys = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBVTvGjW2Uwg2HEBUo8A7vIXMQBUJt0iMRxmn3EDjrys opencode-server@paperclip"
+  ];
+
   primaryExtraGroups =
     sharedExtraGroups
     ++ ["wheel"]
@@ -74,7 +80,7 @@ in {
         shell = pkgs.zsh;
         extraGroups = primaryExtraGroups;
         ignoreShellProgramCheck = true;
-        openssh.authorizedKeys.keys = sharedAuthorizedKeys;
+        openssh.authorizedKeys.keys = sharedAuthorizedKeys ++ opencodeServerKeys;
       };
       kuchikopi = {
         hashedPassword = "$6$VmLAW3ghkUab0nTH$PTKoixhdumNZV6zdZ0T8A7iwpfpanzwdF4fs2Ey08VPtViL/91hlfIIz2c7REKS9Zu09J6r7S1Wgqi8izDfcz.";
