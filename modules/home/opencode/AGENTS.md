@@ -56,6 +56,22 @@ Optimise for one CI run per coherent change, not one pull request per tiny fix.
 - Arm auto-merge where the repository supports it, but never auto-merge a
   `needs-approval` or `needs-visual-review` item.
 
+## Waiting on long jobs
+
+Long commands and agent runs should not sit in the foreground while nothing else
+happens. Start them in the background, write the job id down, and keep working.
+
+- Launch with `background: true`; a foreground command that runs for minutes will
+  be backgrounded anyway, and then the turn ends with nothing gained.
+- While it runs, take the next task that does not depend on its result: read the
+  following file, prepare the next dispatch, verify something independent, draft
+  the write-up.
+- Check it between tasks with short bounded polls, never a tight loop.
+- Report the result when it lands — including the failure. The job is not
+  "running" forever just because nobody looked.
+- End the turn only when nothing independent is left; the harness will resume the
+  session when a backgrounded command finishes.
+
 ## Approval and production
 
 Follow the repository `AGENTS.md`. Never merge to a production branch or deploy
