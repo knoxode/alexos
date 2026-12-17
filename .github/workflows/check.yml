@@ -211,6 +211,7 @@ jobs:
       # across runs even when only a fix commit (not flake.lock) changed.
       # all-matches is required to see main's cache for a fresh lock PR.
       - name: Restore nix store (prior lock-PR/merge builds warm this)
+        if: ${{ false }}
         uses: nix-community/cache-nix-action@v7
         with:
           primary-key: build-${{ matrix.host }}-v1-${{ hashFiles('flake.lock') }}
