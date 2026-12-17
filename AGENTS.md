@@ -122,6 +122,7 @@ See `docs/` for details:
 | Troubleshooting builds | `docs/operations/troubleshooting.md` |
 | Secrets management | `docs/operations/secrets.md` |
 | Monitor hotplug | `docs/operations/monitor-hotplug.md` |
+| Oxford University VPN | `docs/operations/oxford-vpn.md` |
 | CI / GitHub Actions | `docs/operations/ci.md` |
 | Ghostty config dump | `docs/reference/ghostty-config.md` |
 | Noctalia config dump | `docs/reference/noctalia-config.md` |
