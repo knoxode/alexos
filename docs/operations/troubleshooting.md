@@ -110,6 +110,37 @@ nixpkgs input did not move that day.
 | Config evaluates but doesn't build | Runtime dependency missing | Check `buildInputs` / `nativeBuildInputs` |
 | Hyprland reload breaks | Lua error in event handler | Check `~/.local/state/hypr/alexos.log` |
 | Home Manager switch fails | Option value changed type | Check option docs at <https://search.nixos.org/options> |
+| eduroam asks for a password on reconnect | A saved profile won autoconnect, or the profile was autoconnect-blocked | See [eduroam reconnects](#eduroam-reconnects) |
+
+### eduroam reconnects
+
+The managed `eduroam` profile (`modules/core/networkProfiles/eduroam.nix`)
+holds a system-owned password, filled from sops into the root-only runtime
+keyfile at boot, so no secret agent or desktop login is involved. It should
+rejoin unattended, before anyone logs in, and keeps retrying
+(`autoconnect-retries = 0`).
+
+The anonymous outer identity's year tag must match the RADIUS CA year
+(`__ox-2025__…` with the 2025 CA); a mismatch fails in about a second with
+EAP-FAILURE, which looks like a bad password but is not.
+
+```bash
+nmcli -f NAME,AUTOCONNECT,AUTOCONNECT-PRIORITY,FILENAME con show
+nmcli -f GENERAL.STATE,connection.autoconnect-retries,802-1x.password-flags con show eduroam   # flags 0
+```
+
+A profile saved by hand on the same SSID (priority 0) can compete with the
+managed one (priority 100). Once it is confirmed obsolete, turn off its
+autoconnect rather than deleting it, so it can be restored:
+
+```bash
+nmcli con mod "<old profile>" connection.autoconnect no
+```
+
+To test without a desktop agent, from a local console (never remotely over
+the Wi-Fi being tested): log out of the desktop, then
+`sudo systemctl restart NetworkManager` and check that `eduroam` reaches
+`activated` and `wg0` recovers (`ping 10.8.0.1`).
 
 ---
 

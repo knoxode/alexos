@@ -5,10 +5,16 @@
         id = "eduroam";
         type = "wifi";
         autoconnect = true;
-        # Beat any persisted legacy profile on this SSID (eduroam-old) in
-        # autoconnect arbitration: NM's most-recently-used default also keeps
-        # choosing the old profile whenever this profile's activation stalls.
-        autoconnect-priority = 10;
+        # Beat any saved test or legacy profile on this SSID in autoconnect
+        # arbitration: NM's most-recently-used default also keeps choosing
+        # the old profile whenever this profile's activation stalls. Profiles
+        # saved by hand default to 0; disable autoconnect on a confirmed
+        # obsolete one instead of deleting it (docs/operations).
+        autoconnect-priority = 100;
+        # Keep retrying unattended (0 = forever). The default of 4 leaves the
+        # profile autoconnect-blocked after a short outage, and the next
+        # attempt then needs a desktop login to unblock it.
+        autoconnect-retries = 0;
       };
 
       wifi = {
@@ -47,23 +53,24 @@
         # element is fine as a plain string.
         altsubject-matches = "DNS:radius.ox.ac.uk";
 
-        # password-flags=1: agent-owned - nm-file-secret-agent serves the
-        # sops secret file on D-Bus when NM asks for the password, so the
-        # keyfile itself holds no plaintext.
-        password-flags = 1;
+        # System-owned password (password-flags 0, the default): NM keeps it
+        # in the generated keyfile under /run/NetworkManager (root 0600,
+        # rebuilt each boot from sops), so (re)associations never ask a
+        # secret agent. An agent-owned password made every reconnect depend
+        # on a registered agent; without one NM prompted on the desktop or
+        # recorded "no secrets" and blocked autoconnect until a login.
+        password = "$EDUROAM_PASSWORD";
       };
 
       ipv4.method = "auto";
       ipv6.method = "auto";
     };
 
-    secrets.entries = [
-      {
-        matchId = "eduroam";
-        matchSetting = "802-1x";
-        key = "password";
-        file = config.sops.secrets."eduroam/password".path;
-      }
-    ];
+    # ensureProfiles substitutes $EDUROAM_PASSWORD from this root-only file.
+    environmentFiles = [config.sops.templates."eduroam.env".path];
   };
+
+  sops.templates."eduroam.env".content = ''
+    EDUROAM_PASSWORD=${config.sops.placeholder."eduroam/password"}
+  '';
 }
