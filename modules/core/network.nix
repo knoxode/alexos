@@ -24,6 +24,7 @@
 in {
   imports = [
     ./networkProfiles/eduroam.nix
+    ./networkProfiles/oxford-vpn.nix
   ];
 
   systemd.network.wait-online.enable = false;
