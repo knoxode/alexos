@@ -43,7 +43,10 @@ in {
 
       vpn = {
         service-type = "org.freedesktop.NetworkManager.openconnect";
-        gateway = "vpn.ox.ac.uk";
+        # The SSO (SAML) login only exists on the /cisco-browser group URL.
+        # Bare vpn.ox.ac.uk answers openconnect's XML POST with 404 and falls
+        # back to a username/password form (seen on reuby, OXF-205).
+        gateway = "vpn.ox.ac.uk/cisco-browser";
         protocol = "anyconnect";
         # SSO/SAML (and MFA) happen in the plugin's browser step each
         # session; nothing is stored.
