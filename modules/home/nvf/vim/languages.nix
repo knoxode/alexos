@@ -1,10 +1,25 @@
 {
+  lib,
   pkgs,
   repoRoot,
   ...
-}: {
+}: let
+  nextflowLanguageServer = pkgs.fetchurl {
+    url = "https://github.com/nextflow-io/language-server/releases/download/v26.04.5/language-server-all.jar";
+    hash = "sha256-fB9Uq7RRMKanyh891dfI+RS0GdNo11kylBJLVkVdzMo=";
+  };
+in {
   programs.nvf = {
     settings.vim = {
+      filetype = {
+        extension.nf = "nextflow";
+        filename."nextflow.config" = "nextflow";
+        pattern.".*%.config" = lib.generators.mkLuaInline ''
+          function(path)
+            if vim.fs.root(path, "nextflow.config") then return "nextflow" end
+          end
+        '';
+      };
       spellcheck = {
         enable = true;
         languages = ["en"];
@@ -62,6 +77,22 @@
         nvim-docs-view.enable = true;
         servers = {
           harper.enable = true;
+          nextflow = {
+            enable = true;
+            cmd = [
+              "${pkgs.jdk21_headless}/bin/java"
+              "-jar"
+              "${nextflowLanguageServer}"
+            ];
+            filetypes = ["nextflow"];
+            root_markers = ["nextflow.config" ".git"];
+            # The 26.04 server initializes indexing after receiving these settings.
+            settings.nextflow.files.exclude = [
+              ".git"
+              ".nf-test"
+              "work"
+            ];
+          };
           lua-language-server = {
             settings = {
               Lua = {
