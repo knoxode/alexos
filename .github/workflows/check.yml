@@ -93,24 +93,19 @@ jobs:
           extra-conf: |
             download-attempts = 10
 
+      # The checks themselves live in scripts/preflight.sh, so a local
+      # `scripts/preflight.sh all` runs exactly what CI runs.
       - name: Check Nix formatting
-        run: nix fmt -- --check $(git ls-files '*.nix')
+        run: bash scripts/preflight.sh fmt
 
       - name: Shellcheck scripts
-        run: |
-          nix run nixpkgs#shellcheck -- \
-            modules/core/auto-update.sh \
-            modules/core/wifi-powersave.sh \
-            modules/core/wifi-powersave.test.sh \
-            modules/core/wireguard-dispatcher.sh \
-            modules/core/wireguard-endpoint.sh \
-            modules/home/harper-shared-dict.sh
+        run: bash scripts/preflight.sh shellcheck
 
       - name: Test Wi-Fi powersave policy
-        run: bash modules/core/wifi-powersave.test.sh
+        run: bash scripts/preflight.sh wifi-test
 
       - name: Check for unused bindings
-        run: nix run nixpkgs#deadnix -- --fail .
+        run: bash scripts/preflight.sh deadnix
 
   eval:
     name: Evaluate ${{ matrix.host }}
@@ -149,9 +144,7 @@ jobs:
       # Eval stops at the derivation path: proves the config still evaluates,
       # realizes nothing.
       - name: Evaluate ${{ matrix.host }} closure (derivation only, no build)
-        run: |
-          nix eval \
-            ".#nixosConfigurations.${{ matrix.host }}.config.system.build.toplevel.drvPath"
+        run: bash scripts/preflight.sh eval "${{ matrix.host }}"
 
   eval-gate:
     name: Evaluate gate

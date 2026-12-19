@@ -32,9 +32,10 @@
     # ~/.hermes/SOUL.md on every rebuild, so change it here, never live.
     hermesHomeFiles."SOUL.md" = ./hermes/SOUL.md;
 
+    # No uv: Hermes' own Python (HERMES_PYTHON) covers scripting, and plain
+    # `uv run` fails on NixOS. Re-add it if a real need shows up.
     extraPackages = with pkgs; [
       git
-      uv
     ];
 
     settings = {
