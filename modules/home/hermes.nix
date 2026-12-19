@@ -20,6 +20,14 @@
     # The secret is declared in modules/core/sops/hermes.nix, owned by this user.
     authFile = osConfig.sops.secrets."hermes/auth.json".path;
 
+    # Env-var secrets (e.g. DISCORD_BOT_TOKEN), rendered by a sops template in
+    # modules/core/sops/hermes.nix. A runtime path, so nothing enters the store.
+    environmentFiles = [osConfig.sops.templates."hermes-env".path];
+
+    # Non-secret env vars (written to ~/.hermes/.env). Discord user IDs allowed to
+    # talk to the bot; the token is in sops (modules/core/sops/hermes.nix).
+    environment.DISCORD_ALLOWED_USERS = "525709473201913866";
+
     # The repo copy is the source of truth. Activation copies it over
     # ~/.hermes/SOUL.md on every rebuild, so change it here, never live.
     hermesHomeFiles."SOUL.md" = ./hermes/SOUL.md;
