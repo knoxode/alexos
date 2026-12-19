@@ -23,6 +23,8 @@
       bash-language-server
       brightnessctl
       cifs-utils
+      codex
+      claude-code
       ddcutil
       direnv
       discord-canary
