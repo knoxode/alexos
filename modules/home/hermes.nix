@@ -1,0 +1,49 @@
+{
+  inputs,
+  osConfig,
+  pkgs,
+  ...
+}: {
+  imports = [inputs.hermes-agent.homeManagerModules.default];
+
+  # The hermes CLI on PATH, with HERMES_HOME (~/.hermes) exported to shells.
+  programs.hermes-agent.enable = true;
+
+  services.hermes-agent = {
+    enable = true;
+
+    # User-level gateway (systemd --user). It also serves the webapp; open it
+    # with `hermes webapp`, which signs the browser in with a one-use link.
+    gateway.enable = true;
+
+    # Seeds ~/.hermes/auth.json on first activation (preserved across rebuilds).
+    # The secret is declared in modules/core/sops/hermes.nix, owned by this user.
+    authFile = osConfig.sops.secrets."hermes/auth.json".path;
+
+    # The repo copy is the source of truth. Activation copies it over
+    # ~/.hermes/SOUL.md on every rebuild, so change it here, never live.
+    hermesHomeFiles."SOUL.md" = ./hermes/SOUL.md;
+
+    extraPackages = with pkgs; [
+      git
+      uv
+    ];
+
+    settings = {
+      model = {
+        provider = "anthropic";
+        default = "claude-sonnet-5-5";
+      };
+      toolsets = ["all"];
+      memory = {
+        memory_enabled = true;
+        user_profile_enabled = true;
+      };
+      webapp = {
+        enabled = true;
+        host = "127.0.0.1";
+        port = 9120;
+      };
+    };
+  };
+}

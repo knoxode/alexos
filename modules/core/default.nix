@@ -1,5 +1,6 @@
-{...}: {
+{inputs, ...}: {
   imports = [
+    (inputs.import-tree ./sops)
     ./host.nix
     ./avahi.nix
     ./auto-update.nix
@@ -23,7 +24,6 @@
     ./programs.nix
     ./rgb.nix
     ./security.nix
-    ./sops.nix
     ./spicetify.nix
     ./steam.nix
     ./stylix.nix
