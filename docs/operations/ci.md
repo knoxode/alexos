@@ -180,6 +180,21 @@ Read the token per call; never export, print, or commit it.
 
 ## Local Validation
 
+`scripts/preflight.sh` is the single definition of the checks CI runs: lint
+(Nix formatting, shellcheck, the Wi-Fi powersave test, deadnix) and an
+evaluation of every host. CI's `Lint` and `Evaluate <host>` jobs call its
+subcommands, so a local run cannot drift from CI. Run it once before shipping
+a batch of changes, not for every small commit (about 3 minutes cold):
+
+```bash
+scripts/preflight.sh all            # lint + evaluate every host
+scripts/preflight.sh eval nomad     # one host
+scripts/preflight.sh lint           # lint only
+```
+
+CI builds hosts only when `flake.lock` changes; for your own host use
+`nixos-rebuild build --flake .#<host>` as the local equivalent. Other checks:
+
 ```bash
 # Evaluate host config
 nix eval '.#nixosConfigurations.reuby.config.<option>' --json
