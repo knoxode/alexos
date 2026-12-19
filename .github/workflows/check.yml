@@ -86,6 +86,12 @@ jobs:
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v23
+        with:
+          # api.github.com intermittently answers 429 to flake input tarball
+          # fetches. Nix backs off exponentially between attempts, so more
+          # attempts outlast a short limit window.
+          extra-conf: |
+            download-attempts = 10
 
       - name: Check Nix formatting
         run: nix fmt -- --check $(git ls-files '*.nix')
@@ -129,6 +135,10 @@ jobs:
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v23
+        with:
+          # See the lint job: retry flake input fetches through 429s.
+          extra-conf: |
+            download-attempts = 10
 
       # Deliberately no store-cache restore. Eval realizes nothing, so a cache
       # only saves re-fetching flake inputs - and restoring the multi-hundred-MB
@@ -206,6 +216,9 @@ jobs:
           extra-conf: |
             extra-substituters = https://hyprland.cachix.org https://winapps.cachix.org https://noctalia.cachix.org https://cache.lantian.pub/lantian
             extra-trusted-public-keys = hyprland.cachix.org-1:a7pgxzMz8+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc= winapps.cachix.org-1:HI82jWrXZsQRar/PChgIx1unmuEsiQMQq+zt05CD36g= noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4= lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ=
+            # api.github.com intermittently answers 429 to flake input tarball
+            # fetches (hit on #187); retry through it with Nix's backoff.
+            download-attempts = 10
 
       # Prior lock-PR and lock-merge builds warm this; the store carries
       # across runs even when only a fix commit (not flake.lock) changed.
