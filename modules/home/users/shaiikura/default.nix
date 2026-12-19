@@ -1,6 +1,7 @@
 {
   imports = [
     ./firefox.nix
+    ../../hermes.nix
   ];
 
   alexos.user = {

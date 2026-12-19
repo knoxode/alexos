@@ -193,7 +193,10 @@ in {
       wg0 = {
         ips = selfIP;
         listenPort = 1235;
-        mtu = 1420;
+        # 1412 = 1492 (PPPoE-style home underlay) - 80 (IPv6 outer overhead).
+        # 1420 made full-size outer IPv6 packets exceed that path and get
+        # fragmented locally; 1412 is safe for both outer families.
+        mtu = 1412;
         fwMark = toString fwMark;
 
         # The interface routes are installed below so ::/0 can go into its

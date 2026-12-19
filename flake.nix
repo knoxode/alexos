@@ -30,6 +30,7 @@
       url = "github:notashelf/nvf";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    hermes-agent.url = "github:NousResearch/hermes-agent";
     home-manager = {
       url = "github:nix-community/home-manager/master";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -41,12 +42,14 @@
     # Keep its own nixpkgs: the package needs a working fastmcp, and the
     # current alexos nixpkgs marks fastmcp-slim broken.
     nix-agent.url = "github:JEFF7712/nix-agent";
+    import-tree.url = "github:denful/import-tree";
   };
 
   outputs = {nixpkgs, ...} @ inputs: let
     system = "x86_64-linux";
     username = "shaiikura";
     repoRoot = "/home/${username}/alexos";
+    flakeRoot = ./.;
 
     hosts = {
       reuby = ./profiles;
@@ -58,7 +61,7 @@
       nixpkgs.lib.nixosSystem {
         inherit system;
         specialArgs = {
-          inherit inputs username repoRoot host;
+          inherit inputs username repoRoot flakeRoot host;
         };
         modules = [profile];
       };

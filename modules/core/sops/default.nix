@@ -1,6 +1,7 @@
 {
   host,
   inputs,
+  flakeRoot,
   pkgs,
   ...
 }: let
@@ -31,7 +32,7 @@ in {
   ];
 
   sops = {
-    defaultSopsFile = ../../secrets/secrets.yaml;
+    defaultSopsFile = flakeRoot + /secrets/default.yaml;
     defaultSopsFormat = "yaml";
     age = {
       keyFile = "/home/shaiikura/.config/sops/age/keys.txt";
