@@ -216,11 +216,13 @@ jobs:
       # Prior lock-PR and lock-merge builds warm this; the store carries
       # across runs even when only a fix commit (not flake.lock) changed.
       # all-matches is required to see main's cache for a fresh lock PR.
+      # Bump the version suffix when a Nix upgrade changes the store DB schema
+      # (restoring an older cache then fails with "ValidPaths has 9 columns").
       - name: Restore nix store (prior lock-PR/merge builds warm this)
         uses: nix-community/cache-nix-action@v7
         with:
-          primary-key: build-${{ matrix.host }}-v1-${{ hashFiles('flake.lock') }}
-          restore-prefixes-all-matches: build-${{ matrix.host }}-v1-
+          primary-key: build-${{ matrix.host }}-v2-${{ hashFiles('flake.lock') }}
+          restore-prefixes-all-matches: build-${{ matrix.host }}-v2-
           # Bound each entry so three host caches fit inside the 10 GB
           # repo-wide GHA cache; paths beyond the cap are covered by cachix.
           gc-max-store-size: 3G
