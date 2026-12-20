@@ -2,6 +2,7 @@
   imports = [
     ../hosts/${host}
     ../modules/drivers
+    ../modules/hardware
     ../modules/core
   ];
 }

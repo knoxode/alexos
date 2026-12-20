@@ -1,23 +1,5 @@
 {
-  lib,
-  modulesPath,
-  ...
-}: {
-  imports = [
-    (modulesPath + "/installer/scan/not-detected.nix")
-  ];
-
   boot = {
-    loader = {
-      grub = {
-        enable = true;
-        efiSupport = true;
-        devices = ["nodev"];
-        useOSProber = true;
-      };
-      efi.canTouchEfiVariables = true;
-      timeout = 5;
-    };
     initrd = {
       availableKernelModules = [
         "xhci_pci"
@@ -48,15 +30,12 @@
     fsType = "ext4";
   };
 
-  fileSystems."/boot" = {
-    device = "/dev/disk/by-uuid/1A2E-3DAB";
-    fsType = "vfat";
-    options = ["fmask=0022" "dmask=0022"];
-  };
+  # The ESP is 512 MiB, half the other hosts.
+  boot.loader.systemd-boot.configurationLimit = 3;
+
+  fileSystems."/boot".device = "/dev/disk/by-uuid/1A2E-3DAB";
 
   swapDevices = [{device = "/dev/vg/swap";}];
 
-  networking.useDHCP = lib.mkDefault true;
-  nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
   hardware.cpu.intel.updateMicrocode = true;
 }

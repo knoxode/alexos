@@ -1,23 +1,5 @@
 {
-  lib,
-  modulesPath,
-  ...
-}: {
-  imports = [
-    (modulesPath + "/installer/scan/not-detected.nix")
-  ];
-
   boot = {
-    loader = {
-      grub = {
-        enable = true;
-        efiSupport = true;
-        devices = ["nodev"];
-        useOSProber = true;
-      };
-      efi.canTouchEfiVariables = true;
-      timeout = 2;
-    };
     initrd = {
       availableKernelModules = ["xhci_pci" "ahci" "nvme" "usbhid" "usb_storage" "sd_mod"];
       kernelModules = [];
@@ -46,11 +28,7 @@
     options = ["noatime"];
   };
 
-  fileSystems."/boot" = {
-    device = "/dev/disk/by-uuid/54C2-C17F";
-    fsType = "vfat";
-    options = ["fmask=0077" "dmask=0077"];
-  };
+  fileSystems."/boot".device = "/dev/disk/by-uuid/54C2-C17F";
 
   swapDevices = [
     {
@@ -59,15 +37,11 @@
     }
   ];
 
-  # Enables DHCP on each ethernet and wireless interface. In case of scripted networking
-  # (the default) this is the recommended approach. When using systemd-networkd it's
-  # still possible to use this option, but it's recommended to use it in conjunction
-  # with explicit per-interface declarations with `networking.interfaces.<interface>.useDHCP`.
-  networking.useDHCP = lib.mkDefault true;
-  # networking.interfaces.enp2s0.useDHCP = lib.mkDefault true;
-  # networking.interfaces.wlo1.useDHCP = lib.mkDefault true;
-
-  nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
   hardware.cpu.intel.updateMicrocode = true;
-  hardware.enableRedistributableFirmware = true;
+
+  # Turing needs fine-grained runtime D3 explicitly: the driver default (0x03)
+  # disables RTD3 on pre-Ampere GPUs, which lets the dGPU suspend when unused.
+  # Verified 2026-12-20 on the RTX 2060 with the stock 620.85.02 open module:
+  # "Runtime D3 status: Enabled (fine-grained)", runtime_status "suspended".
+  hardware.nvidia.powerManagement.finegrained = true;
 }

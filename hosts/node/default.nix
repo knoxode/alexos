@@ -6,6 +6,7 @@
     formFactor = "desktop";
     gpu = "nvidia";
     gaming = true;
+    eacGaming = true;
     razer = true;
     openrgb = true;
     coolercontrol = true;

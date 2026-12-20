@@ -18,6 +18,15 @@
       description = "Install the gaming stack (Steam, GameMode, MangoHud, ...).";
     };
 
+    eacGaming = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Add an eac-gaming boot entry running CachyOS's signed EAC kernel (needs
+        systemd-boot, Secure Boot and TPM2 for anti-cheat to accept it).
+      '';
+    };
+
     razer = lib.mkOption {
       type = lib.types.bool;
       default = false;

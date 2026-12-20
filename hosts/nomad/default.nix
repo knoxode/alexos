@@ -6,6 +6,7 @@
   alexos.host = {
     gpu = "nvidia-prime";
     gaming = true;
+    eacGaming = true;
     razer = true;
     hotplugMonitor = true;
 
