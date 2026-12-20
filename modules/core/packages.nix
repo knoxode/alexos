@@ -3,7 +3,6 @@
   lib,
   pkgs,
   inputs,
-  flakeRoot,
   ...
 }: {
   fonts.packages = with pkgs; [
@@ -29,10 +28,7 @@
       codex
       claude-code
       ddcutil
-      (pkgs.callPackage ../packages/dashlane-cli.nix {
-        src = inputs.dcli-bin;
-        lockFile = flakeRoot + /flake.lock;
-      })
+      inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.dashlane-cli
       direnv
       discord-canary
       easyeffects

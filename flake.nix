@@ -73,8 +73,22 @@
         };
         modules = [profile];
       };
+    pkgs = nixpkgs.legacyPackages.${system};
+
+    # Single definition, used by the hosts (modules/core/packages.nix reads it
+    # from inputs.self.packages) and by the smoke check below.
+    dashlane-cli = pkgs.callPackage ./modules/packages/dashlane-cli.nix {
+      src = inputs.dcli-bin;
+      lockFile = ./flake.lock;
+    };
   in {
     nixosConfigurations = nixpkgs.lib.mapAttrs mkHost hosts;
+
+    packages.${system}.dashlane-cli = dashlane-cli;
+
+    # Executes the real binary; see the file for why building is not enough.
+    checks.${system}.dcli-smoke =
+      pkgs.callPackage ./modules/packages/dashlane-cli-smoke.nix {inherit dashlane-cli;};
 
     formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.alejandra;
   };
