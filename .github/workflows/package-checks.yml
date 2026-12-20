@@ -79,6 +79,13 @@ jobs:
           extra-conf: |
             download-attempts = 10
 
+      - name: Allow unprivileged user namespaces
+        # bubblewrap (the FHS wrapper) needs them; Ubuntu runners restrict them.
+        run: |
+          sysctl kernel.apparmor_restrict_unprivileged_userns user.max_user_namespaces || true
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          unshare --user --map-root-user id
+
       - name: Run checks.dcli-smoke
         run: nix build --print-build-logs .#checks.x86_64-linux.dcli-smoke
 
