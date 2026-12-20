@@ -43,10 +43,8 @@
     # current alexos nixpkgs marks fastmcp-slim broken.
     nix-agent.url = "github:JEFF7712/nix-agent";
     import-tree.url = "github:denful/import-tree";
-    # Dashlane CLI release binary (no nixpkgs package). The versioned URL is the
-    # single source of truth: modules/packages/dashlane-cli.nix reads the version
-    # out of flake.lock, and the update workflow bumps this URL then re-locks.
-    # Pinned to 6.2642.0: 6.2649.1 crashes at startup (upstream bundling bug).
+    # Dashlane CLI release (not in nixpkgs); bump with scripts/bump-dcli.sh.
+    # Held at 6.2642.0: 6.2649.1 crashes at startup.
     dcli-bin = {
       url = "file+https://github.com/Dashlane/dashlane-cli/releases/download/v6.2642.0/dcli-linux-x64";
       flake = false;
@@ -75,8 +73,7 @@
       };
     pkgs = nixpkgs.legacyPackages.${system};
 
-    # Single definition, used by the hosts (modules/core/packages.nix reads it
-    # from inputs.self.packages) and by the smoke check below.
+    # Shared by the hosts and the checks.
     dashlane-cli = pkgs.callPackage ./modules/packages/dashlane-cli.nix {
       src = inputs.dcli-bin;
       lockFile = ./flake.lock;
@@ -86,9 +83,9 @@
 
     packages.${system}.dashlane-cli = dashlane-cli;
 
-    # Executes the real binary; see the file for why building is not enough.
-    checks.${system}.dcli-smoke =
-      pkgs.callPackage ./modules/packages/dashlane-cli-smoke.nix {inherit dashlane-cli;};
+    checks.${system} = import ./modules/packages/checks.nix {
+      inherit pkgs nixpkgs system dashlane-cli;
+    };
 
     formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.alejandra;
   };
