@@ -2,8 +2,19 @@
   config,
   lib,
   pkgs,
+  inputs,
   ...
-}: {
+}: let
+  snapgene = pkgs.callPackage ../packages/snapgene.nix {};
+  # Newest SnapGene major seen, kept current by scripts/bump-snapgene.sh.
+  latestSnapgeneMajor = lib.toInt (lib.removeSuffix "\n" (builtins.readFile ../packages/snapgene-latest-major));
+  snapgeneMajor = lib.toInt (lib.versions.major snapgene.version);
+in {
+  warnings = lib.optional (snapgeneMajor < latestSnapgeneMajor) ''
+    SnapGene ${toString latestSnapgeneMajor} is out; alexos packages ${snapgene.version}.
+    Read https://www.snapgene.com/updates, then run scripts/bump-snapgene.sh --major.
+  '';
+
   fonts.packages = with pkgs; [
     #Fonts
     corefonts
@@ -20,12 +31,14 @@
   environment.systemPackages = with pkgs;
     [
       adwaita-icon-theme
+      age
       bash-language-server
       brightnessctl
       cifs-utils
       codex
       claude-code
       ddcutil
+      inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.dashlane-cli
       direnv
       discord-canary
       easyeffects
@@ -41,6 +54,7 @@
       hyprpicker
       hyprsunset
       igv
+      infisical
       inkscape
       jellyfin-desktop
       jq
@@ -60,8 +74,9 @@
       qalculate-qt
       ripgrep
       socat
+      ssh-to-age
       sshfs
-      (pkgs.callPackage ../packages/snapgene.nix {})
+      snapgene
       swappy
       syncthing
       typst

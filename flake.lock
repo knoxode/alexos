@@ -68,6 +68,18 @@
         "type": "github"
       }
     },
+    "dcli-bin": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-4N5W/kvbKQ508uYmShuVZK7fBT8QP1bqnZ1t4yZ5Sms=",
+        "type": "file",
+        "url": "https://github.com/Dashlane/dashlane-cli/releases/download/v6.2642.0/dcli-linux-x64"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://github.com/Dashlane/dashlane-cli/releases/download/v6.2642.0/dcli-linux-x64"
+      }
+    },
     "firefox": {
       "inputs": {
         "flake-compat": "flake-compat",
@@ -673,6 +685,7 @@
     },
     "root": {
       "inputs": {
+        "dcli-bin": "dcli-bin",
         "firefox": "firefox",
         "hermes-agent": "hermes-agent",
         "home-manager": "home-manager_2",

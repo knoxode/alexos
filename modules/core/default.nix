@@ -23,6 +23,7 @@
     ./printing.nix
     ./programs.nix
     ./rgb.nix
+    ./secret-service.nix
     ./security.nix
     ./spicetify.nix
     ./steam.nix

@@ -1,0 +1,151 @@
+name: CI — Package checks
+
+# Executes the packaged binaries that nixpkgs does not cover.
+#
+#   changes       -> flake.lock or modules/packages changed? Skipping is done
+#                    per job (not workflow `paths`), so the gate always reports.
+#   dcli-smoke    -> runs the Dashlane CLI; upstream shipped a release that
+#                    builds but crashes at startup.
+#   snapgene-build-> builds SnapGene; autoPatchelf fails on a missing library.
+#   package-gate  -> the required check; green when the jobs were skipped.
+#
+# dcli runs in bubblewrap, which needs unprivileged user namespaces. If a
+# runner image blocks them this fails visibly rather than passing.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Determine whether package checks are needed
+    runs-on: ubuntu-latest
+    outputs:
+      packages: ${{ steps.filter-pr.outputs.packages || steps.filter-push.outputs.packages }}
+    steps:
+      - name: Check out repository for push change detection
+        if: github.event_name == 'push'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect package changes in a PR
+        if: github.event_name == 'pull_request'
+        id: filter-pr
+        uses: dorny/paths-filter@v4
+        with:
+          filters: &filters |
+            packages:
+              - 'flake.lock'
+              - 'flake.nix'
+              - 'modules/packages/**'
+              - '.github/workflows/package-checks.yml'
+
+      - name: Detect package changes in a merge
+        if: >-
+          github.event_name == 'push' &&
+          github.event.before != '0000000000000000000000000000000000000000'
+        id: filter-push
+        uses: dorny/paths-filter@v4
+        with:
+          base: ${{ github.event.before }}
+          ref: ${{ github.sha }}
+          filters: *filters
+
+  dcli-smoke:
+    name: Smoke test dcli
+    needs: [changes]
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      needs.changes.outputs.packages == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v23
+        with:
+          extra-conf: |
+            download-attempts = 10
+
+      - name: Allow unprivileged user namespaces
+        # bubblewrap (the FHS wrapper) needs them; Ubuntu runners restrict them.
+        run: |
+          sysctl kernel.apparmor_restrict_unprivileged_userns user.max_user_namespaces || true
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          unshare --user --map-root-user id
+
+      - name: Run checks.dcli-smoke
+        run: nix build --print-build-logs .#checks.x86_64-linux.dcli-smoke
+
+  snapgene-build:
+    name: Build SnapGene
+    needs: [changes]
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      needs.changes.outputs.packages == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v23
+        with:
+          extra-conf: |
+            download-attempts = 10
+
+      - name: Free runner disk
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Run checks.snapgene-build
+        run: nix build --print-build-logs .#checks.x86_64-linux.snapgene-build
+
+  package-gate:
+    name: Package gate
+    needs: [changes, dcli-smoke, snapgene-build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Aggregate package check results (required check)
+        env:
+          EVENT: ${{ github.event_name }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          PACKAGES: ${{ needs.changes.outputs.packages }}
+          DCLI_RESULT: ${{ needs.dcli-smoke.result }}
+          SNAPGENE_RESULT: ${{ needs.snapgene-build.result }}
+        run: |
+          # Fail closed if change detection failed for a PR or a merge.
+          if [ "$EVENT" = "pull_request" ] || [ "$EVENT" = "push" ]; then
+            if [ "$CHANGES_RESULT" != "success" ]; then
+              echo "::error::Package change detection failed."
+              exit 1
+            fi
+          fi
+
+          if [ "$EVENT" = "workflow_dispatch" ] || [ "$PACKAGES" = "true" ]; then
+            for r in "$DCLI_RESULT" "$SNAPGENE_RESULT"; do
+              if [ "$r" != "success" ]; then
+                echo "::error::dcli-smoke=$DCLI_RESULT snapgene-build=$SNAPGENE_RESULT"
+                exit 1
+              fi
+            done
+            echo "Package checks passed."
+          else
+            echo "No package changes; checks skipped."
+          fi
