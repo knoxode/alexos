@@ -2,6 +2,8 @@
   config,
   lib,
   pkgs,
+  inputs,
+  flakeRoot,
   ...
 }: {
   fonts.packages = with pkgs; [
@@ -20,12 +22,17 @@
   environment.systemPackages = with pkgs;
     [
       adwaita-icon-theme
+      age
       bash-language-server
       brightnessctl
       cifs-utils
       codex
       claude-code
       ddcutil
+      (pkgs.callPackage ../packages/dashlane-cli.nix {
+        src = inputs.dcli-bin;
+        lockFile = flakeRoot + /flake.lock;
+      })
       direnv
       discord-canary
       easyeffects
@@ -41,6 +48,7 @@
       hyprpicker
       hyprsunset
       igv
+      infisical
       inkscape
       jellyfin-desktop
       jq
@@ -60,6 +68,7 @@
       qalculate-qt
       ripgrep
       socat
+      ssh-to-age
       sshfs
       (pkgs.callPackage ../packages/snapgene.nix {})
       swappy

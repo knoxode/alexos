@@ -43,6 +43,14 @@
     # current alexos nixpkgs marks fastmcp-slim broken.
     nix-agent.url = "github:JEFF7712/nix-agent";
     import-tree.url = "github:denful/import-tree";
+    # Dashlane CLI release binary (no nixpkgs package). The versioned URL is the
+    # single source of truth: modules/packages/dashlane-cli.nix reads the version
+    # out of flake.lock, and the update workflow bumps this URL then re-locks.
+    # Pinned to 6.2642.0: 6.2649.1 crashes at startup (upstream bundling bug).
+    dcli-bin = {
+      url = "file+https://github.com/Dashlane/dashlane-cli/releases/download/v6.2642.0/dcli-linux-x64";
+      flake = false;
+    };
   };
 
   outputs = {nixpkgs, ...} @ inputs: let
