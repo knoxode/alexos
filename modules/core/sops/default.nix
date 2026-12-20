@@ -5,10 +5,18 @@
   pkgs,
   ...
 }: let
+  hostFile = flakeRoot + "/secrets/hosts/${host}.yaml";
+
+  # Names (and so /run/secrets paths) are unchanged; only the file and key differ.
+  hostSecret = key: {
+    sopsFile = hostFile;
+    inherit key;
+  };
+
   hostSecrets = {
-    "syncthing/${host}/key" = {};
-    "syncthing/${host}/cert" = {};
-    "wireguard/${host}/i6privatekey" = {};
+    "syncthing/${host}/key" = hostSecret "syncthing/key";
+    "syncthing/${host}/cert" = hostSecret "syncthing/cert";
+    "wireguard/${host}/i6privatekey" = hostSecret "wireguard/i6privatekey";
   };
 
   commonSecrets = {
