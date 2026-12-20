@@ -42,11 +42,7 @@ in {
   sops = {
     defaultSopsFile = flakeRoot + /secrets/default.yaml;
     defaultSopsFormat = "yaml";
-    age = {
-      keyFile = "/home/shaiikura/.config/sops/age/keys.txt";
-      # Per-host key from the SSH host key. keyFile stays until every host is proven on this.
-      sshKeyPaths = ["/etc/ssh/ssh_host_ed25519_key"];
-    };
+    age.sshKeyPaths = ["/etc/ssh/ssh_host_ed25519_key"];
     secrets = commonSecrets // hostSecrets;
   };
 }

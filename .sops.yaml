@@ -1,24 +1,19 @@
-# Recipients are age keys derived from each host's SSH host key
-# (ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub).
-# Keep the old shared key until all hosts are proven on their own keys.
+# Recovery key plus SSH-derived age recipients for the hosts.
 keys:
-  - &primary age1350spfc8h8httmz2twm73vtgfcq4yewynt8lsmy8h26n3qt3pdgq3vy4me
   - &alex age1lf0yewhfad6vlp4sn9tfva2nufzwxh73k2pdz0rv7828lyglwfcs8fpp7n
   - &nomad age10umc6w6jxm23mh55lr2caeuygmlyznvskr9wqz5xl69h77q2rc0qwvw2s8
   - &node age15u4295rvhjfmt586c3hpnfn78er50zf77ngj75tam6uggd96uekqzafp75
   - &reuby age15v40wttyjre9racx57klfrxndy5yywrzv3lsnhtsqvpf8l9t5a2qv7jxnm
 creation_rules:
-  # Per-host files: readable by the host and recovery keys.
   - path_regex: secrets/hosts/nomad\.yaml$
     key_groups:
-      - age: [*primary, *alex, *nomad]
+      - age: [*alex, *nomad]
   - path_regex: secrets/hosts/node\.yaml$
     key_groups:
-      - age: [*primary, *alex, *node]
+      - age: [*alex, *node]
   - path_regex: secrets/hosts/reuby\.yaml$
     key_groups:
-      - age: [*primary, *alex, *reuby]
-  # Everything else is shared by all hosts.
-  - path_regex: secrets/.*\.yaml$
+      - age: [*alex, *reuby]
+  - path_regex: secrets/(default|hermes)\.yaml$
     key_groups:
-      - age: [*primary, *alex, *nomad, *node, *reuby]
+      - age: [*alex, *nomad, *node, *reuby]
