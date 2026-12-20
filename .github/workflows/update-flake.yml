@@ -45,6 +45,25 @@ jobs:
       - name: Record newest SnapGene major
         run: scripts/bump-snapgene.sh --check || [ $? -eq 10 ]
 
+      # Bump dcli, smoke-test it, and revert the bump if the release is broken,
+      # so a bad Dashlane release never blocks the lock PR.
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      - name: Bump dcli, keep it only if it starts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          scripts/bump-dcli.sh
+          if git diff --quiet -- flake.nix flake.lock; then
+            echo "dcli already up to date"
+          elif nix build --no-link --print-build-logs .#checks.x86_64-linux.dcli-smoke; then
+            echo "dcli bump passed the smoke test"
+          else
+            git checkout -- flake.nix flake.lock
+            echo "::warning title=dcli bump reverted::The newest Dashlane CLI failed checks.dcli-smoke; staying on the pinned version."
+          fi
+
       - name: Open automated flake.lock PR
         id: update
         uses: DeterminateSystems/update-flake-lock@v29
@@ -55,6 +74,8 @@ jobs:
             Automated periodic flake.lock update.
 
             CI evaluates all hosts against the new lock. Merge when green.
+            A dcli-bin change in flake.nix means a newer Dashlane CLI passed
+            checks.dcli-smoke; a broken release is reverted by the job.
             If modules/packages/snapgene-latest-major changed, a new SnapGene
             major is out: rebuilds warn until you opt in (see the warning).
             If this PR is red, the new upstream revisions broke evaluation -
