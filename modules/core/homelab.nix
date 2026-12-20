@@ -7,13 +7,23 @@
 #
 # Everything else should be pulled from Infisical at use time rather than
 # copied into this file. See homelab-ag docs/unified-access.md.
-{host, ...}: {
+{
+  host,
+  flakeRoot,
+  ...
+}: let
+  hostFile = flakeRoot + "/secrets/hosts/${host}.yaml";
+in {
   sops.secrets = {
     "homelab/ssh/${host}/id_ed25519" = {
+      sopsFile = hostFile;
+      key = "homelab/ssh/id_ed25519";
       owner = "shaiikura";
       mode = "0400";
     };
     "homelab/env/${host}" = {
+      sopsFile = hostFile;
+      key = "homelab/env";
       owner = "shaiikura";
       mode = "0400";
     };
@@ -22,6 +32,8 @@
       mode = "0400";
     };
     "homelab/github/${host}/token" = {
+      sopsFile = hostFile;
+      key = "homelab/github/token";
       owner = "shaiikura";
       mode = "0400";
     };
