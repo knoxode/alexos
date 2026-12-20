@@ -1,15 +1,9 @@
 #!/usr/bin/env bash
-# Bump the Dashlane CLI flake input (dcli-bin) to the newest GitHub release.
-#
-# The versioned URL in flake.nix is the single source of truth for the version
-# (modules/packages/dashlane-cli.nix reads it back out of flake.lock). This
-# rewrites that URL and re-locks only that input. It does NOT decide whether the
-# new release works: upstream has shipped a build that crashes at startup, so
-# the caller (CI) must run the dcli smoke test before anything merges.
+# Bump the dcli-bin flake input to the latest Dashlane CLI release.
+# Does not judge whether the release works; CI runs checks.dcli-smoke for that.
 #
 # Usage: scripts/bump-dcli.sh [--check]
-#   --check   print current and latest version, change nothing; exit 0 if
-#             already up to date, 10 if a newer release exists.
+#   --check   report only; exit 10 if a newer release exists
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -34,10 +28,10 @@ if [ "${1:-}" = "--check" ]; then
   exit 10
 fi
 
-# Only touch the URL line; the version appears twice in it (tag and path).
+# The version appears twice in the URL (tag and path).
 sed -i "s|/releases/download/v${current}/${asset}|/releases/download/v${latest}/${asset}|" flake.nix
 
-# Re-lock just this input; every other input stays where it is.
+# Re-lock only this input.
 nix flake update dcli-bin
 
-echo "bumped dcli-bin to $latest (run the dcli smoke test before merging)"
+echo "bumped dcli-bin to $latest"

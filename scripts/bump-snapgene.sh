@@ -1,23 +1,12 @@
 #!/usr/bin/env bash
 # Bump modules/packages/snapgene.nix to a newer SnapGene release.
-#
-# SnapGene has no API. The public release page https://www.snapgene.com/updates
-# lists every release and links each Linux .deb on cdn.snapgene.com, so the
-# versions are read from those links. The CDN path is
-#   .../SnapGene/<major>.x/<major>.<minor>/<version>/snapgene_<version>_linux.deb
-# which is exactly how snapgene.nix builds its URL, so only `version` and
-# `sha256` change.
-#
-# By default it stays inside the current major version: a new major (8 -> 9) can
-# mean a new licence tier, so crossing it is a deliberate act (--major).
+# No API: versions come from the Linux .deb links on the public updates page,
+# and only `version` and `sha256` change (the URL derives from the version).
+# Stays inside the current major, since a new major can change the licence;
+# --major opts in after reading https://www.snapgene.com/updates.
 #
 # Usage: scripts/bump-snapgene.sh [--check] [--major]
-#   --check   report only; exit 0 if up to date, 10 if a newer release exists
-#   --major   consider releases from any major version, not only the current one
-#
-# Build success is the gate that follows: every host builds this package and
-# autoPatchelfHook fails when a library is missing, so CI's host builds will
-# catch a release whose dependencies changed.
+#   --check   report only; exit 10 if a newer release exists
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -56,7 +45,9 @@ fi
 newest_overall=$(printf '%s\n' "$versions" | tail -n1)
 echo "snapgene: current=$current latest=$latest newest-on-page=$newest_overall"
 if [ "${newest_overall%%.*}" != "$current_major" ] && [ "$any_major" = 0 ]; then
-  echo "note: a newer major exists ($newest_overall); rerun with --major to take it"
+  msg="SnapGene ${newest_overall%%.*} is out (packaged: $current). Read https://www.snapgene.com/updates, then rerun with --major."
+  echo "note: $msg"
+  [ -z "${GITHUB_ACTIONS:-}" ] || echo "::notice title=New SnapGene major::$msg"
 fi
 
 if [ "$current" = "$latest" ]; then

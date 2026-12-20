@@ -2,21 +2,18 @@
   lib,
   stdenvNoCC,
   buildFHSEnv,
-  # The flake input `dcli-bin` (a plain file, flake = false) and flake.lock.
   src,
   lockFile,
 }: let
-  # Version comes from the locked input URL, so bumping the URL in flake.nix
-  # (and re-locking) is the only place the version lives.
+  # The version comes from the locked input URL, so the URL is the only place it lives.
   lock = builtins.fromJSON (builtins.readFile lockFile);
   url = lock.nodes.dcli-bin.original.url;
   version = lib.removePrefix "v" (builtins.head (
     builtins.match ".*/download/v([0-9][0-9.]*)/.*" url
   ));
 
-  # The release is a `pkg` bundle: a Node runtime with the JS payload appended
-  # to the ELF. Never strip or patchelf it (that moves the payload and breaks
-  # it), so fixup is disabled and the loader problem is solved with an FHS env.
+  # A `pkg` bundle (Node payload appended to the ELF): never strip or patchelf
+  # it, so it runs unmodified inside an FHS env instead.
   unwrapped = stdenvNoCC.mkDerivation {
     pname = "dashlane-cli-unwrapped";
     inherit version src;
