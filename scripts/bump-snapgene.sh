@@ -6,7 +6,8 @@
 # --major opts in after reading https://www.snapgene.com/updates.
 #
 # Usage: scripts/bump-snapgene.sh [--check] [--major]
-#   --check   report only; exit 10 if a newer release exists
+#   --check   report only (but still records the newest major seen);
+#             exit 10 if a newer release exists
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -43,6 +44,14 @@ fi
 [ -n "$latest" ] || { echo "no release found for major $current_major" >&2; exit 1; }
 
 newest_overall=$(printf '%s\n' "$versions" | tail -n1)
+
+# Record the newest major seen (never lowers it) for the rebuild warning.
+tracker="modules/packages/snapgene-latest-major"
+seen=$(tr -d '[:space:]' < "$tracker" 2>/dev/null || true)
+if [ "${newest_overall%%.*}" -gt "${seen:-0}" ]; then
+  echo "${newest_overall%%.*}" > "$tracker"
+  echo "recorded newest major ${newest_overall%%.*} in $tracker"
+fi
 echo "snapgene: current=$current latest=$latest newest-on-page=$newest_overall"
 if [ "${newest_overall%%.*}" != "$current_major" ] && [ "$any_major" = 0 ]; then
   msg="SnapGene ${newest_overall%%.*} is out (packaged: $current). Read https://www.snapgene.com/updates, then rerun with --major."

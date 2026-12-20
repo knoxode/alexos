@@ -4,7 +4,17 @@
   pkgs,
   inputs,
   ...
-}: {
+}: let
+  snapgene = pkgs.callPackage ../packages/snapgene.nix {};
+  # Newest SnapGene major seen, kept current by scripts/bump-snapgene.sh.
+  latestSnapgeneMajor = lib.toInt (lib.removeSuffix "\n" (builtins.readFile ../packages/snapgene-latest-major));
+  snapgeneMajor = lib.toInt (lib.versions.major snapgene.version);
+in {
+  warnings = lib.optional (snapgeneMajor < latestSnapgeneMajor) ''
+    SnapGene ${toString latestSnapgeneMajor} is out; alexos packages ${snapgene.version}.
+    Read https://www.snapgene.com/updates, then run scripts/bump-snapgene.sh --major.
+  '';
+
   fonts.packages = with pkgs; [
     #Fonts
     corefonts
@@ -66,7 +76,7 @@
       socat
       ssh-to-age
       sshfs
-      (pkgs.callPackage ../packages/snapgene.nix {})
+      snapgene
       swappy
       syncthing
       typst
