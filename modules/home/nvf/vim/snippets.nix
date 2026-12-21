@@ -3,13 +3,13 @@
     settings.vim = {
       # snippets.luasnip.enable = true;
 
-      extraLuaFiles = [../lua/blink-insert.lua];
-
       autocomplete = {
         "blink-cmp" = {
           enable = true;
           setupOpts = {
-            completion.trigger.show_on_insert = true;
+            # The menu opens when typing, or with <C-Space>; never on entering
+            # insert mode, where it grabbed Enter/Tab/arrows.
+            completion.trigger.show_on_insert = false;
             signature = {
               enabled = true;
             };

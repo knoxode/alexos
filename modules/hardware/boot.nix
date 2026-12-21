@@ -13,7 +13,7 @@
 # - systemd-boot has no pixel-resolution setting, only consoleMode (the text
 #   grid). "max" takes the firmware's highest mode, which is the panel's native
 #   grid; the graphical splash uses the display's own mode.
-# - Plymouth (themed splash, quiet boot) comes with systemd-boot, so it reaches a
+# - Plymouth (NixOS logo splash, quiet boot) comes with systemd-boot, so it reaches a
 #   host only when that host is migrated by hand; it is not applied to the
 #   GRUB hosts, where it would change the LUKS unlock path unattended.
 # - Windows on the same ESP (node) is detected by systemd-boot itself; the
@@ -55,10 +55,10 @@ in {
 
       boot.plymouth = {
         enable = true;
-        theme = "hexagon_hud";
-        themePackages = [
-          (pkgs.adi1090x-plymouth-themes.override {selected_themes = ["hexagon_hud"];})
-        ];
+        # NixOS logo over the firmware's own boot logo. To try an animated
+        # theme instead, swap in one from adi1090x-plymouth-themes.
+        theme = "nixos-bgrt";
+        themePackages = [pkgs.nixos-bgrt-plymouth];
       };
       boot.kernelParams = ["quiet"];
     })
