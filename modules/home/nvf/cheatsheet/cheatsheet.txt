@@ -1,0 +1,29 @@
+## completion (blink.cmp)
+Open the menu while typing         | <C-Space>
+Close the menu                     | <C-e>
+Next entry                         | <Tab> or <Down>
+Previous entry                     | <S-Tab> or <Up>
+Accept the highlighted entry       | <CR>
+Enter with nothing highlighted     | newline (nothing is preselected)
+Scroll the docs pane               | <C-d> / <C-f>
+Tab with no menu                   | inserts a normal Tab
+Command line (:)                   | same keys; Enter runs the line unless an entry is chosen
+
+## snippets
+Insert a snippet                   | pick a snippet entry, then <CR>
+Next placeholder                   | <Tab>
+Previous placeholder               | <S-Tab>
+Active / pending placeholder       | SnippetTabstopActive / SnippetTabstop highlight
+Leave the snippet early            | <Esc>
+Mirrored placeholders              | typing in one updates the others
+
+## function help (LSP)
+Parameters of the call under cursor| <leader>ls
+Full hover docs and types          | <leader>lh
+Diagnostic float                   | <leader>le
+Rename symbol                      | <leader>ln
+Code action                        | <leader>la
+
+## editing
+Leave insert mode                  | jk
+Clear search highlight             | <leader>nh
