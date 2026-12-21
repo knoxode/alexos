@@ -44,6 +44,9 @@
         default = "claude-sonnet-5-5";
       };
       toolsets = ["all"];
+      # Question cards wait for an answer instead of timing out (default is 90 s;
+      # 0 or less means unlimited). Any other message cancels a pending card.
+      agent.clarify_timeout = 0;
       memory = {
         memory_enabled = true;
         user_profile_enabled = true;
