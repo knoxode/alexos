@@ -1,4 +1,5 @@
 {
+  config,
   pkgs,
   repoRoot,
   ...
@@ -7,7 +8,7 @@
     enable = true;
     clean = {
       enable = true;
-      extraArgs = "--keep-since 4d --keep 3";
+      extraArgs = "--keep ${toString config.alexos.host.keepGenerations}";
     };
     flake = repoRoot;
   };

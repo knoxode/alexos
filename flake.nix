@@ -57,19 +57,15 @@
     repoRoot = "/home/${username}/alexos";
     flakeRoot = ./.;
 
-    hosts = {
-      reuby = ./profiles;
-      node = ./profiles;
-      nomad = ./profiles/nvidia-laptop;
-    };
+    hosts = ["reuby" "node" "nomad"];
 
-    mkHost = host: profile:
+    mkHost = host:
       nixpkgs.lib.nixosSystem {
         inherit system;
         specialArgs = {
           inherit inputs username repoRoot flakeRoot host;
         };
-        modules = [profile];
+        modules = [./profiles];
       };
     pkgs = nixpkgs.legacyPackages.${system};
 
@@ -79,9 +75,14 @@
       lockFile = ./flake.lock;
     };
   in {
-    nixosConfigurations = nixpkgs.lib.mapAttrs mkHost hosts;
+    nixosConfigurations = nixpkgs.lib.genAttrs hosts mkHost;
 
-    packages.${system}.dashlane-cli = dashlane-cli;
+    packages.${system} = {
+      inherit dashlane-cli;
+      secure-boot-rehearsal = import ./modules/packages/secure-boot-rehearsal.nix {
+        inherit nixpkgs inputs system;
+      };
+    };
 
     checks.${system} = import ./modules/packages/checks.nix {
       inherit pkgs nixpkgs system dashlane-cli;

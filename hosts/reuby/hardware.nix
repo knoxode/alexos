@@ -1,23 +1,5 @@
-{
-  lib,
-  modulesPath,
-  ...
-}: {
-  imports = [
-    (modulesPath + "/installer/scan/not-detected.nix")
-  ];
-
+{lib, ...}: {
   boot = {
-    loader = {
-      grub = {
-        enable = true;
-        efiSupport = true;
-        devices = ["nodev"];
-        useOSProber = true;
-      };
-      efi.canTouchEfiVariables = true;
-      timeout = 5;
-    };
     initrd = {
       availableKernelModules = [
         "xhci_pci"
@@ -48,15 +30,15 @@
     fsType = "ext4";
   };
 
+  # The ESP is 512 MiB, half the other hosts.
+
   fileSystems."/boot" = {
     device = "/dev/disk/by-uuid/1A2E-3DAB";
-    fsType = "vfat";
-    options = ["fmask=0022" "dmask=0022"];
+    # Previous mask; drop with the grub setting when reuby is migrated.
+    options = lib.mkForce ["fmask=0022" "dmask=0022"];
   };
 
   swapDevices = [{device = "/dev/vg/swap";}];
 
-  networking.useDHCP = lib.mkDefault true;
-  nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
   hardware.cpu.intel.updateMicrocode = true;
 }

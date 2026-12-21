@@ -98,7 +98,6 @@ in {
     ]
     ++ lib.optionals (config.alexos.host.formFactor == "desktop") [
       coolercontrol.coolercontrol-gui
-      heroic
     ]
     ++ lib.optionals config.alexos.host.nvidiaOc [nvidia_oc];
 }

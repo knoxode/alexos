@@ -3,9 +3,13 @@
     ./hardware.nix
   ];
   alexos.host = {
+    # Not migrated yet: moving the loader needs someone at the machine.
+    bootloader = "grub";
     formFactor = "desktop";
     gpu = "nvidia";
     gaming = true;
+    # Needs systemd-boot: switch this and bootloader together.
+    eacGaming = false;
     razer = true;
     openrgb = true;
     coolercontrol = true;

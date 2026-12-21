@@ -10,6 +10,10 @@
     wl-clipboard
     hyprpolkitagent
   ];
+
+  # Installing the agent alone does not start it at login.
+  xdg.configFile."systemd/user/hyprland-session.target.wants/hyprpolkitagent.service".source = "${pkgs.hyprpolkitagent}/share/systemd/user/hyprpolkitagent.service";
+
   # Place Files Inside Home Directory
   wayland.windowManager.hyprland = {
     enable = true;

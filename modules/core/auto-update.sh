@@ -43,7 +43,7 @@ else
 fi
 
 head_sha="$(runuser -u "$ALEXOS_USER" -- git rev-parse origin/main)"
-api="https://api.github.com/repos/knoxode/nixos-config"
+api="https://api.github.com/repos/knoxode/alexos"
 
 # Use temporary files to avoid holding large API responses in shell
 # variables. Remove them automatically when the script exits.

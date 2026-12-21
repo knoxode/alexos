@@ -30,6 +30,7 @@ shell_scripts=(
   modules/core/wireguard-dispatcher.sh
   modules/core/wireguard-endpoint.sh
   modules/home/harper-shared-dict.sh
+  modules/packages/secure-boot.sh
   scripts/preflight.sh
 )
 
