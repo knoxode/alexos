@@ -9,20 +9,29 @@
 # - lockdown=integrity in the EAC kernel removes hibernation. Suspend works.
 # - NVIDIA needs no override: the EAC kernel set ships a signed module of the
 #   same version as the stock production driver.
+# - services.epic-eac only prepares NixOS (nix-ld, polkit, unit directories) so
+#   Epic's own installer can add the EAC service when a game first asks for it.
+# - Resume is cleared in the specialisation: the initrd cannot resume under
+#   lockdown, and the attempt only logs a failed unit.
 {
   config,
   inputs,
   lib,
   ...
 }: {
-  imports = [inputs.nix-cachyos-kernel.nixosModules.cachyos-eac];
+  imports = with inputs.nix-cachyos-kernel.nixosModules; [
+    cachyos-eac
+    epic-eac
+  ];
 
   config = lib.mkIf config.alexos.host.eacGaming {
     cachyos-eac.enableBootloader = true;
 
     specialisation.eac-gaming.configuration = {lib, ...}: {
       cachyos-eac.enable = true;
+      services.epic-eac.enable = true;
       hardware.openrazer.enable = lib.mkForce false;
+      boot.resumeDevice = lib.mkForce "";
     };
   };
 }
