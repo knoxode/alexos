@@ -1,4 +1,4 @@
-{
+{lib, ...}: {
   boot = {
     initrd = {
       availableKernelModules = [
@@ -31,9 +31,12 @@
   };
 
   # The ESP is 512 MiB, half the other hosts.
-  boot.loader.systemd-boot.configurationLimit = 3;
 
-  fileSystems."/boot".device = "/dev/disk/by-uuid/1A2E-3DAB";
+  fileSystems."/boot" = {
+    device = "/dev/disk/by-uuid/1A2E-3DAB";
+    # Previous mask; drop with the grub setting when reuby is migrated.
+    options = lib.mkForce ["fmask=0022" "dmask=0022"];
+  };
 
   swapDevices = [{device = "/dev/vg/swap";}];
 

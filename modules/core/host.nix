@@ -18,6 +18,28 @@
       description = "Install the gaming stack (Steam, GameMode, MangoHud, ...).";
     };
 
+    keepGenerations = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 3;
+      description = ''
+        System generations kept by garbage collection (nh clean --keep), and
+        nothing else: no age rule. The boot menu lists at most this many,
+        capped at 5 to bound ESP use, so every listed entry survives the next
+        clean.
+      '';
+    };
+
+    bootloader = lib.mkOption {
+      type = lib.types.enum ["systemd-boot" "grub"];
+      default = "systemd-boot";
+      description = ''
+        Boot loader for this host. "grub" is a transitional setting for hosts
+        that have not yet been migrated by hand; the migration needs someone at
+        the machine, so a rebuild must never change it silently. Remove the
+        grub branch in modules/hardware/boot.nix once every host is migrated.
+      '';
+    };
+
     eacGaming = lib.mkOption {
       type = lib.types.bool;
       default = false;
