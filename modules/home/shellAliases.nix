@@ -5,6 +5,8 @@
 }: let
   shellAliases = {
     c = "clear";
+    # Reboot straight into the firmware setup screen.
+    bios = "systemctl reboot --firmware-setup";
     # nh: switch/boot/test abort on evaluation failure; --update refreshes
     # flake.lock first.
     fr = "nh os switch --hostname ${host}";
