@@ -10,9 +10,18 @@
 #   keeps, never more than 5.
 # - timeout 5 is long enough to catch the menu and pick a specialisation.
 # - /boot masks are 0077: systemd-boot keeps its random seed there.
+# - systemd-boot has no pixel-resolution setting, only consoleMode (the text
+#   grid). "max" takes the firmware's highest mode, which is the panel's native
+#   grid; the graphical splash uses the display's own mode.
+# - Plymouth (themed splash, quiet boot) comes with systemd-boot, so it reaches a
+#   host only when that host is migrated by hand; it is not applied to the
+#   GRUB hosts, where it would change the LUKS unlock path unattended.
+# - Windows on the same ESP (node) is detected by systemd-boot itself; the
+#   boot.loader.systemd-boot.windows option is only for a separate ESP.
 {
   config,
   lib,
+  pkgs,
   ...
 }: let
   loader = config.alexos.host.bootloader;
@@ -41,7 +50,17 @@ in {
       boot.loader.systemd-boot = {
         enable = true;
         configurationLimit = lib.min config.alexos.host.keepGenerations 5;
+        consoleMode = "max";
       };
+
+      boot.plymouth = {
+        enable = true;
+        theme = "hexagon_hud";
+        themePackages = [
+          (pkgs.adi1090x-plymouth-themes.override {selected_themes = ["hexagon_hud"];})
+        ];
+      };
+      boot.kernelParams = ["quiet"];
     })
 
     # Transitional: unmigrated hosts keep exactly their previous GRUB setup.

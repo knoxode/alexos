@@ -10,9 +10,9 @@
     # release numbers and warns on every eval. The flake input is the actual
     # version source.
     enableReleaseChecks = false;
-    # targets = {
-    #   plymouth.enable = false;
-    # };
+    # The boot splash theme is chosen in modules/hardware/boot.nix; Stylix's
+    # own (logo plus palette) would conflict with it.
+    targets.plymouth.enable = false;
     base16Scheme = "${pkgs.base16-schemes}/share/themes/catppuccin-mocha.yaml";
     # Deliberately no `image`: the palette comes entirely from base16Scheme,
     # and no active target consumes one (GRUB defaults to a solid base00
