@@ -247,7 +247,7 @@ end
 test("the real entry points are registered", function()
   with_events(true, function(ipc)
     local names = table.concat(ipc.names(), ",")
-    eq(names, "automation.pause,automation.resume,monitors.refresh,ping,power.source")
+    eq(names, "automation.pause,automation.resume,monitors.refresh,monitors.reset,monitors.save,monitors.set,ping,power.source")
   end)
 end)
 
@@ -344,6 +344,34 @@ test("the registry says which arguments are optional", function()
   local registry = ipc.registry()
   eq(registry.x.args[1].optional, nil)
   eq(registry.x.args[2].optional, true)
+end)
+
+test("a last argument that repeats takes any number, and each is still checked", function()
+  local ipc = fresh()
+  local seen
+  ipc.register("x", {
+    description = "d",
+    args = { { name = "first" }, { name = "more", optional = true, rest = true } },
+    run = function(...) seen = table.pack(...) end,
+  })
+  ipc.call("x", "a")
+  eq(seen.n, 1)
+  ipc.call("x", "a", "b", "c", "d", "e")
+  eq(seen.n, 5)
+  assert(raises(ipc.call, "x"):find("at least 1 argument"), "needs the first")
+  local registry = ipc.registry()
+  eq(registry.x.args[2].rest, true)
+
+  local checked = fresh()
+  checked.register("y", { description = "d", args = { { name = "w", choices = { "p", "q" }, rest = true } }, run = function() end })
+  checked.call("y", "p", "q", "p")
+  assert(raises(checked.call, "y", "p", "z"):find("must be one of p, q"), "every repeat is checked against the choices")
+end)
+
+test("only the last argument can repeat", function()
+  local ipc = fresh()
+  local err = raises(ipc.register, "x", { description = "d", args = { { name = "a", rest = true }, { name = "b" } }, run = function() end })
+  assert(err:find("only the last argument can repeat"), err)
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))

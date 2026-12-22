@@ -50,7 +50,7 @@ modules/hyprland/
     core/            ops (operations, log, debug filter), pipeline, json, state files, ipc, rules
     systems/         workspaces, display, brightness, power, appearance, autostart
                      (each: plan.lua pure, apply.lua thin, init.lua wiring)
-    lib/             Edge code: power source (sysfs), sun times (network), automation switches (state file)
+    lib/             Edge code: power source (sysfs), sun times (network), automation switches and saved monitor arrangements (state files)
     rules/           Window rules: compose, tags, apps, dialogs, system, layers
     settings/        Static hl.config: animations appearance env gpu layouts misc
                      permissions (not loaded: all commented out) render
@@ -133,7 +133,7 @@ Three more options are not sent to Lua:
 | System | Plans | Pipeline |
 |--------|-------|----------|
 | `workspaces` | `rule` and `bind` (layout), `focus` (repair, restore) | rules and binds are state: identical ones are skipped; focus always runs |
-| `display` | `monitor` (mode, position, scale per monitor) | the plan leaves out a monitor already in that mode, scale and place (compared with the live monitor, not the last apply) |
+| `display` | `monitor` (mode, position, scale per monitor) | the plan leaves out a monitor already in that mode, scale and place (compared with the live monitor, not the last apply). Saved arrangements (below) give the mode, scale and explicit positions |
 | `brightness` | `brightness` (percent from the sun curve, and the command to set it) | remembered for 60 s: the same percent and command inside that minute is skipped, after it the value is sent again (the 30-minute refresh) |
 | `power` | `powerprofile` | applied every time (unless paused) |
 | `appearance` | `decoration` (blur/shadow profile) | the same profile is skipped |
@@ -204,6 +204,7 @@ Hyprland module's commands are `aos hypr <command>`:
 
 | Command | Does |
 |---------|------|
+| `aos hypr monitor ...` | Saved monitor arrangements: `list` what is connected and what is saved, `set NAME --position right-of:eDP-1 --mode ... --scale ... --rank N`, `save` the layout as it is now, `reset setup\|NAME`. See "Saved monitor arrangements" |
 | `aos hypr status` | One screen: is the config healthy now? Checks that Hyprland answers (with a time limit, so a frozen compositor shows as a failure), config errors, when the config last loaded, whether `~/.config/hypr` is linked from one place (a relink that a switch or boot undid shows as a warning), leftover debug rules (a dry run is a warning), the log and its prune timer, the power source and profile, the last brightness, and the monitors. Read-only; exits 1 only if something is `FAIL` |
 | `aos hypr logs` | Read or follow the log, across the daily archives: `-f` follow, `-p 'workspaces.*'` by operation, `-l warn` by level, `-s 30m` by age, `-n 20` last N, `-v` verbose (full path and data), `-r` raw JSON, `--width N` |
 
@@ -306,6 +307,79 @@ loading). `aos hypr status` shows a pause, and warns about one with no end.
 The file is written with `core/state`, the small helper for state files:
 strict `core/json` decoding, and a write that replaces the file in one rename.
 
+### Saved monitor arrangements
+
+Where a monitor sits, its mode and scale, and which workspaces it owns can be
+saved, and are then used whenever those monitors are connected. With nothing
+saved the config places monitors exactly as it always did: one or two of them,
+the internal panel first, the rest `auto-right`.
+
+Two kinds of preference are kept apart, in `~/.local/state/hypr/monitors.json`:
+
+| Kind | Belongs to | Holds |
+|------|------------|-------|
+| `monitors[description]` | the screen, wherever it is plugged in | `mode` (`2560x1440@60`), `scale` |
+| `setups[]` | one combination of monitors connected together | `members`, `layout[description]` = `position`, `rank`; `primary` |
+
+A monitor is known by its description, not its port, because `DP-1` and `DP-2`
+can swap. A position is `right-of:DESC`, `left-of:`, `above:`, `below:` (edges
+touching, tops or left sides aligned) or `X,Y`. Two monitors that cannot be told
+apart by description (identical screens with no serial) disable saved
+arrangements, with a warning, rather than guess.
+
+Position and rank are per **setup** because they only mean something among the
+monitors present at once. Two saved setups can claim the same slot without
+either being wrong, so a conflict can only arise inside one setup, and it is
+caught when that setup is edited, on the resolved rectangles (a monitor's size is
+its mode divided by its scale). One check covers two monitors on the same side,
+overlaps after a scale change, cycles and references to a monitor that is not
+connected.
+
+**Which setup is used.** The one saved for exactly the monitors connected; else
+the largest saved setup whose monitors are all connected (the *base*), with the
+others placed to the right of everything placed so far, in order. A combination
+with no saved setup is mentioned once per session with a notification, but only
+to someone who has saved a setup at all.
+
+**Editing.**
+
+```
+aos hypr monitor set DP-1 --position right-of:eDP-1
+aos hypr monitor set DP-1 --mode 2560x1440@144 --scale 1.25
+aos hypr monitor save          # the layout as it is now
+aos hypr monitor reset setup   # forget this combination's arrangement
+aos hypr monitor reset DP-1    # forget DP-1's saved mode and scale
+```
+
+The command line takes port names and `monitors.set` / `monitors.save` /
+`monitors.reset` entry points do the work (`systems/display/edit.lua`), so the
+same path serves a script, a keybind or a panel. `save` stores monitors exactly
+beside another relative to it, and anything else as coordinates.
+
+If the position asked for is taken, nothing changes and the conflict comes back
+naming both monitors and the ways out. In a terminal `set` asks; elsewhere it
+fails and the options are flags:
+
+- `--replace`: the new monitor takes the place, the one that was there moves to
+  the far right
+- `--insert`: the new monitor takes the place, the one that was there moves
+  beside it on the same side (offered only when it was in the same slot)
+- or choose another place
+
+A bad value (a mode the monitor does not list, a scale of 0, a monitor that is
+not connected) is refused in words before anything is saved or sent. A mode or
+position that cannot be used when the monitors are next planned (it was valid
+when saved) falls back to the automatic one with a warning, never to a dead
+screen. A saved mode beats the battery refresh cap for that monitor.
+
+The file is read when the config loads, strictly: anything wrong refuses the
+whole file with a reason in the log, and the usual placement is used. It is
+written through `core/state` on every change.
+
+Not yet: the workspace blocks and keybinds still follow the two-monitor policy
+(1-5 on the primary, 6-10 on the other). Saved ranks are stored for the step that
+generalises them to any number of monitors.
+
 ### Adding to it
 
 A new behaviour is a system (`plan.lua`, `apply.lua`, `init.lua`) whose entry
@@ -355,6 +429,8 @@ aos hypr dev test headless              # headless-monitor test in a running ses
 |-------|--------|
 | `core_test` | ops, debug-file filtering, error handling, the log encoder and the strict JSON decoder, state files, daily rotation |
 | `ipc_test` | the IPC registry (validation, optional arguments, logging, publishing) and the real entry points through the events module |
+| `layouts_test` | saved monitor arrangements, pure: parsing, finding a setup, arranging, conflicts and how they resolve, snapshots |
+| `monitors_test` | the display plan with saved arrangements, and the `set`/`save`/`reset` commands in port names |
 | `automation_test` | the pause switches: durations, expiry, the state file, loading a broken or stale one |
 | `workspaces_plan_test` | workspaces plans; differential against the old implementation when available |
 | `pipeline_test` | log, skip, dedupe (and kinds that expire), dry run, invalidation, the workspaces system |

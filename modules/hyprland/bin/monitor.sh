@@ -1,0 +1,230 @@
+usage() {
+  cat <<'EOF'
+aos hypr monitor <command>
+
+Where each monitor sits, how sharp it is, and which workspaces it owns. What
+you save is kept in ~/.local/state/hypr/monitors.json and used whenever those
+monitors are connected. With nothing saved the config places monitors as it
+always did.
+
+  list [--color WHEN]                what is connected, and what is saved for it
+  set NAME [OPTION...]               save something about a monitor, and apply it
+  save                               save the layout as it is now
+  reset setup|NAME                   forget the saved setup, or one monitor's mode and scale
+
+set takes the monitor's port (eDP-1, DP-1: see `list`) and, as flags or as
+key=value words:
+
+  --position P   right-of:NAME  left-of:NAME  above:NAME  below:NAME  X,Y  auto
+  --mode M       2560x1440@60 (a mode the monitor lists), or auto
+  --scale S      1  1.25  1.5  2 ... , or auto
+  --rank N       which workspaces it owns: rank 1 first (this combination of monitors)
+  --replace      if the position is taken: take it, the other monitor goes to the far right
+  --insert       if the position is taken: take it, the other monitor moves beside it
+
+Position and rank belong to the combination of monitors connected together (a
+"setup"); mode and scale belong to the monitor, wherever it is plugged in.
+If the position you ask for is taken, set shows the conflict and, in a
+terminal, asks what to do; elsewhere it fails and names --replace and --insert.
+
+Examples:
+  aos hypr monitor list
+  aos hypr monitor set DP-1 --position right-of:eDP-1
+  aos hypr monitor set DP-1 --scale 1.25 --mode 2560x1440@144
+  aos hypr monitor save
+  aos hypr monitor reset setup
+EOF
+}
+
+state="${XDG_STATE_HOME:-$HOME/.local/state}/hypr"
+
+die() {
+  echo "aos hypr monitor: $1" >&2
+  exit "${2:-2}"
+}
+
+# The message of a failed call, without the layers of "aos hypr ipc: ipc: monitors.set:".
+clean() {
+  local text="$1"
+  text="${text#aos hypr ipc: }"
+  text="${text#ipc: }"
+  text="${text#monitors.set: }"
+  text="${text#monitors.save: }"
+  text="${text#monitors.reset: }"
+  printf '%s' "$text"
+}
+
+# Call an entry point; on failure print why and return its status.
+call() {
+  local out
+  if out="$(aos-hypr-ipc call "$@" 2>&1)"; then
+    return 0
+  fi
+  clean "$out" >&2
+  echo >&2
+  return 1
+}
+
+cmd="${1:-}"
+
+case "$cmd" in
+  "" | -h | --help | help)
+    usage
+    ;;
+
+  set)
+    shift
+    name="${1:-}"
+    case "$name" in
+      "" | -*) die "set needs a monitor (see: aos hypr monitor list)" ;;
+    esac
+    shift
+
+    words=()
+    resolved=false
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --position | --mode | --scale | --rank)
+          [ $# -ge 2 ] || die "$1 needs a value"
+          words+=("${1#--}=$2")
+          shift
+          ;;
+        --resolve)
+          [ $# -ge 2 ] || die "--resolve needs replace or insert"
+          words+=("resolve=$2")
+          resolved=true
+          shift
+          ;;
+        --replace) words+=("resolve=replace"); resolved=true ;;
+        --insert) words+=("resolve=insert"); resolved=true ;;
+        -h | --help) usage; exit 0 ;;
+        *=*) words+=("$1") ;;
+        *) die "unknown option '$1' (see: aos hypr monitor --help)" ;;
+      esac
+      shift
+    done
+
+    # A conflict comes back as an error that starts "conflict:". At a terminal
+    # it can be settled there; anywhere else the options are in the message.
+    if out="$(aos-hypr-ipc call monitors.set "$name" "${words[@]}" 2>&1)"; then
+      echo "saved: $name ${words[*]}"
+      exit 0
+    fi
+    msg="$(clean "$out")"
+
+    if [[ "$msg" == conflict:* ]] && ! $resolved && [ -t 0 ] && [ -t 1 ]; then
+      printf '%s\n\n' "$msg"
+      printf 'Replace, insert, or cancel? [r/i/c] '
+      read -r answer || answer=c
+      case "$answer" in
+        r | R | replace) pick=replace ;;
+        i | I | insert) pick=insert ;;
+        *) echo "nothing changed."; exit 1 ;;
+      esac
+      if [ "$pick" = insert ] && [[ "$msg" != *"resolve=insert"* ]]; then
+        die "insert is not possible here (the other monitor is not in the same place relative to the same monitor)" 1
+      fi
+      if call monitors.set "$name" "${words[@]}" "resolve=$pick"; then
+        echo "saved: $name ${words[*]} (resolve=$pick)"
+        exit 0
+      fi
+      exit 1
+    fi
+
+    printf '%s\n' "$msg" >&2
+    exit 1
+    ;;
+
+  save)
+    shift
+    call monitors.save || exit 1
+    echo "saved the layout as it is now"
+    ;;
+
+  reset)
+    shift
+    what="${1:-}"
+    [ -n "$what" ] || die "reset needs 'setup' or a monitor name"
+    call monitors.reset "$what" || exit 1
+    echo "forgot: $what"
+    ;;
+
+  list)
+    shift
+    color=auto
+    if [ "${1:-}" = "--color" ]; then
+      color="${2:?--color needs auto, always or never}"
+    fi
+    colour=false
+    case "$color" in
+      always) colour=true ;;
+      never) colour=false ;;
+      auto) if [ -z "${NO_COLOR:-}" ] && [ -t 1 ]; then colour=true; fi ;;
+      *) die "--color takes auto, always or never" ;;
+    esac
+
+    command -v hyprctl >/dev/null 2>&1 || die "hyprctl not found: is Hyprland installed for this user?" 1
+    if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+      HYPRLAND_INSTANCE_SIGNATURE="$(find "/run/user/$(id -u)/hypr" -mindepth 1 -maxdepth 1 -printf '%T@ %f\n' 2>/dev/null | sort -rn | sed -n 1p | cut -d' ' -f2)"
+      export HYPRLAND_INSTANCE_SIGNATURE
+    fi
+    [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] || die "no running Hyprland session found" 1
+
+    live="$(timeout 3 hyprctl monitors -j 2>/dev/null)" || die "Hyprland did not answer" 1
+    saved='{}'
+    if [ -r "$state/monitors.json" ]; then
+      saved="$(cat "$state/monitors.json")"
+    fi
+
+    # shellcheck disable=SC2016  # jq program, not shell
+    printf '%s' "$live" | jq -r --argjson db "$saved" '
+      def pos_text($names): if . == null then null
+        else ((capture("^(?<side>right-of|left-of|above|below):(?<ref>.*)$")? // null) as $m
+              | if $m then $m.side + ":" + ($names[$m.ref] // $m.ref) else . end) end;
+      . as $mons
+      | ($mons | map(.description)) as $descs
+      | ($mons | map({key: .description, value: .name}) | from_entries) as $names
+      | ($db.setups // []) as $setups
+      | ($setups | map(select((.members | sort) == ($descs | sort)))) as $exact
+      | ($setups | map(select(.members | all(. as $m | $descs | any(. == $m)))) | sort_by(-(.members | length))) as $subs
+      | (if ($exact | length) > 0 then {how: "exact", setup: $exact[0]}
+         elif ($subs | length) > 0 then {how: "base", setup: $subs[0]}
+         else {how: "none"} end) as $pick
+      | ($mons[] as $m
+         | ($db.monitors[$m.description] // {}) as $device
+         | (($pick.setup.layout // {})[$m.description] // {}) as $place
+         | [ ($device | if .mode then "mode=" + .mode else empty end),
+             ($device | if .scale then "scale=" + (.scale | tostring) else empty end),
+             ($place.position | pos_text($names) | if . then "position=" + . else empty end),
+             ($place | if .rank then "rank=" + (.rank | tostring) else empty end) ] as $bits
+         | ["M", $m.name,
+            ("\($m.width)x\($m.height)@\($m.refreshRate * 100 | round / 100)"),
+            ("scale \($m.scale * 100 | round / 100)"),
+            ("at \($m.x),\($m.y)"),
+            $m.description,
+            ($bits | join(" "))] | @tsv),
+        (["S", $pick.how, ($pick.setup.members // [] | length | tostring), ($descs | length | tostring)] | @tsv)
+    ' | awk -F'\t' -v colour="$colour" '
+      function paint(code, s) { return colour == "true" ? "\033[" code "m" s "\033[0m" : s }
+      $1 == "M" { n++; name[n] = $2; mode[n] = $3; scale[n] = $4; at[n] = $5; desc[n] = $6; saved[n] = $7
+                  if (length($2) > w1) w1 = length($2); if (length($3) > w2) w2 = length($3)
+                  if (length($4) > w3) w3 = length($4); if (length($5) > w4) w4 = length($5) }
+      $1 == "S" { how = $2; have = $3; total = $4 }
+      END {
+        for (i = 1; i <= n; i++) {
+          printf "  %s  %s  %s  %s  %s\n", paint("1", sprintf("%-" w1 "s", name[i])), sprintf("%-" w2 "s", mode[i]),
+            sprintf("%-" w3 "s", scale[i]), sprintf("%-" w4 "s", at[i]), paint("2", desc[i])
+          if (saved[i] != "") printf "  %s  %s\n", sprintf("%-" w1 "s", ""), paint("36", "saved: " saved[i])
+        }
+        if (how == "exact") text = paint("32", "saved for exactly these monitors")
+        else if (how == "base") text = paint("33", "no setup for exactly these monitors: using the one for " have " of " total ", the rest go to the right")
+        else text = paint("2", "nothing saved for these monitors: placed automatically")
+        printf "\n  setup  %s\n", text
+      }
+    '
+    ;;
+
+  *)
+    die "unknown command '$cmd' (see: aos hypr monitor --help)"
+    ;;
+esac

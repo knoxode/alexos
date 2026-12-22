@@ -30,9 +30,48 @@ _aos_hypr_rules() {
   _wanted rules expl 'debug rule' compadd -a globs
 }
 
+# The monitors Hyprland reports now, as JSON. Empty when it cannot be asked.
+_aos_hypr_live_monitors() {
+  (( $+commands[hyprctl] && $+commands[jq] )) || return 1
+  timeout 2 hyprctl monitors -j 2>/dev/null
+}
+
+_aos_hypr_monitor_names() {
+  local expl
+  local -a names
+  names=(${(f)"$(_aos_hypr_live_monitors | jq -r '.[].name' 2>/dev/null)"})
+  (( $#names )) || return 1
+  _wanted monitors expl 'monitor' compadd -a names
+}
+
+# right-of:NAME and so on, for every connected monitor, and auto.
+_aos_hypr_positions() {
+  local expl side name
+  local -a names combos
+  names=(${(f)"$(_aos_hypr_live_monitors | jq -r '.[].name' 2>/dev/null)"})
+  for side in right-of left-of above below; do
+    for name in $names; do
+      combos+=("$side:$name")
+    done
+  done
+  combos+=(auto)
+  _wanted positions expl 'position' compadd -a combos
+}
+
+# The modes the monitor named earlier on the line lists.
+_aos_hypr_monitor_modes() {
+  local expl
+  local -a modes
+  local name="$words[2]"
+  modes=(${(f)"$(_aos_hypr_live_monitors | jq -r --arg n "$name" '.[] | select(.name == $n) | .availableModes[]? | sub("Hz$"; "")' 2>/dev/null)"})
+  modes+=(auto)
+  _wanted modes expl 'mode' compadd -a modes
+}
+
 local -a subcommands
 subcommands=(
   'status:is the config healthy right now'
+  'monitor:where monitors sit, their mode and scale'
   'logs:read and follow the operation log'
   'debug:choose what the config logs, or dry-runs'
   'explain:show the last plan an operation made'
@@ -56,6 +95,50 @@ case "$sub" in
     _arguments -s \
       '--color[when to use colour]:when:(auto always never)' \
       '(- *)'{-h,--help}'[show help]'
+    ;;
+  monitor)
+    local -a monitor_commands
+    monitor_commands=(
+      'list:what is connected, and what is saved for it'
+      'set:save a monitor'"'"'s position, mode, scale or rank'
+      'save:save the layout as it is now'
+      'reset:forget the saved setup, or one monitor'"'"'s mode and scale'
+    )
+    if (( CURRENT == 2 )); then
+      _describe -t commands 'monitor command' monitor_commands
+      return
+    fi
+    case "$words[2]" in
+      set)
+        # words[1] = aos-hypr-monitor, words[2] = set: move along once more
+        words=("aos-hypr-monitor-set" "${(@)words[3,-1]}")
+        (( CURRENT -= 1 ))
+        _arguments -s \
+          '1:monitor:_aos_hypr_monitor_names' \
+          '--position[where it sits]:position:_aos_hypr_positions' \
+          '--mode[a mode the monitor lists]:mode:_aos_hypr_monitor_modes' \
+          '--scale[scale]:scale:(1 1.25 1.5 1.75 2 auto)' \
+          '--rank[which workspaces it owns, 1 first]:rank:(1 2 3 4)' \
+          '(--insert)--replace[if the place is taken: take it, the other goes to the far right]' \
+          '(--replace)--insert[if the place is taken: take it, the other moves beside it]' \
+          '(- *)'{-h,--help}'[show help]'
+        ;;
+      reset)
+        if (( CURRENT == 3 )); then
+          local -a reset_words
+          reset_words=('setup:the arrangement saved for the monitors connected now')
+          _describe -t what 'forget' reset_words
+          _aos_hypr_monitor_names
+        fi
+        ;;
+      list)
+        if [[ $words[CURRENT-1] == --color ]]; then
+          compadd auto always never
+        else
+          compadd -- --color
+        fi
+        ;;
+    esac
     ;;
   logs)
     _arguments -s \

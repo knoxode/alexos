@@ -21,6 +21,7 @@ local order = {}
 ---@field name string
 ---@field choices? string[]
 ---@field optional? boolean  may be left out; only trailing arguments can be optional
+---@field rest? boolean  the last argument may be given any number of times (zero, if optional)
 
 ---@class ipc.Spec
 ---@field description string
@@ -41,6 +42,9 @@ function M.register(name, spec)
   for _, arg in ipairs(spec.args or {}) do
     assert(not (seen_optional and not arg.optional), "ipc.register: " .. name .. ": a required argument cannot follow an optional one")
     seen_optional = seen_optional or arg.optional
+  end
+  for i, arg in ipairs(spec.args or {}) do
+    assert(not arg.rest or i == #spec.args, "ipc.register: " .. name .. ": only the last argument can repeat")
   end
 
   local run = ops.op("ipc." .. name, function(...)
@@ -82,17 +86,19 @@ local function problem(name, spec, args, count)
     end
   end
 
-  if count < required or count > #expected then
+  local repeats = #expected > 0 and expected[#expected].rest
+  if count < required or (count > #expected and not repeats) then
     local names = {}
     for _, arg in ipairs(expected) do
-      names[#names + 1] = arg.optional and ("[" .. arg.name .. "]") or ("<" .. arg.name .. ">")
+      local label = arg.optional and ("[" .. arg.name .. "]") or ("<" .. arg.name .. ">")
+      names[#names + 1] = arg.rest and (label .. "...") or label
     end
-    local takes = required == #expected and tostring(#expected) or (required .. " to " .. #expected)
+    local takes = repeats and ("at least " .. required) or (required == #expected and tostring(#expected) or (required .. " to " .. #expected))
     return string.format("%s takes %s argument(s) %s, got %d", name, takes, table.concat(names, " "), count)
   end
 
   for i = 1, count do
-    local arg_spec = expected[i]
+    local arg_spec = expected[math.min(i, #expected)]
     if type(args[i]) ~= "string" then
       return string.format("%s: argument %d (%s) must be a string", name, i, arg_spec.name)
     end
@@ -142,7 +148,7 @@ function M.registry()
     local spec = handlers[name].spec
     local args = {}
     for _, arg in ipairs(spec.args or {}) do
-      args[#args + 1] = { name = arg.name, choices = arg.choices, optional = arg.optional }
+      args[#args + 1] = { name = arg.name, choices = arg.choices, optional = arg.optional, rest = arg.rest }
     end
     out[name] = { description = spec.description, args = args }
   end

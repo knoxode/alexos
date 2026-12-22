@@ -31,6 +31,7 @@ local M = {}
 ---@field on_AC boolean
 ---@field has_battery boolean  false on machines that report no power source (desktops)
 ---@field policy table
+---@field layouts? layouts.Db  the saved monitor arrangements (lib/layouts.lua)
 
 local function snapshot_workspace(workspace)
   if not workspace then
@@ -70,8 +71,9 @@ end
 
 --- Take a snapshot.
 ---
----@param opts { policy: table, on_AC?: boolean, has_battery?: boolean, monitors?: table[], exclude?: string|table<string, boolean> }
+---@param opts { policy: table, layouts?: layouts.Db, on_AC?: boolean, has_battery?: boolean, monitors?: table[], exclude?: string|table<string, boolean> }
 ---   policy:      the host policy table
+---   layouts:     the saved monitor arrangements; nil means none
 ---   on_AC:       power state; nil means "no power state reported" (assume AC)
 ---   has_battery: defaults to whether on_AC was given
 ---   monitors:    override the monitor list (tests); default hl.get_monitors()
@@ -111,7 +113,7 @@ function M.read(opts)
     on_AC = true
   end
 
-  return { monitors = monitors, on_AC = on_AC, has_battery = has_battery, policy = opts.policy }
+  return { monitors = monitors, on_AC = on_AC, has_battery = has_battery, policy = opts.policy, layouts = opts.layouts }
 end
 
 return M

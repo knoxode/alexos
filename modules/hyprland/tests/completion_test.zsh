@@ -19,12 +19,16 @@ aos_pkg=$1
 
 work=$(mktemp -d)
 trap 'rm -rf $work' EXIT
-mkdir -p $work/state/hypr $work/bin
+mkdir -p $work/state/hypr $work/bin $work/mbin
 
 # Fixture: a log with some operations, a debug file with one rule.
 print -r -- '{"ts":"2026-12-21T10:00:00","level":"debug","path":"events.monitorChange>display.configure","msg":"plan"}' >$work/state/hypr/alexos.jsonl
 print -r -- '{"ts":"2026-12-21T10:00:01","level":"debug","path":"events.monitorChange>workspaces.layout>workspaces.apply","msg":"plan"}' >>$work/state/hypr/alexos.jsonl
 print -r -- 'workspaces.apply debug' >$work/state/hypr/debug
+# A hyprctl that knows two monitors, for completing their names and modes.
+print -r -- '#!/bin/sh' >$work/mbin/hyprctl
+print -r -- "echo '[{\"name\":\"eDP-1\",\"availableModes\":[\"1920x1080@143.99900Hz\",\"1920x1080@59.99500Hz\"]},{\"name\":\"DP-1\",\"availableModes\":[\"2560x1440@59.95000Hz\"]}]'" >>$work/mbin/hyprctl
+chmod +x $work/mbin/hyprctl
 print -r -- '{"automation.pause":{"description":"Stop it","args":[{"name":"what","choices":["brightness","power","all"]},{"name":"duration","optional":true}]},"monitors.refresh":{"description":"Plan again now","args":[]},"ping":{"description":"Pong","args":[]},"power.source":{"description":"The power source changed","args":[{"name":"source","choices":["ac","battery"]}]}}' >$work/state/hypr/ipc.json
 
 typeset -i passed=0 failed=0
@@ -164,6 +168,18 @@ complete 'aos hypr ipc call pow'                   '[hypr][ipc][call][power.sour
 complete 'aos hypr ipc call power.source b'        '[hypr][ipc][call][power.source][battery]'  "ipc call completes the argument's choices"
 complete 'aos hypr ipc call automation.pause br'  '[hypr][ipc][call][automation.pause][brightness]' "ipc call completes a system to pause"
 complete 'aos hypr ipc call automation.pause all 3' '[hypr][ipc][call][automation.pause][all][3]'  "the optional duration offers nothing to complete"
+complete 'aos hypr mon'                            '[hypr][monitor]'                           "aos hypr completes monitor"
+complete 'aos hypr monitor se'                     '[hypr][monitor][set]'                      "monitor completes set"
+complete 'aos hypr monitor set D'                  '[hypr][monitor][set][DP-1]'                "monitor set completes a connected port"  "$work/mbin"
+complete 'aos hypr monitor set DP-1 --pos'         '[hypr][monitor][set][DP-1][--position]'    "monitor set completes a flag"
+complete 'aos hypr monitor set DP-1 --position right-of:e' '[hypr][monitor][set][DP-1][--position][right-of:eDP-1]' "monitor set completes a position against a connected monitor" "$work/mbin"
+complete 'aos hypr monitor set DP-1 --mode 2560'   '[hypr][monitor][set][DP-1][--mode][2560x1440@59.95000]' "monitor set completes the modes that monitor lists" "$work/mbin"
+complete 'aos hypr monitor set eDP-1 --mode 1920x1080@14' '[hypr][monitor][set][eDP-1][--mode][1920x1080@143.99900]' "and not another monitor's modes" "$work/mbin"
+complete 'aos hypr monitor set DP-1 --scale 1.2'   '[hypr][monitor][set][DP-1][--scale][1.25]'   "monitor set completes a scale"
+complete 'aos hypr monitor set DP-1 --rep'         '[hypr][monitor][set][DP-1][--replace]'     "monitor set completes --replace"
+complete 'aos hypr monitor reset se'               '[hypr][monitor][reset][setup]'             "monitor reset completes setup"
+complete 'aos hypr monitor reset D'                '[hypr][monitor][reset][DP-1]'              "monitor reset completes a port" "$work/mbin"
+complete 'aos hypr monitor list --co'              '[hypr][monitor][list][--color]'            "monitor list completes --color"
 complete 'aos hypr ipc call -v pow'                '[hypr][ipc][call][-v][power.source]'       "ipc call -v then completes entry points"
 complete 'aos hypr ipc call -v power.source b'     '[hypr][ipc][call][-v][power.source][battery]' "ipc call -v shifts the argument choices along"
 complete 'aos hypr ipc call -'                     '[hypr][ipc][call][-v]'                     "ipc call offers -v"
@@ -171,12 +187,12 @@ complete 'aos hypr debug u'                        '[hypr][debug][unset]'       
 complete 'aos hypr debug unset work'               '[hypr][debug][unset][workspaces.apply]'    "debug unset completes the globs in the debug file"
 complete 'aos hypr debug set workspaces.apply dr'  '[hypr][debug][set][workspaces.apply][dryrun]' "debug set completes the words after the glob"
 
-lists 'aos hypr ' "aos hypr offers its commands"            "" status logs debug explain ipc
+lists 'aos hypr ' "aos hypr offers its commands"            "" status monitor logs debug explain ipc
 not_offered 'aos hypr ' "aos hypr does not offer dev unless installed" "" "development tools"
 
 # A stub aos-hypr-dev on PATH stands in for the installed dev package.
 print -r -- '#!/bin/sh' >$work/bin/aos-hypr-dev; chmod +x $work/bin/aos-hypr-dev
-lists 'aos hypr ' "aos hypr offers dev where it is installed" "$work/bin" status logs debug explain dev
+lists 'aos hypr ' "aos hypr offers dev where it is installed" "$work/bin" status monitor logs debug explain dev
 complete 'aos hypr dev rel'                        '[hypr][dev][relink]'                       "dev completes relink"  "$work/bin"
 complete 'aos hypr dev relink st'                  '[hypr][dev][relink][status]'               "dev relink completes status"  "$work/bin"
 complete 'aos hypr dev relink of'                  '[hypr][dev][relink][off]'                  "dev relink completes off"  "$work/bin"

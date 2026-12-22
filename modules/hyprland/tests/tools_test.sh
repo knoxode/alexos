@@ -630,6 +630,170 @@ expect_has "status: says no session" "no running Hyprland session" "$out"
 aos hypr status --bogus >/dev/null 2>&1; expect "status rejects an unknown option" "2" "$?"
 expect_has "status --help explains the levels" "FAIL" "$(aos hypr status --help)"
 
+# ---- monitor: list, set, save, reset, against a stub hyprctl -----------------------
+
+mstub="$state/monitorbin"
+mkdir -p "$mstub"
+cat >"$mstub/hyprctl" <<'EOF'
+#!/bin/sh
+case "$1" in
+  monitors) cat "$MON_JSON" ;;
+  eval)
+    printf 'eval %s\n' "$2" >> "$MON_LOG"
+    line="$(head -n 1 "$MON_REPLIES" 2>/dev/null)"
+    [ -n "$line" ] || line=ok
+    tail -n +2 "$MON_REPLIES" > "$MON_REPLIES.next" 2>/dev/null && mv "$MON_REPLIES.next" "$MON_REPLIES"
+    printf '%b\n' "$line"
+    [ "$line" = ok ] && exit 0
+    exit 7 ;;
+esac
+EOF
+chmod +x "$mstub/hyprctl"
+
+mw="$state/mworld"
+mkdir -p "$mw/st/hypr"
+export MON_JSON="$mw/monitors.json" MON_LOG="$mw/calls.log" MON_REPLIES="$mw/replies"
+cat >"$MON_JSON" <<'EOF'
+[{"name":"eDP-1","description":"BOE laptop","width":1920,"height":1080,"refreshRate":143.99899291992188,"scale":1.0,"x":0,"y":0},
+ {"name":"DP-1","description":"Dell U2720Q","width":2560,"height":1440,"refreshRate":59.95,"scale":1.25,"x":1920,"y":0}]
+EOF
+
+mon() { XDG_STATE_HOME="$mw/st" PATH="$mstub:$PATH" aos hypr monitor "$@" 2>&1; }
+mcalls() { cat "$MON_LOG" 2>/dev/null; }
+mreset() { : >"$MON_LOG"; : >"$MON_REPLIES"; }
+
+mreset
+rm -f "$mw/st/hypr/monitors.json"
+out="$(mon list --color never)"
+squeezed="$(printf '%s\n' "$out" | tr -s ' ')"
+expect_has "monitor list: each monitor, rounded" "eDP-1 1920x1080@144 scale 1 at 0,0" "$squeezed"
+expect_has "monitor list: the second monitor and its scale" "DP-1 2560x1440@59.95 scale 1.25 at 1920,0" "$squeezed"
+expect "monitor list: the columns line up" "1" "$(printf '%s\n' "$out" | grep -E '^  (eDP|DP)-1' | awk '{ print index($0, "at ") }' | sort -u | wc -l | tr -d ' ')"
+expect_has "monitor list: shows the description" "Dell U2720Q" "$out"
+expect_has "monitor list: nothing saved" "nothing saved for these monitors: placed automatically" "$out"
+expect_lacks "monitor list: no saved line when nothing is saved" "saved:" "$out"
+
+cat >"$mw/st/hypr/monitors.json" <<'EOF'
+{"monitors":{"Dell U2720Q":{"mode":"2560x1440@60","scale":1.25}},
+ "setups":[{"members":["BOE laptop","Dell U2720Q"],"layout":{"BOE laptop":{"position":"0,0","rank":1},"Dell U2720Q":{"position":"right-of:BOE laptop","rank":2}}}]}
+EOF
+out="$(mon list --color never)"
+expect_has "monitor list: an exact setup" "saved for exactly these monitors" "$out"
+expect_has "monitor list: the monitor's saved mode and scale, with its position in ports" "saved: mode=2560x1440@60 scale=1.25 position=right-of:eDP-1 rank=2" "$out"
+expect_has "monitor list: the other monitor's saved place" "saved: position=0,0 rank=1" "$out"
+expect_lacks "monitor list: no colour when told not to" "$esc" "$out"
+expect_has "monitor list: colour when asked" "$esc[" "$(mon list --color always)"
+
+cat >"$mw/st/hypr/monitors.json" <<'EOF'
+{"setups":[{"members":["BOE laptop"],"layout":{"BOE laptop":{"position":"0,0"}}}]}
+EOF
+expect_has "monitor list: a setup for some of them is the base" "using the one for 1 of 2, the rest go to the right" "$(mon list --color never)"
+cat >"$mw/st/hypr/monitors.json" <<'EOF'
+{"setups":[{"members":["BOE laptop","Some other monitor"],"layout":{}}]}
+EOF
+expect_has "monitor list: a setup naming a monitor that is not here is not used" "placed automatically" "$(mon list --color never)"
+
+# set
+mreset
+out="$(mon set DP-1 --position right-of:eDP-1)"; rc=$?
+expect "monitor set: succeeds" "0" "$rc"
+expect "monitor set: --position becomes key=value in one call" "eval AosIpc('monitors.set','DP-1','position=right-of:eDP-1')" "$(mcalls)"
+expect_has "monitor set: says what it saved" "saved: DP-1 position=right-of:eDP-1" "$out"
+mreset
+mon set DP-1 --mode 2560x1440@144 --scale 1.25 --rank 2 --position 0,0 >/dev/null
+expect "monitor set: every flag, in order" "eval AosIpc('monitors.set','DP-1','mode=2560x1440@144','scale=1.25','rank=2','position=0,0')" "$(mcalls)"
+mreset
+mon set DP-1 scale=2 >/dev/null
+expect "monitor set: key=value words pass straight through" "eval AosIpc('monitors.set','DP-1','scale=2')" "$(mcalls)"
+mreset
+mon set DP-1 --position left-of:eDP-1 --replace >/dev/null
+expect "monitor set: --replace is resolve=replace" "eval AosIpc('monitors.set','DP-1','position=left-of:eDP-1','resolve=replace')" "$(mcalls)"
+mreset
+mon set DP-1 --position left-of:eDP-1 --insert >/dev/null
+expect "monitor set: --insert is resolve=insert" "eval AosIpc('monitors.set','DP-1','position=left-of:eDP-1','resolve=insert')" "$(mcalls)"
+
+mon set >/dev/null 2>&1; expect "monitor set needs a monitor" "2" "$?"
+mon set --scale 2 >/dev/null 2>&1; expect "monitor set: a flag is not a monitor" "2" "$?"
+mon set DP-1 --colour red >/dev/null 2>&1; expect "monitor set: an unknown flag is refused" "2" "$?"
+mon set DP-1 --scale >/dev/null 2>&1; expect "monitor set: a flag with no value is refused" "2" "$?"
+mreset
+mon set DP-1 'scale=1;x' >/dev/null 2>&1; rc=$?
+expect "monitor set: a word with characters that are not allowed is refused before any call" "1:" "$rc:$(mcalls)"
+
+# a refusal is shown plainly
+mreset
+printf '%s\n' 'error: ipc: monitors.set: no monitor named DP-9 is connected (connected: eDP-1, DP-1)' >"$MON_REPLIES"
+out="$(mon set DP-9 --scale 2)"; rc=$?
+expect "monitor set: a refusal exits 1" "1" "$rc"
+expect_has "monitor set: and says why" "no monitor named DP-9 is connected (connected: eDP-1, DP-1)" "$out"
+expect_lacks "monitor set: without the layers of prefixes" "ipc: monitors.set" "$out"
+
+# a conflict, with no terminal: shown, with the ways out, nothing retried
+conflict='error: ipc: monitors.set: conflict: DP-1 already sits there, and DP-2 wants it (right-of:eDP-1)\nresolve=replace: DP-2 takes it; DP-1 moves to the far right\nresolve=insert: DP-2 takes it; DP-1 moves beside it (right-of:DP-2)\nor choose another place'
+mreset
+printf '%s\n' "$conflict" >"$MON_REPLIES"
+out="$(mon set DP-2 --position right-of:eDP-1 </dev/null)"; rc=$?
+expect "monitor set conflict, no terminal: fails" "1" "$rc"
+expect_has "monitor set conflict: shows it" "conflict: DP-1 already sits there, and DP-2 wants it" "$out"
+expect_has "monitor set conflict: names the ways out" "resolve=insert: DP-2 takes it" "$out"
+expect "monitor set conflict, no terminal: one call, no retry" "1" "$(mcalls | wc -l | tr -d ' ')"
+expect_lacks "monitor set conflict, no terminal: no question is asked" "Replace, insert, or cancel?" "$out"
+# a script reads stdout: the conflict is an error, so it goes to stderr and stdout stays empty
+mreset
+printf '%s\n' "$conflict" >"$MON_REPLIES"
+expect "monitor set conflict, no terminal: stdout is empty (the message is on stderr)" "" "$(XDG_STATE_HOME="$mw/st" PATH="$mstub:$PATH" aos hypr monitor set DP-2 --position right-of:eDP-1 2>/dev/null </dev/null)"
+
+# a conflict at a terminal: it asks
+if command -v script >/dev/null 2>&1; then
+  ask() { # ANSWER -> output; the calls are in the log
+    mreset
+    printf '%s\n' "$conflict" >"$MON_REPLIES"
+    printf '%s\n' "$1" | XDG_STATE_HOME="$mw/st" PATH="$mstub:$PATH" MON_JSON="$MON_JSON" MON_LOG="$MON_LOG" MON_REPLIES="$MON_REPLIES" timeout 30 script -qec 'aos hypr monitor set DP-2 --position right-of:eDP-1' /dev/null 2>&1 | tr -d '\r'
+  }
+  out="$(ask r)"
+  expect_has "monitor set conflict at a terminal: asks" "Replace, insert, or cancel?" "$out"
+  expect "monitor set conflict: r retries with resolve=replace" "2:resolve=replace" "$(mcalls | wc -l | tr -d ' '):$(mcalls | tail -1 | grep -o 'resolve=replace')"
+  expect_has "monitor set conflict: and says it saved" "saved: DP-2" "$out"
+  out="$(ask i)"
+  expect "monitor set conflict: i retries with resolve=insert" "resolve=insert" "$(mcalls | tail -1 | grep -o 'resolve=insert')"
+  out="$(ask c)"
+  expect "monitor set conflict: c changes nothing" "1" "$(mcalls | wc -l | tr -d ' ')"
+  expect_has "monitor set conflict: and says so" "nothing changed" "$out"
+  out="$(ask x)"
+  expect "monitor set conflict: anything else cancels" "1" "$(mcalls | wc -l | tr -d ' ')"
+  mreset
+  printf '%s\n' 'error: ipc: monitors.set: conflict: DP-1 already sits there, and DP-2 wants it (0,0)\nresolve=replace: DP-2 takes it; DP-1 moves to the far right\nor choose another place' >"$MON_REPLIES"
+  out="$(printf 'i\n' | XDG_STATE_HOME="$mw/st" PATH="$mstub:$PATH" MON_JSON="$MON_JSON" MON_LOG="$MON_LOG" MON_REPLIES="$MON_REPLIES" timeout 30 script -qec 'aos hypr monitor set DP-2 --position 0,0' /dev/null 2>&1 | tr -d '\r')"
+  expect_has "monitor set conflict: insert is refused when it is not offered" "insert is not possible here" "$out"
+  expect "monitor set conflict: and nothing is retried" "1" "$(mcalls | wc -l | tr -d ' ')"
+  mreset
+  printf '%s\n' "$conflict" >"$MON_REPLIES"
+  out="$(printf 'r\n' | XDG_STATE_HOME="$mw/st" PATH="$mstub:$PATH" MON_JSON="$MON_JSON" MON_LOG="$MON_LOG" MON_REPLIES="$MON_REPLIES" timeout 30 script -qec 'aos hypr monitor set DP-2 --position right-of:eDP-1 --replace' /dev/null 2>&1 | tr -d '\r')"
+  expect "monitor set: with --replace already given it does not ask" "1" "$(mcalls | wc -l | tr -d ' ')"
+else
+  echo "script(1) not found: skipping the monitor prompt tests"
+fi
+
+# save and reset
+mreset
+out="$(mon save)"; rc=$?
+expect "monitor save: calls monitors.save" "0:eval AosIpc('monitors.save')" "$rc:$(mcalls)"
+expect_has "monitor save: says so" "saved the layout as it is now" "$out"
+mreset
+mon reset setup >/dev/null
+expect "monitor reset setup" "eval AosIpc('monitors.reset','setup')" "$(mcalls)"
+mreset
+mon reset DP-1 >/dev/null
+expect "monitor reset NAME" "eval AosIpc('monitors.reset','DP-1')" "$(mcalls)"
+mon reset >/dev/null 2>&1; expect "monitor reset needs an argument" "2" "$?"
+mreset
+printf '%s\n' 'error: ipc: monitors.reset: nothing is saved for exactly these monitors' >"$MON_REPLIES"
+out="$(mon reset setup)"; rc=$?
+expect "monitor reset: a refusal exits 1" "1" "$rc"
+expect_has "monitor reset: and says why" "nothing is saved for exactly these monitors" "$out"
+mon bogus >/dev/null 2>&1; expect "monitor: an unknown command is refused" "2" "$?"
+expect_has "monitor --help explains position and rank" "Position and rank belong to the combination" "$(aos hypr monitor --help)"
+
 # ---- dev is gated ----------------------------------------------------------
 
 # A PATH without any directory that holds a real aos-hypr-dev, so this does

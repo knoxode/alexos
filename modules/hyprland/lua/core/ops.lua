@@ -242,6 +242,13 @@ for _, level_name in ipairs(LEVEL_NAMES) do
   end
 end
 
+--- Show the user a short notice (a desktop notification where there is one).
+---
+---@param text string
+function M.notify(text)
+  get("notify")(text)
+end
+
 --- Re-read the debug file when it changed. Called at each outermost operation,
 --- so editing the file takes effect on the next event with no reload.
 local function refresh_rules()

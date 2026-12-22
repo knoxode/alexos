@@ -12,11 +12,14 @@ local policy = require("policy")
 local ipc = require("core.ipc")
 local power_source = require("lib.power")
 local automation = require("lib.automation")
+local layouts = require("lib.layouts")
+local profiles = require("lib.monitor_profiles")
 
 local appearance = require("systems.appearance")
 local autostart = require("systems.autostart")
 local brightness = require("systems.brightness")
 local display = require("systems.display")
+local display_edit = require("systems.display.edit")
 local power = require("systems.power")
 local workspaces = require("systems.workspaces")
 
@@ -36,12 +39,12 @@ local function snapshot(on_AC)
     on_AC = power_source.is_on_AC()
   end
 
-  return ctx_mod.read({ policy = policy, on_AC = on_AC, exclude = pending_removal })
+  return ctx_mod.read({ policy = policy, on_AC = on_AC, exclude = pending_removal, layouts = profiles.get() })
 end
 
 --- A snapshot for code that does not look at power (workspaces).
 local function snapshot_monitors()
-  return ctx_mod.read({ policy = policy, exclude = pending_removal })
+  return ctx_mod.read({ policy = policy, exclude = pending_removal, layouts = profiles.get() })
 end
 
 -- Hyprland can report a monitor change before hl.get_monitors() agrees, in
@@ -68,6 +71,46 @@ local brightness_refresh = ops.op("events.brightnessRefresh", function()
   brightness.update(snapshot())
 end)
 
+-- Combinations of monitors already mentioned this session, so each is said once.
+local mentioned = {}
+
+--- A combination of monitors with no saved setup is placed automatically, with
+--- the closest saved setup as the base. Say so once, but only to someone who
+--- uses saved setups at all.
+---
+---@param ctx ctx.Context
+local function mention_unsaved_setup(ctx)
+  local db = profiles.get()
+  if #ctx.monitors < 2 or #db.setups == 0 then
+    return
+  end
+  local descs = {}
+  for _, monitor in ipairs(ctx.monitors) do
+    descs[#descs + 1] = monitor.description
+  end
+  if layouts.ambiguous(descs) then
+    return
+  end
+  local _, how = layouts.find_setup(db, descs)
+  if how == "exact" then
+    return
+  end
+
+  table.sort(descs)
+  local key = table.concat(descs, "|")
+  if mentioned[key] then
+    return
+  end
+  mentioned[key] = true
+
+  local names = {}
+  for _, monitor in ipairs(ctx.monitors) do
+    names[#names + 1] = monitor.name
+  end
+  ops.info("no saved setup for these monitors", { monitors = names, base = how == "base" })
+  ops.notify(string.format("New monitor setup (%s): placed automatically. Arrange it with `aos hypr monitor set`, then `aos hypr monitor save`.", table.concat(names, ", ")))
+end
+
 local monitor_change = ops.op("events.monitorChange", function()
   local ctx = snapshot()
 
@@ -78,6 +121,7 @@ local monitor_change = ops.op("events.monitorChange", function()
 
   if policy.dynamic_monitors then
     display.configure(ctx)
+    mention_unsaved_setup(ctx)
   end
 
   if policy.automatic_brightness then
@@ -232,6 +276,7 @@ function M.register()
   -- What was paused before a reload or a reboot is still paused. Reading the
   -- file only: the timer for a timed pause is set when Hyprland is running.
   automation.load()
+  profiles.load()
 
   ops.on("hyprland.start", startup)
   ops.on("hyprland.shutdown", on_shutdown)
@@ -282,6 +327,62 @@ function M.register()
       ops.info("resumed", { targets = resumed })
       for _, target in ipairs(resumed) do
         refresh(target)
+      end
+    end,
+  })
+  -- Saved monitor arrangements (see lib/layouts.lua). Each takes port names;
+  -- a problem, including a conflict over a place, is refused to the caller
+  -- before anything changes, so the command line can ask what to do.
+  --
+  -- validate and run both work out the edit, from the same inputs: validate
+  -- only to see whether it is allowed, run to keep it.
+  local function edited(fn, ...)
+    return fn(snapshot_monitors(), profiles.get(), ...)
+  end
+  local function keep(db, note)
+    profiles.replace(db)
+    ops.info("saved", { note = note })
+    monitor_change()
+  end
+
+  ipc.register("monitors.set", {
+    description = "Save a monitor's position, mode, scale or rank: position=right-of:NAME mode=WxH@R scale=S rank=N resolve=replace|insert",
+    args = { { name = "monitor" }, { name = "option", optional = true, rest = true } },
+    validate = function(name, ...)
+      local _, problem = edited(display_edit.set, name, { ... })
+      return problem and problem.message
+    end,
+    run = function(name, ...)
+      local db, _, note = edited(display_edit.set, name, { ... })
+      if db then
+        keep(db, note)
+      end
+    end,
+  })
+  ipc.register("monitors.save", {
+    description = "Save the monitors' layout as it is now, as the setup for this combination of monitors",
+    validate = function()
+      local _, problem = edited(display_edit.save)
+      return problem and problem.message
+    end,
+    run = function()
+      local db, _, note = edited(display_edit.save)
+      if db then
+        keep(db, note)
+      end
+    end,
+  })
+  ipc.register("monitors.reset", {
+    description = "Forget the saved setup for the connected monitors (setup), or one monitor's saved mode and scale (its name)",
+    args = { { name = "what" } },
+    validate = function(what)
+      local _, problem = edited(display_edit.reset, what)
+      return problem and problem.message
+    end,
+    run = function(what)
+      local db, _, note = edited(display_edit.reset, what)
+      if db then
+        keep(db, note)
       end
     end,
   })

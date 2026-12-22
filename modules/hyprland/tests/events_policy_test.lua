@@ -33,7 +33,7 @@ end
 --- and return how often each Hyprland call happened, and the exec commands.
 --- `power` is what the machine reports: nil = no battery, true = on AC,
 --- false = on battery.
-local function run(policy, scenario, power, state_dir)
+local function run(policy, scenario, power, state_dir, monitors)
   for name in pairs(package.loaded) do
     if not BASE[name] then
       package.loaded[name] = nil
@@ -49,7 +49,7 @@ local function run(policy, scenario, power, state_dir)
     return { is_on_AC = function() return power end }
   end
 
-  local counts, handlers, cmds, timers = {}, {}, {}, {}
+  local counts, handlers, cmds, timers, monitor_calls = {}, {}, {}, {}, {}
   local function count(name)
     return function()
       counts[name] = (counts[name] or 0) + 1
@@ -62,6 +62,9 @@ local function run(policy, scenario, power, state_dir)
     end,
     timer = function(fn, opts) timers[#timers + 1] = { fn = fn, ms = opts and opts.timeout, kind = opts and opts.type } end,
     get_monitors = function()
+      if monitors then
+        return monitors()
+      end
       return { {
         name = "eDP-1",
         description = "panel",
@@ -70,7 +73,10 @@ local function run(policy, scenario, power, state_dir)
         active_workspace = { name = "1", windows = 1 },
       } }
     end,
-    monitor = count("monitor"),
+    monitor = function(rule)
+      counts.monitor = (counts.monitor or 0) + 1
+      monitor_calls[#monitor_calls + 1] = rule
+    end,
     exec_cmd = function(command)
       counts.exec_cmd = (counts.exec_cmd or 0) + 1
       cmds[#cmds + 1] = command
@@ -82,7 +88,7 @@ local function run(policy, scenario, power, state_dir)
     end,
     dsp = { focus = function(t) return t end },
     dispatch = count("dispatch"),
-    notification = { create = count("notification") },
+    notification = { create = function() counts.notification = (counts.notification or 0) + 1 end },
   }
 
   local ops = require("core.ops")
@@ -92,11 +98,11 @@ local function run(policy, scenario, power, state_dir)
     os.remove(state_dir)
     os.execute("mkdir -p '" .. state_dir .. "'")
   end
-  ops.configure({ sink = function() end, notify = function() end, read_rules = function() return "" end, state_dir = state_dir })
+  ops.configure({ sink = function() end, notify = function() counts.notified = (counts.notified or 0) + 1 end, read_rules = function() return "" end, state_dir = state_dir })
   local events = require("events")
   events.register()
   scenario(handlers, timers)
-  return counts, cmds, timers, state_dir
+  return counts, cmds, timers, state_dir, monitor_calls
 end
 
 local function profiles(cmds)
@@ -430,6 +436,191 @@ test("automation: a pause survives a reload, and a pause that ran out while off 
   end, true, first_dir)
   eq(brightness_on_start, 0, "no end: still paused")
   eq(profile_on_start, "performance", "timed out: following the power source again")
+end)
+
+-- saved monitor arrangements, through the entry points ------------------------------------------
+
+--- Two monitors as Hyprland reports them. `at` is where the second one is now.
+local function pair(second_x)
+  return function()
+    return {
+      { name = "eDP-1", description = "BOE laptop", focused = true, width = 1920, height = 1080, refresh_rate = 60, scale = 1,
+        position = { x = 0, y = 0 }, available_modes = { { width = 1920, height = 1080, refresh_rate = 60 } },
+        active_workspace = { name = "1", windows = 1 } },
+      { name = "DP-1", description = "Dell U2720Q", focused = false, width = 2560, height = 1440, refresh_rate = 60, scale = 1,
+        position = { x = second_x or 1920, y = 0 }, available_modes = { { width = 2560, height = 1440, refresh_rate = 60 } },
+        active_workspace = { name = "6", windows = 0 } },
+    }
+  end
+end
+
+local function triple()
+  local two = pair()
+  return function()
+    local list = two()
+    list[#list + 1] = { name = "DP-2", description = "LG ultrawide", focused = false, width = 3440, height = 1440, refresh_rate = 100, scale = 1,
+      position = { x = 4480, y = 0 }, available_modes = { { width = 3440, height = 1440, refresh_rate = 100 } },
+      active_workspace = { name = "11", windows = 0 } }
+    return list
+  end
+end
+
+local function by_output(calls)
+  local out = {}
+  for _, call in ipairs(calls) do out[call.output] = call end
+  return out
+end
+
+local function read_state(dir, name)
+  return require("core.state").read(name)
+end
+
+test("monitors.set: saves the position, applies it now, and writes the file", function()
+  local calls_before, calls_after, saved
+  local _, _, _, dir = run({ dynamic_monitors = true }, function(h)
+    h["hyprland.start"]()
+    calls_before = #by_output({})
+    local before = 0
+    ipc_call("monitors.set", "DP-1", "position=left-of:eDP-1")
+  end, nil, nil, pair())
+  -- the file
+  local ops = require("core.ops")
+  ops.configure({ state_dir = dir })
+  saved = require("core.state").read("monitors.json")
+  eq(saved.setups[1].layout["Dell U2720Q"].position, "left-of:BOE laptop")
+  eq(calls_before, 0)
+  assert(calls_after == nil)
+end)
+
+test("monitors.set: the monitors are told where to go", function()
+  local last
+  run({ dynamic_monitors = true }, function(h)
+    h["hyprland.start"]()
+    ipc_call("monitors.set", "DP-1", "position=left-of:eDP-1")
+  end, nil, nil, pair())
+  local _, _, _, _, calls = run({ dynamic_monitors = true }, function(h)
+    h["hyprland.start"]()
+    ipc_call("monitors.set", "DP-1", "position=left-of:eDP-1")
+  end, nil, nil, pair())
+  local final = by_output(calls)
+  eq(final["DP-1"].position, "0x0")
+  eq(final["eDP-1"].position, "2560x0")
+  assert(last == nil)
+end)
+
+test("monitors.set: a conflict reaches the caller, and nothing is saved or changed", function()
+  local err
+  local _, _, _, dir, calls = run({ dynamic_monitors = true }, function(h)
+    h["hyprland.start"]()
+    ipc_call("monitors.set", "DP-1", "position=right-of:eDP-1")
+    err = select(2, pcall(ipc_call, "monitors.set", "DP-2", "position=right-of:eDP-1"))
+  end, nil, nil, triple())
+  assert(tostring(err):find("conflict: DP%-1 already sits there, and DP%-2 wants it"), tostring(err))
+  assert(tostring(err):find("resolve=insert", 1, true), tostring(err))
+  require("core.ops").configure({ state_dir = dir })
+  local saved = require("core.state").read("monitors.json")
+  eq(saved.setups[1].layout["LG ultrawide"], nil, "the LG was not saved")
+  -- (no monitor is sent anywhere: they already sit where the first set put them)
+  eq(#calls, 0)
+end)
+
+test("monitors.set: resolve=insert is taken, and wrong input is refused in words", function()
+  local err_bad, err_option
+  local _, _, _, dir = run({ dynamic_monitors = true }, function(h)
+    h["hyprland.start"]()
+    ipc_call("monitors.set", "DP-1", "position=right-of:eDP-1")
+    ipc_call("monitors.set", "DP-2", "position=right-of:eDP-1", "resolve=insert")
+    err_bad = select(2, pcall(ipc_call, "monitors.set", "DP-9", "scale=2"))
+    err_option = select(2, pcall(ipc_call, "monitors.set", "DP-1", "wallpaper=blue"))
+  end, nil, nil, triple())
+  assert(tostring(err_bad):find("no monitor named DP%-9"), tostring(err_bad))
+  assert(tostring(err_option):find("is not an option"), tostring(err_option))
+  require("core.ops").configure({ state_dir = dir })
+  local layout = require("core.state").read("monitors.json").setups[1].layout
+  eq(layout["LG ultrawide"].position, "right-of:BOE laptop")
+  eq(layout["Dell U2720Q"].position, "right-of:LG ultrawide")
+end)
+
+test("monitors.save and monitors.reset", function()
+  local _, _, _, dir = run({ dynamic_monitors = true }, function(h)
+    h["hyprland.start"]()
+    ipc_call("monitors.save")
+    ipc_call("monitors.set", "DP-1", "scale=1.5")
+  end, nil, nil, pair())
+  require("core.ops").configure({ state_dir = dir })
+  local saved = require("core.state").read("monitors.json")
+  eq(saved.setups[1].layout["Dell U2720Q"].position, "right-of:BOE laptop")
+  eq(saved.monitors["Dell U2720Q"].scale, 1.5)
+
+  run({ dynamic_monitors = true }, function(h)
+    ipc_call("monitors.reset", "setup")
+    ipc_call("monitors.reset", "DP-1")
+    local err = select(2, pcall(ipc_call, "monitors.reset", "setup"))
+    assert(tostring(err):find("nothing is saved"), tostring(err))
+  end, nil, dir, pair())
+  require("core.ops").configure({ state_dir = dir })
+  saved = require("core.state").read("monitors.json")
+  eq(#saved.setups, 0)
+  eq(next(saved.monitors), nil)
+end)
+
+test("saved arrangements survive a reload: the next load plans from them", function()
+  local _, _, _, dir = run({ dynamic_monitors = true }, function(h)
+    h["hyprland.start"]()
+    ipc_call("monitors.set", "DP-1", "position=left-of:eDP-1")
+  end, nil, nil, pair())
+
+  local _, _, _, _, calls = run({ dynamic_monitors = true }, function(h)
+    h["hyprland.start"]()
+  end, nil, dir, pair())
+  local final = by_output(calls)
+  eq(final["DP-1"].position, "0x0", "from the file, with nothing set in this run")
+  eq(final["eDP-1"].position, "2560x0")
+end)
+
+test("a broken monitors.json is ignored and the usual placement is used", function()
+  local dir = os.tmpname()
+  os.remove(dir)
+  os.execute("mkdir -p '" .. dir .. "'")
+  local file = io.open(dir .. "/monitors.json", "w")
+  file:write('{"setups":[{"members":["A"],"layout":{"A":{"position":"sideways"}}}]}')
+  file:close()
+  local _, _, _, _, calls = run({ dynamic_monitors = true }, function(h)
+    h["hyprland.start"]()
+  end, nil, dir, pair())
+  local final = by_output(calls)
+  eq(final["DP-1"].position, "auto-right", "the usual placement")
+  eq(final["eDP-1"], nil, "and the laptop is already at the origin")
+end)
+
+test("a new combination is mentioned once, and only to someone who has saved a setup", function()
+  -- nothing saved: no notification, however often the monitors change
+  local counts = run({ dynamic_monitors = true }, function(h)
+    h["hyprland.start"]()
+    h["monitor.added"]({ name = "DP-1" })
+    h["monitor.added"]({ name = "DP-1" })
+  end, nil, nil, pair())
+  eq(counts.notified, nil, "no saved setups: not mentioned")
+
+  -- a setup saved for the pair; the triple is new
+  local _, _, _, dir = run({ dynamic_monitors = true }, function(h)
+    h["hyprland.start"]()
+    ipc_call("monitors.save")
+  end, nil, nil, pair())
+  counts = run({ dynamic_monitors = true }, function(h)
+    h["hyprland.start"]()
+    h["monitor.added"]({ name = "DP-2" })
+    h["monitor.added"]({ name = "DP-2" })
+    h["config.reloaded"]()
+  end, nil, dir, triple())
+  eq(counts.notified, 1, "said once, however often the monitors change")
+
+  -- the saved pair is known: not mentioned
+  counts = run({ dynamic_monitors = true }, function(h)
+    h["hyprland.start"]()
+    h["monitor.added"]({ name = "DP-1" })
+  end, nil, dir, pair())
+  eq(counts.notification, nil)
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))
