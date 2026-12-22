@@ -6,7 +6,8 @@
 
 ## Workflow: `CI — Evaluate & Build Hosts` (`.github/workflows/check.yml`)
 
-Runs on every PR and push.
+Runs on PRs into `main` (other bases are not gated), pushes to `main`, a
+schedule, and manual dispatch.
 
 ### Jobs
 
@@ -14,9 +15,14 @@ Runs on every PR and push.
 |-----|---------|--------|
 | `Lint` | Every PR and push | Alejandra, shellcheck, and deadnix |
 | `Evaluate <host>` ×3 | Config-only PRs/merges and the scheduled run (no build) | Config evaluates for reuby, node, nomad |
-| `Evaluate gate` | Always (aggregate) | Required check; passes on a successful eval matrix, or on a successful build when builds run |
+| `Hyprland tests` | PRs/merges touching `modules/hyprland/**`, `scripts/preflight.sh` or `check.yml`, + manual dispatch | The module's Lua and Luau suites (`modules/hyprland/tests/run.sh`); skipped on lock-only PRs |
+| `Evaluate gate` | Always (aggregate) | Required check; passes on a successful eval matrix, or on a successful build when builds run, and on the Hyprland tests when they ran |
 | `Build <host>` ×3 | `flake.lock`-changing PRs and merges (every-third-day lock update) + manual dispatch | Full system closures build |
 | `Build gate` | Always (aggregate) | Required only when `flake.lock` changes; green on build success/skip |
+
+**Lock consistency.** `flake.lock` must already match `flake.nix`: eval and
+build run with `--no-update-lock-file`, so a mismatch fails instead of being
+rewritten in the runner's checkout. Locally: `scripts/preflight.sh lock`.
 
 Build triggers are decided by a paths-filter on `flake.lock` (not labels):
 config-only PRs and config-only merges skip builds and get a green gate. A
@@ -147,7 +153,7 @@ and opens one issue per pin. A later `unpin: <pkg> — ...` commit closes it.
 ## Branch Protection
 
 - Required checks: `Evaluate gate`; `Build gate` only for `flake.lock` updates
-- Optional: `Lint` (formatting, shellcheck, deadnix)
+- Optional: `Lint` (formatting, shellcheck on every tracked bash script outside `dotfiles/`, deadnix)
 - Auto-merge enabled via `gh pr merge --auto --squash` (GraphQL under the hood)
 - Fine-grained PAT for CI: repo-scoped, Contents RW + Pull requests RW, no admin
 - Token stored via sops-nix as `github/token` → materialized at `/run/secrets/github/token` (mode 0400)
@@ -190,6 +196,8 @@ a batch of changes, not for every small commit (about 3 minutes cold):
 scripts/preflight.sh all            # lint + evaluate every host
 scripts/preflight.sh eval nomad     # one host
 scripts/preflight.sh lint           # lint only
+scripts/preflight.sh lock           # flake.lock matches flake.nix
+scripts/preflight.sh hyprland       # Hyprland module test suites
 ```
 
 CI builds hosts only when `flake.lock` changes; for your own host use
