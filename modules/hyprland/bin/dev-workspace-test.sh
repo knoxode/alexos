@@ -33,7 +33,8 @@ binds() { hyprctl binds -j | jq -r '[.[] | select(.modmask==64 and (.dispatcher|
 active_ws() { hyprctl monitors -j | jq -r --arg m "$1" '.[] | select(.name==$m) | .activeWorkspace.name'; }
 # wait until "$@" (a command) prints the wanted value, up to 6 s; echo seconds taken
 settle() { local want="$1"; shift; local t=0; while [ $t -lt 60 ]; do [ "$("$@")" = "$want" ] && { echo "$t"; return 0; }; sleep 0.1; t=$((t+1)); done; echo "never"; return 1; }
-cleanup() { hyprctl output remove "$OUT" >/dev/null 2>&1; }
+OUT2=headless-test2
+cleanup() { hyprctl output remove "$OUT2" >/dev/null 2>&1; hyprctl output remove "$OUT" >/dev/null 2>&1; }
 trap cleanup EXIT
 
 SINGLE_BINDS="0:1,1:1,2:1,3:1,4:1,5:1,6:1,7:1,8:1,9:1"
@@ -90,8 +91,6 @@ check "binds 0-9 once each" "$SINGLE_BINDS" "$(binds)"
 check "back on the starting workspace" "$start_ws" "$(active_ws eDP-1)"
 
 say "== 5. three monitors: blocks of five, switch keeps focus, chords for moving windows"
-OUT2=headless-test2
-cleanup() { hyprctl output remove "$OUT2" >/dev/null 2>&1; hyprctl output remove "$OUT" >/dev/null 2>&1; }
 state() { hyprctl monitors -j | jq -r 'map("\(.name)=\(.activeWorkspace.name)\(if .focused then "*" else "" end)") | sort | join(" ")'; }
 hyprctl output create headless "$OUT" >>"$log" 2>&1; settle "eDP-1,$OUT" mons >/dev/null; sleep 1
 hyprctl output create headless "$OUT2" >>"$log" 2>&1; settle "eDP-1,$OUT,$OUT2" mons >/dev/null; sleep 2
