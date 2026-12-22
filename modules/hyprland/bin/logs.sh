@@ -11,6 +11,7 @@ Read the operation log (~/.local/state/hypr/alexos.jsonl and its daily archives)
   -s, --since DUR     only records newer than DUR: 90s, 30m, 2h, 3d
   -n, --last N        only the last N matching records
   -r, --raw           print the JSON lines instead of the readable form
+      --color WHEN    auto (default: only on a terminal, never with NO_COLOR), always, never
       --files         list the log files and their sizes
 
 Examples:
@@ -29,6 +30,7 @@ level=""
 since=""
 last=""
 list_files=0
+color=auto
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -36,6 +38,7 @@ while [ $# -gt 0 ]; do
     -f | --follow) follow=1 ;;
     -r | --raw) raw=1 ;;
     --files) list_files=1 ;;
+    --color) color="${2:?--color needs auto, always or never}"; shift ;;
     -p | --path) glob="${2:?--path needs a glob}"; shift ;;
     -l | --level) level="${2:?--level needs a level}"; shift ;;
     -s | --since) since="${2:?--since needs a duration}"; shift ;;
@@ -67,6 +70,15 @@ if [ ${#files[@]} -eq 0 ]; then
   echo "aos hypr logs: no logs in $state" >&2
   exit 1
 fi
+
+
+colour=false
+case "$color" in
+  always) colour=true ;;
+  never) colour=false ;;
+  auto) if [ -z "${NO_COLOR:-}" ] && [ -t 1 ]; then colour=true; fi ;;
+  *) echo "aos hypr logs: --color takes auto, always or never" >&2; exit 2 ;;
+esac
 
 rank=5
 case "$level" in
@@ -121,12 +133,23 @@ select_program='
 
 # shellcheck disable=SC2016
 pretty_program='
+  def paint($code; $s): if $colour then "\u001b[\($code)m\($s)\u001b[0m" else $s end;
+  def level_code: {"error": "1;31", "warn": "33", "info": "32", "debug": "36", "trace": "2"}[.] // "0";
+  def pad5: (. + "     ")[0:5];
   def where: .path // .op // "-";
+  # Outer operations dim, the operation that logged in bold cyan.
+  def painted_path:
+    where | split(">") as $segs
+    | ($segs[:-1] | map(paint("2"; .) + paint("2"; ">")) | join("")) + paint("1;36"; $segs[-1]);
   def data: if .data == null then ""
             else (.data | tojson) as $d
-                 | "  " + (if ($d | length) > 240 then $d[0:240] + "…" else $d end)
+                 | "  " + paint("2"; (if ($d | length) > 240 then $d[0:240] + "…" else $d end))
             end;
-  "\(.ts[11:19]) \(.level | ascii_upcase | .[0:5]) \(where)  \(.msg)\(data)"
+  paint("2"; .ts[11:19])
+  + " " + paint(.level | level_code; .level | ascii_upcase | pad5)
+  + " " + painted_path
+  + "  " + (if .level == "error" then paint("1;31"; .msg) else .msg end)
+  + data
 '
 
 filter() {
@@ -137,7 +160,7 @@ render() {
   if [ "$raw" = 1 ]; then
     cat
   else
-    jq -r --unbuffered "$pretty_program"
+    jq -r --unbuffered --argjson colour "$colour" "$pretty_program"
   fi
 }
 

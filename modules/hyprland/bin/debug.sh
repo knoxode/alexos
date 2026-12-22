@@ -7,7 +7,7 @@ Choose what the Hyprland config logs, or dry-runs. The rules live in
 change applies on the next one. Nothing here survives a wiped state directory,
 by design.
 
-  list                        show the rules (default)
+  list [--color WHEN]         show the rules (default); WHEN is auto, always or never
   set GLOB WORD...            replace the rule for GLOB with these words
   unset GLOB                  remove the rule for GLOB
   clear                       remove every rule
@@ -56,8 +56,51 @@ case "$cmd" in
     usage
     ;;
   list)
+    shift || true
+    color=auto
+    if [ "${1:-}" = "--color" ]; then
+      color="${2:?--color needs auto, always or never}"
+    fi
+    colour=false
+    case "$color" in
+      always) colour=true ;;
+      never) colour=false ;;
+      auto) if [ -z "${NO_COLOR:-}" ] && [ -t 1 ]; then colour=true; fi ;;
+      *) echo "aos hypr debug: --color takes auto, always or never" >&2; exit 2 ;;
+    esac
+
     if [ -s "$file" ]; then
-      cat "$file"
+      if [ "$colour" = true ]; then
+        # shellcheck disable=SC2016  # awk program, not shell
+        awk '
+          function paint(code, s) { return "\033[" code "m" s "\033[0m" }
+          function word_code(w) {
+            if (w == "error") return "1;31"
+            if (w == "warn") return "33"
+            if (w == "info" || w == "live") return "32"
+            if (w == "debug") return "36"
+            if (w == "dryrun") return "35"
+            if (w ~ /^skip=/) return "33"
+            return "2"   # off, trace
+          }
+          /^[ \t]*#/ { print paint("2", $0); next }
+          {
+            n = split($0, parts, /[ \t]+/)
+            out = ""; first = 1; comment = 0
+            for (i = 1; i <= n; i++) {
+              w = parts[i]
+              if (w == "") continue
+              if (comment || w ~ /^#/) { comment = 1; piece = paint("2", w) }
+              else if (first) { piece = paint("1", w); first = 0 }
+              else piece = paint(word_code(w), w)
+              out = out (out == "" ? "" : " ") piece
+            }
+            print out
+          }
+        ' "$file"
+      else
+        cat "$file"
+      fi
     else
       echo "(no debug rules: the defaults apply)"
     fi

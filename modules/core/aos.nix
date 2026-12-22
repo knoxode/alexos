@@ -16,7 +16,33 @@
 
   helpLine = name: command: "printf '  %-12s %s\\n' ${lib.escapeShellArg name} ${lib.escapeShellArg command.description}";
 
-  aos = pkgs.writeShellApplication {
+  # zsh completion: the registered modules, then hand over to the module's own
+  # `_aos_<module>` function (shipped with its package) for what follows.
+  moduleLine = name: command: "${lib.escapeShellArg "${name}:${command.description}"}";
+
+  completion = pkgs.writeTextDir "share/zsh/site-functions/_aos" ''
+    #compdef aos
+
+    local -a modules
+    modules=(
+      ${lib.concatStringsSep "
+      " (lib.mapAttrsToList moduleLine cfg.commands)}
+    )
+
+    if (( CURRENT == 2 )); then
+      _describe -t modules 'aos module' modules
+      return
+    fi
+
+    local fn="_aos_''${words[2]//-/_}"
+    if (( ''${+functions[$fn]} )) || autoload -Uz +X "$fn" 2>/dev/null; then
+      words=("aos-$words[2]" "''${(@)words[3,-1]}")
+      (( CURRENT -= 1 ))
+      "$fn"
+    fi
+  '';
+
+  script = pkgs.writeShellApplication {
     name = "aos";
     text = ''
       usage() {
@@ -45,6 +71,11 @@
           ;;
       esac
     '';
+  };
+
+  aos = pkgs.symlinkJoin {
+    name = "aos";
+    paths = [script completion];
   };
 in {
   options.alexos.aos = {

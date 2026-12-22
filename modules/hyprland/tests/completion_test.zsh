@@ -1,0 +1,163 @@
+#!/usr/bin/env zsh
+# Tests for the zsh completions of `aos` and `aos hypr`, in a real interactive
+# zsh driven through a pseudo-terminal: type, press Tab, press Enter, and look
+# at the arguments a stub `aos` received.
+#
+#   zsh modules/hyprland/tests/completion_test.zsh <aos pkg> <aos-hypr pkg>
+#
+# tools_test.sh runs this with the packages it built.
+emulate -L zsh
+zmodload zsh/zpty || { print "zsh/zpty is not available"; exit 1 }
+
+aos_pkg=$1
+hypr_pkg=$2
+[[ -r $aos_pkg/share/zsh/site-functions/_aos && -r $hypr_pkg/share/zsh/site-functions/_aos_hypr ]] \
+  || { print "usage: completion_test.zsh <aos pkg> <aos-hypr pkg>"; exit 1 }
+
+work=$(mktemp -d)
+trap 'rm -rf $work' EXIT
+mkdir -p $work/state/hypr $work/bin
+
+# Fixture: a log with some operations, a debug file with one rule.
+print -r -- '{"ts":"2026-12-21T10:00:00","level":"debug","path":"events.monitorChange>display.configure","msg":"plan"}' >$work/state/hypr/alexos.jsonl
+print -r -- '{"ts":"2026-12-21T10:00:01","level":"debug","path":"events.monitorChange>workspaces.layout>workspaces.apply","msg":"plan"}' >>$work/state/hypr/alexos.jsonl
+print -r -- 'workspaces.apply debug' >$work/state/hypr/debug
+
+typeset -i passed=0 failed=0
+
+# read_until MARKER: collect output until it appears (or 4 seconds pass).
+read_until() {
+  local marker=$1 chunk
+  reply=""
+  local -i i
+  for i in {1..40}; do
+    chunk=""
+    zpty -r -t z chunk 2>/dev/null && reply+=$chunk || sleep 0.1
+    [[ $reply == *$marker* ]] && return 0
+  done
+  return 1
+}
+
+start_shell() {
+  # $1: extra directories to put on PATH
+  rm -f $work/args
+  zpty z env XDG_STATE_HOME=$work/state PATH="$1:$PATH" zsh -f -i
+  zpty -w z "stty cols 400; PS1='> '; setopt nolistbeep; LISTMAX=1000; fpath=($aos_pkg/share/zsh/site-functions $hypr_pkg/share/zsh/site-functions \$fpath); autoload -Uz compinit; compinit -u -d $work/zcompdump; aos() { print -rl -- \"\$@\" > $work/args }; print SETUP-\$((1+1))"
+  read_until "SETUP-2" || { print "shell did not start"; return 1 }
+}
+
+stop_shell() {
+  zpty -d z 2>/dev/null
+}
+
+# settle: wait until the terminal has been quiet for 0.6 seconds (max 6).
+settle() {
+  local chunk
+  local -i quiet=0 total=0
+  while (( quiet < 6 && total < 60 )); do
+    chunk=""
+    if zpty -r -t z chunk 2>/dev/null; then
+      quiet=0
+    else
+      quiet+=1
+      sleep 0.1
+    fi
+    total+=1
+  done
+}
+
+# complete LINE EXPECTED-ARGS NAME [PATHDIR]: Tab once, Enter, compare the arguments.
+complete() {
+  local line=$1 want=$2 name=$3 extra=${4:-}
+  start_shell "$extra" || { failed+=1; print "FAIL $name: no shell"; return }
+  zpty -w -n z "$line"$'\t'
+  # Let the completion finish before Enter: the first Tab loads the functions
+  # and may run jq. Output stops arriving when the line has been redrawn.
+  settle
+  zpty -w -n z $'\r'
+  local -i i
+  for i in {1..40}; do
+    [[ -s $work/args ]] && break
+    sleep 0.1
+  done
+  if [[ -s $work/args ]]; then
+    local -a got_args=("${(@f)$(<$work/args)}")
+    local got=""
+    local a
+    for a in $got_args; do got+="[$a]"; done
+    if [[ $got == $want ]]; then
+      passed+=1
+    else
+      failed+=1
+      print "FAIL $name\n     typed [$line<Tab>] expected $want, got $got"
+    fi
+  else
+    failed+=1
+    print "FAIL $name\n     typed [$line<Tab>]: nothing ran (completion left the line unrunnable)"
+  fi
+  stop_shell
+}
+
+# lists LINE NAME WANTED... : Tab Tab, then every WANTED must be among the candidates.
+lists() {
+  local line=$1 name=$2 extra=$3; shift 3
+  start_shell "$extra" || { failed+=1; print "FAIL $name: no shell"; return }
+  zpty -w -n z "$line"$'\t\t'
+  sleep 0.8
+  read_until "@@never@@" >/dev/null
+  local out=$reply w missing=()
+  for w in "$@"; do
+    [[ $out == *$w* ]] || missing+=($w)
+  done
+  if (( $#missing == 0 )); then
+    passed+=1
+  else
+    failed+=1
+    print "FAIL $name\n     typed [$line<Tab><Tab>], not offered: $missing"
+  fi
+  stop_shell
+}
+
+not_offered() {
+  local line=$1 name=$2 extra=$3 unwanted=$4
+  start_shell "$extra" || { failed+=1; print "FAIL $name: no shell"; return }
+  zpty -w -n z "$line"$'\t\t'
+  sleep 0.8
+  read_until "@@never@@" >/dev/null
+  # the typed line itself never contains the word, so any hit is a candidate
+  if [[ $reply == *$unwanted* ]]; then
+    failed+=1
+    print "FAIL $name\n     typed [$line<Tab><Tab>], but offered: $unwanted"
+  else
+    passed+=1
+  fi
+  stop_shell
+}
+
+complete 'aos h'                                   '[hypr]'                                   "aos completes a module"
+complete 'aos hypr l'                              '[hypr][logs]'                              "aos hypr completes a command"
+complete 'aos hypr de'                             '[hypr][debug]'                             "dev is not offered where it is not installed"
+complete 'aos hypr logs --le'                      '[hypr][logs][--level]'                     "logs completes an option"
+complete 'aos hypr logs --level w'                 '[hypr][logs][--level][warn]'               "logs completes a level"
+complete 'aos hypr logs -p disp'                   '[hypr][logs][-p][display.configure]'       "logs --path completes operation names from the log"
+complete 'aos hypr logs -p workspaces.l'           '[hypr][logs][-p][workspaces.layout]'       "logs --path offers every segment, not only the last"
+complete 'aos hypr logs -s 6'                      '[hypr][logs][-s][6h]'                      "logs --since suggests durations"
+complete 'aos hypr logs -s 1'                      '[hypr][logs][-s][1]'                       "an ambiguous prefix (1h, 1d) is left alone, not guessed"
+complete 'aos hypr explain disp'                   '[hypr][explain][display.configure]'        "explain completes operation names"
+complete 'aos hypr debug u'                        '[hypr][debug][unset]'                      "debug completes a command"
+complete 'aos hypr debug unset work'               '[hypr][debug][unset][workspaces.apply]'    "debug unset completes the globs in the debug file"
+complete 'aos hypr debug set workspaces.apply dr'  '[hypr][debug][set][workspaces.apply][dryrun]' "debug set completes the words after the glob"
+
+lists 'aos hypr ' "aos hypr offers its commands"            "" logs debug explain
+not_offered 'aos hypr ' "aos hypr does not offer dev unless installed" "" "development tools"
+
+# A stub aos-hypr-dev on PATH stands in for the installed dev package.
+print -r -- '#!/bin/sh' >$work/bin/aos-hypr-dev; chmod +x $work/bin/aos-hypr-dev
+lists 'aos hypr ' "aos hypr offers dev where it is installed" "$work/bin" logs debug explain dev
+complete 'aos hypr dev rel'                        '[hypr][dev][relink]'                       "dev completes relink"  "$work/bin"
+complete 'aos hypr dev relink st'                  '[hypr][dev][relink][status]'               "dev relink completes status"  "$work/bin"
+complete 'aos hypr dev relink of'                  '[hypr][dev][relink][off]'                  "dev relink completes off"  "$work/bin"
+complete 'aos hypr dev test h'                     '[hypr][dev][test][headless]'               "dev test completes suites"  "$work/bin"
+
+print "$passed passed, $failed failed"
+(( failed == 0 ))

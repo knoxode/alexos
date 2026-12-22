@@ -157,11 +157,64 @@ expect_has "a dryrun rule does not leak to other operations" "other_dryrun=nil" 
 aos hypr debug clear >/dev/null
 expect_has "debug clear empties it" "no debug rules" "$(aos hypr debug)"
 
+
+# ---- colour ----------------------------------------------------------------
+
+esc=$'\033'
+plain="$(aos hypr logs)"
+expect_lacks "piped output has no colour by default" "$esc" "$plain"
+coloured="$(aos hypr logs --color always)"
+expect_has "logs --color always colours output" "$esc[" "$coloured"
+expect_has "an error is bold red" "$esc[1;31m" "$coloured"
+expect_has "a warning is yellow" "$esc[33m" "$coloured"
+stripped="$(printf '%s\n' "$coloured" | sed 's/\x1b\[[0-9;]*m//g')"
+expect "colour only adds codes: stripped output equals plain output" "$plain" "$stripped"
+expect_lacks "NO_COLOR is honoured by auto" "$esc" "$(NO_COLOR=1 aos hypr logs --color auto)"
+expect_lacks "--color never wins" "$esc" "$(aos hypr logs --color never)"
+expect_lacks "--raw is never coloured" "$esc" "$(aos hypr logs -r --color always)"
+aos hypr logs --color sometimes >/dev/null 2>&1; expect "logs rejects a bad --color" "2" "$?"
+
+plain_explain="$(aos hypr explain workspaces.apply)"
+coloured_explain="$(aos hypr explain workspaces.apply --color always)"
+expect_has "explain colours its messages" "$esc[36m" "$coloured_explain"
+expect_has "explain colours what was applied" "$esc[32m" "$coloured_explain"
+expect "explain: stripped colour equals plain" "$plain_explain" "$(printf '%s\n' "$coloured_explain" | sed 's/\x1b\[[0-9;]*m//g')"
+
+aos hypr debug set 'workspaces.*' debug >/dev/null
+aos hypr debug set workspaces.apply dryrun skip=bind >/dev/null
+plain_rules="$(aos hypr debug list)"
+coloured_rules="$(aos hypr debug list --color always)"
+expect_has "debug list colours dryrun" "$esc[35m" "$coloured_rules"
+expect_has "debug list colours the level" "$esc[36m" "$coloured_rules"
+expect "debug list: stripped colour equals plain" "$plain_rules" "$(printf '%s\n' "$coloured_rules" | sed 's/\x1b\[[0-9;]*m//g')"
+aos hypr debug clear >/dev/null
+
 # ---- dev is gated ----------------------------------------------------------
 
 out="$(aos hypr dev 2>&1)"; rc=$?
 expect "dev is refused where it is not installed" "1" "$rc"
 expect_has "dev says how to get it" "tools.dev.users" "$out"
+
+# ---- zsh completions, in a real interactive zsh ----------------------------
+
+if command -v zsh >/dev/null 2>&1; then
+  if [ -z "${AOS_HYPR:-}" ]; then
+    AOS_HYPR="$(nix build --no-link --print-out-paths '.#nixosConfigurations.nomad.config.alexos.aos.commands.hypr.package' 2>/dev/null | tail -1)"
+  fi
+  if [ -d "${AOS_HYPR:-}/share/zsh/site-functions" ]; then
+    summary="$(zsh modules/hyprland/tests/completion_test.zsh "$AOS" "$AOS_HYPR" 2>&1)"; rc=$?
+    if [ "$rc" -eq 0 ]; then
+      ok
+      echo "completions: $(printf '%s\n' "$summary" | tail -1)"
+    else
+      bad "zsh completions" "$summary"
+    fi
+  else
+    bad "zsh completions" "could not build the aos-hypr package"
+  fi
+else
+  echo "zsh not found: skipping the completion tests"
+fi
 
 printf '%d passed, %d failed\n' "$passed" "$failed"
 [ "$failed" -eq 0 ]

@@ -40,6 +40,7 @@ modules/hyprland/
   tools.nix          Builds the bin/ scripts into packages
   bin/               The `aos hypr` commands, one script each (logs, debug,
                      explain, dev, and the two dev tools)
+  completions/       zsh completion for `aos hypr` (_aos_hypr)
   tests/             Plain-Lua tests (run.sh runs them all) and tools_test.sh
   lua/
     hyprland.lua     Entry point: requires and policy-dependent setup only
@@ -200,7 +201,18 @@ Hyprland module's commands are `aos hypr <command>`:
 | `aos hypr dev ...` | `relink on/off/status` and `test lua`/`test headless`; only for `tools.dev.users` |
 
 Each is one script in `bin/`, built by `tools.nix` with `writeShellApplication`
-(so shellcheck runs at build time, and `jq` is pinned, not assumed). The debug
+(so shellcheck runs at build time, and `jq` is pinned, not assumed).
+
+**Completion (zsh).** `aos` ships `_aos`, generated from the registry: it
+completes the module names, then hands the rest of the line to the module's own
+`_aos_<module>` function, found on `fpath` (the Hyprland package ships
+`_aos_hypr`). A module that registers with `aos` adds a completion by shipping
+that one file. The Hyprland one completes commands, options and levels, and
+reads your data: operation names come from the log, `debug unset` offers the
+globs in your debug file, and `dev` is offered only where it is installed. These
+land on `fpath` through the system profile (`/run/current-system/sw/share/zsh`),
+so they are live after a switch; inside a `nix shell` add the package's
+`share/zsh/site-functions` to `fpath` and run `compinit`. The debug
 file it writes is the one the config reads: the test round-trips it through the
 config's own parser.
 
@@ -261,6 +273,7 @@ aos hypr dev test headless              # headless-monitor test in a running ses
 | `config_smoke_test` | the whole config loads against a fake Hyprland |
 | `hotplug_sim_test` | wonky monitor timing (late listings, lingering removals, flapping) |
 | `tools_test.sh` | `aos`, `logs` (filters, archives, follow), `explain`, `debug` (and its file read back by the config's parser), dev gating |
+| `completion_test.zsh` | the zsh completions, in a real interactive zsh driven through a pty: type, Tab, Enter, check the arguments (run by `tools_test.sh`) |
 
 The headless script creates and removes a headless monitor with
 `hyprctl output create headless` and checks rules, binds and workspaces. A
