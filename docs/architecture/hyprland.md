@@ -321,8 +321,10 @@ Two kinds of preference are kept apart, in `~/.local/state/hypr/monitors.json`:
 | `monitors[description]` | the screen, wherever it is plugged in | `mode` (`2560x1440@60`), `scale` |
 | `setups[]` | one combination of monitors connected together | `members`, `layout[description]` = `position`, `rank`; `primary` |
 
-A monitor is known by its description, not its port, because `DP-1` and `DP-2`
-can swap. A position is `right-of:DESC`, `left-of:`, `above:`, `below:` (edges
+A monitor is known by its description (make, model, often a serial), not its
+port, because `DP-1` and `DP-2` can swap. One that reports no description (a
+virtual output such as a headless one) is known by `port:NAME`, the only name it
+has; `ctx` calls this the monitor's `key`. A position is `right-of:DESC`, `left-of:`, `above:`, `below:` (edges
 touching, tops or left sides aligned) or `X,Y`. Two monitors that cannot be told
 apart by description (identical screens with no serial) disable saved
 arrangements, with a warning, rather than guess.

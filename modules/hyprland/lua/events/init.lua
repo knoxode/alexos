@@ -86,7 +86,7 @@ local function mention_unsaved_setup(ctx)
   end
   local descs = {}
   for _, monitor in ipairs(ctx.monitors) do
-    descs[#descs + 1] = monitor.description
+    descs[#descs + 1] = monitor.key
   end
   if layouts.ambiguous(descs) then
     return

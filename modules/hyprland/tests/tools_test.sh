@@ -312,7 +312,7 @@ aos hypr debug clear >/dev/null
 # ---- ipc: the caller side, against a stub hyprctl ----------------------------
 
 cat >"$state/hypr/ipc.json" <<'EOF'
-{"automation.pause":{"description":"Stop the automation","args":[{"name":"what","choices":["brightness","power","all"]},{"name":"duration","optional":true}]},"monitors.refresh":{"description":"Plan again now","args":[]},"ping":{"description":"Pong","args":[]},"power.source":{"description":"The power source changed","args":[{"name":"source","choices":["ac","battery"]}]}}
+{"automation.pause":{"description":"Stop the automation","args":[{"name":"what","choices":["brightness","power","all"]},{"name":"duration","optional":true}]},"monitors.refresh":{"description":"Plan again now","args":[]},"monitors.set":{"description":"Save a monitor","args":[{"name":"monitor"},{"name":"option","optional":true,"rest":true}]},"ping":{"description":"Pong","args":[]},"power.source":{"description":"The power source changed","args":[{"name":"source","choices":["ac","battery"]}]}}
 EOF
 
 stub="$state/stubbin"
@@ -381,6 +381,7 @@ expect_has "ipc list shows the entry points" "power.source" "$out"
 expect_has "ipc list shows the choices" "<ac|battery>" "$out"
 expect_has "ipc list shows the description" "The power source changed" "$out"
 expect "ipc list is sorted by name" "automation.pause" "$(printf '%s\n' "$out" | head -1 | awk '{print $1}')"
+expect_has "ipc list marks an argument that repeats" "<monitor> [option]..." "$out"
 expect_has "ipc list shows an optional argument in brackets" "<brightness|power|all> [duration]" "$out"
 # the description column lines up whatever the argument column holds
 cols="$(printf '%s\n' "$out" | awk '{ print index($0, "Stop the automation") "," index($0, "Plan again now") "," index($0, "Pong") "," index($0, "The power source changed") }')"
@@ -692,6 +693,22 @@ cat >"$mw/st/hypr/monitors.json" <<'EOF'
 {"setups":[{"members":["BOE laptop","Some other monitor"],"layout":{}}]}
 EOF
 expect_has "monitor list: a setup naming a monitor that is not here is not used" "placed automatically" "$(mon list --color never)"
+
+# a monitor that reports no description is shown, and found in the saved data, by its port
+cat >"$MON_JSON" <<'EOF'
+[{"name":"eDP-1","description":"BOE laptop","width":1920,"height":1080,"refreshRate":60.0,"scale":1.0,"x":0,"y":0},
+ {"name":"HEADLESS-1","description":"","width":1920,"height":1080,"refreshRate":60.0,"scale":1.0,"x":1920,"y":0}]
+EOF
+cat >"$mw/st/hypr/monitors.json" <<'EOF'
+{"setups":[{"members":["BOE laptop","port:HEADLESS-1"],"layout":{"BOE laptop":{"position":"0,0","rank":1},"port:HEADLESS-1":{"position":"right-of:BOE laptop","rank":2}}}]}
+EOF
+out="$(mon list --color never)"
+expect_has "monitor list: a monitor with no description is matched by its port" "saved for exactly these monitors" "$out"
+expect_has "monitor list: and its saved place is shown" "saved: position=right-of:eDP-1 rank=2" "$out"
+cat >"$MON_JSON" <<'EOF'
+[{"name":"eDP-1","description":"BOE laptop","width":1920,"height":1080,"refreshRate":143.99899291992188,"scale":1.0,"x":0,"y":0},
+ {"name":"DP-1","description":"Dell U2720Q","width":2560,"height":1440,"refreshRate":59.95,"scale":1.25,"x":1920,"y":0}]
+EOF
 
 # set
 mreset

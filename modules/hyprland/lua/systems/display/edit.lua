@@ -2,7 +2,7 @@
 ---
 --- `aos hypr monitor set|save|reset` end up here, through the IPC entry points
 --- in events. They take port names (DP-1), which is what a person types and
---- what an IPC argument can carry; the saved data uses descriptions, which
+--- what an IPC argument can carry; the saved data uses each monitor's key (its description, or port:NAME when it reports none), which
 --- stay the same when ports swap. This is the translation, plus the wording of
 --- what went wrong.
 ---
@@ -39,7 +39,7 @@ end
 local function descriptions(ctx)
   local out = {}
   for _, monitor in ipairs(ctx.monitors) do
-    out[#out + 1] = monitor.description
+    out[#out + 1] = monitor.key
   end
   return out
 end
@@ -71,7 +71,7 @@ local function parse_options(words)
 end
 
 --- A position as typed (ports: "right-of:eDP-1") into what is saved
---- (descriptions: "right-of:BOE ...").
+--- (keys: "right-of:BOE ...").
 local function to_saved_position(text, by_name)
   local parsed, err = layouts.parse_position(text)
   if not parsed then
@@ -82,7 +82,7 @@ local function to_saved_position(text, by_name)
     if not ref then
       return nil, string.format("no monitor named %s is connected", parsed.ref)
     end
-    return parsed.side .. ":" .. ref.description
+    return parsed.side .. ":" .. ref.key
   end
   return text
 end
@@ -92,7 +92,7 @@ local function show(position, ctx)
   local parsed = layouts.parse_position(position)
   if parsed and parsed.kind == "side" then
     for _, monitor in ipairs(ctx.monitors) do
-      if monitor.description == parsed.ref then
+      if monitor.key == parsed.ref then
         return parsed.side .. ":" .. monitor.name
       end
     end
@@ -105,7 +105,7 @@ end
 ---@return string
 local function name_of(ctx, desc)
   for _, monitor in ipairs(ctx.monitors) do
-    if monitor.description == desc then
+    if monitor.key == desc then
       return monitor.name
     end
   end
@@ -143,7 +143,7 @@ function M.set(ctx, db, name, words)
 
   if options.mode then
     if options.mode == "auto" then
-      out = layouts.set_device(out, monitor.description, "mode", nil)
+      out = layouts.set_device(out, monitor.key, "mode", nil)
     else
       if not layouts.parse_mode(options.mode) then
         return invalid("mode must look like 2560x1440@60, or auto")
@@ -151,20 +151,20 @@ function M.set(ctx, db, name, words)
       if not plan.saved_mode(monitor, options.mode) then
         return invalid(string.format("%s does not offer %s", name, options.mode))
       end
-      out = layouts.set_device(out, monitor.description, "mode", options.mode)
+      out = layouts.set_device(out, monitor.key, "mode", options.mode)
     end
     done[#done + 1] = "mode=" .. options.mode
   end
 
   if options.scale then
     if options.scale == "auto" then
-      out = layouts.set_device(out, monitor.description, "scale", nil)
+      out = layouts.set_device(out, monitor.key, "scale", nil)
     else
       local scale = tonumber(options.scale)
       if not scale or scale <= 0 or scale > 10 then
         return invalid("scale must be a number above 0 and up to 10, or auto")
       end
-      out = layouts.set_device(out, monitor.description, "scale", scale)
+      out = layouts.set_device(out, monitor.key, "scale", scale)
     end
     done[#done + 1] = "scale=" .. options.scale
   end
@@ -174,7 +174,7 @@ function M.set(ctx, db, name, words)
     if not rank or rank < 1 or rank % 1 ~= 0 then
       return invalid("rank must be a whole number from 1")
     end
-    out = layouts.set_rank(out, descs, monitor.description, rank)
+    out = layouts.set_rank(out, descs, monitor.key, rank)
     done[#done + 1] = "rank=" .. options.rank
   end
 
@@ -190,7 +190,7 @@ function M.set(ctx, db, name, words)
       on_AC = ctx.on_AC,
       layouts = out,
     })
-    local result, problem = layouts.set_position(out, plan.items(choices), monitor.description, saved, options.resolve)
+    local result, problem = layouts.set_position(out, plan.items(choices), monitor.key, saved, options.resolve)
     if not result then
       if problem.kind == "conflict" then
         local other = name_of(ctx, problem.other)
@@ -234,11 +234,11 @@ function M.save(ctx, db)
   local live = {}
   for _, monitor in ipairs(ctx.monitors) do
     if not (monitor.x and monitor.y and monitor.width and monitor.height) then
-      return invalid(name_of(ctx, monitor.description) .. " has no known position yet: try again in a moment")
+      return invalid(name_of(ctx, monitor.key) .. " has no known position yet: try again in a moment")
     end
     local factor = monitor.scale or 1
     live[#live + 1] = {
-      desc = monitor.description,
+      desc = monitor.key,
       x = monitor.x,
       y = monitor.y,
       w = math.floor(monitor.width / factor + 0.5),
@@ -250,7 +250,7 @@ function M.save(ctx, db)
   local setup = layouts.find_setup(saved, descriptions(ctx))
   local parts = {}
   for _, monitor in ipairs(ctx.monitors) do
-    parts[#parts + 1] = monitor.name .. " " .. show(setup.layout[monitor.description].position, ctx)
+    parts[#parts + 1] = monitor.name .. " " .. show(setup.layout[monitor.key].position, ctx)
   end
   return saved, nil, "saved: " .. table.concat(parts, ", ")
 end
@@ -279,11 +279,11 @@ function M.reset(ctx, db, what)
   if not monitor then
     return invalid(string.format("reset takes setup or a monitor name (connected: %s)", table.concat(names, ", ")))
   end
-  if not db.monitors[monitor.description] then
+  if not db.monitors[monitor.key] then
     return invalid(what .. " has no saved mode or scale")
   end
   local out = layouts.copy(db)
-  out.monitors[monitor.description] = nil
+  out.monitors[monitor.key] = nil
   return out, nil, "forgot the saved mode and scale of " .. what
 end
 

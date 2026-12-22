@@ -181,9 +181,10 @@ case "$cmd" in
       def pos_text($names): if . == null then null
         else ((capture("^(?<side>right-of|left-of|above|below):(?<ref>.*)$")? // null) as $m
               | if $m then $m.side + ":" + ($names[$m.ref] // $m.ref) else . end) end;
+      def key: if (.description // "") == "" then "port:" + .name else .description end;
       . as $mons
-      | ($mons | map(.description)) as $descs
-      | ($mons | map({key: .description, value: .name}) | from_entries) as $names
+      | ($mons | map(key)) as $descs
+      | ($mons | map({key: key, value: .name}) | from_entries) as $names
       | ($db.setups // []) as $setups
       | ($setups | map(select((.members | sort) == ($descs | sort)))) as $exact
       | ($setups | map(select(.members | all(. as $m | $descs | any(. == $m)))) | sort_by(-(.members | length))) as $subs
@@ -191,8 +192,9 @@ case "$cmd" in
          elif ($subs | length) > 0 then {how: "base", setup: $subs[0]}
          else {how: "none"} end) as $pick
       | ($mons[] as $m
-         | ($db.monitors[$m.description] // {}) as $device
-         | (($pick.setup.layout // {})[$m.description] // {}) as $place
+         | ($m | key) as $id
+         | ($db.monitors[$id] // {}) as $device
+         | (($pick.setup.layout // {})[$id] // {}) as $place
          | [ ($device | if .mode then "mode=" + .mode else empty end),
              ($device | if .scale then "scale=" + (.scale | tostring) else empty end),
              ($place.position | pos_text($names) | if . then "position=" + . else empty end),

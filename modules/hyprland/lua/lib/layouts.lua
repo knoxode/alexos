@@ -15,7 +15,8 @@
 ---
 --- Positions are "right-of:<desc>", "left-of:", "above:", "below:" (the edges
 --- touch, tops or left sides aligned) or absolute "X,Y". Monitors are known by
---- their description, not their port (DP-1 and DP-2 can swap).
+--- their description, not their port (DP-1 and DP-2 can swap); one that reports
+--- no description (a virtual output) by "port:NAME", the only name it has.
 
 local M = {}
 

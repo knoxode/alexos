@@ -385,5 +385,62 @@ test("set and save refuse monitors that cannot be told apart", function()
   assert(problem.message:find("cannot be told apart"), problem.message)
 end)
 
+-- monitors that report no description ------------------------------------------------------
+
+local function bare(name, modes, live) return monitor(name, "", modes, live) end
+
+test("a monitor with no description is known by its port", function()
+  local ctx = require("ctx").read({ policy = {}, monitors = { laptop(), bare("HEADLESS-1", { mode(1920, 1080, 60) }) } })
+  eq(ctx.monitors[1].key, LAPTOP, "a real monitor keeps its description")
+  eq(ctx.monitors[2].key, "port:HEADLESS-1")
+  eq(ctx.monitors[2].description, "", "and the description is still as reported")
+end)
+
+test("saved arrangements work for a monitor with no description, under its port", function()
+  local edit = require("systems.display.edit")
+  local layouts = require("lib.layouts")
+  local plan = require("systems.display.plan")
+  local function pair()
+    return {
+      laptop({ width = 1920, height = 1080, scale = 1, position = { x = 0, y = 0 } }),
+      bare("HEADLESS-1", { mode(1920, 1080, 60) }, { width = 1920, height = 1080, scale = 1, position = { x = 1920, y = 0 } }),
+    }
+  end
+  local ctx = ctx_for(pair(), nil)
+  local db, problem = edit.set(ctx, layouts.empty(), "HEADLESS-1", { "position=left-of:eDP-1" })
+  eq(problem, nil)
+  eq(db.setups[1].layout["port:HEADLESS-1"].position, "left-of:" .. LAPTOP)
+  local a = by_output(plan.modes(ctx_for(pair(), db)))
+  eq(a["HEADLESS-1"].position, "0x0")
+  eq(a["eDP-1"].position, "1920x0")
+
+  -- and a reference to it from a real monitor
+  db = edit.set(ctx, layouts.empty(), "eDP-1", { "position=right-of:HEADLESS-1" })
+  eq(db.setups[1].layout[LAPTOP].position, "right-of:port:HEADLESS-1")
+  a = by_output(plan.modes(ctx_for(pair(), db)))
+  eq(a["eDP-1"].position, "1920x0")
+
+  -- save and reset
+  db = edit.save(ctx, layouts.empty())
+  eq(db.setups[1].layout["port:HEADLESS-1"].position, "right-of:" .. LAPTOP)
+  local _, p2, note = edit.save(ctx, layouts.empty())
+  eq(p2, nil)
+  assert(note:find("HEADLESS-1 right-of:eDP-1", 1, true), note)
+  local out, p3 = edit.reset(ctx, db, "setup")
+  eq(p3, nil)
+  eq(#out.setups, 0)
+end)
+
+test("two monitors with the same description are still refused, and a bare one next to a real one is fine", function()
+  local edit = require("systems.display.edit")
+  local layouts = require("lib.layouts")
+  local twins = ctx_for({ monitor("DP-1", "same", { mode(1920, 1080, 60) }, { width = 1920, height = 1080, position = { x = 0, y = 0 } }), monitor("DP-2", "same", { mode(1920, 1080, 60) }, { width = 1920, height = 1080, position = { x = 1920, y = 0 } }) }, nil)
+  local db, problem = edit.set(twins, layouts.empty(), "DP-1", { "scale=2" })
+  eq(db, nil)
+  assert(problem.message:find("cannot be told apart"), problem.message)
+  local mixed = ctx_for({ laptop(), bare("HEADLESS-1", { mode(1920, 1080, 60) }), bare("HEADLESS-2", { mode(1920, 1080, 60) }) }, nil)
+  eq(select(2, edit.set(mixed, layouts.empty(), "HEADLESS-1", { "scale=2" })), nil, "two bare monitors have different ports, so different keys")
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

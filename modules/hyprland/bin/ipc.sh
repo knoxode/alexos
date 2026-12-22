@@ -115,7 +115,9 @@ case "$cmd" in
       | [ .key,
           ((.value.args // [])
             | map((if .choices then (.choices | join("|")) else .name end) as $label
-                  | if .optional then "[" + $label + "]" else "<" + $label + ">" end)
+                  | (.rest // false) as $rest
+                  | (if .optional then "[" + $label + "]" else "<" + $label + ">" end)
+                  | if $rest then . + "..." else . end)
             | join(" ")),
           .value.description ]
       | @tsv

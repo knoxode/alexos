@@ -16,6 +16,7 @@ local M = {}
 ---@class ctx.Monitor
 ---@field name string
 ---@field description string
+---@field key string  what saved settings are kept under: the description, or port:NAME when the monitor reports none
 ---@field focused boolean
 ---@field width integer|nil
 ---@field height integer|nil
@@ -54,9 +55,14 @@ function M.snapshot_monitor(monitor)
     }
   end
 
+  local description = monitor.description or ""
+
   return {
     name = monitor.name,
-    description = monitor.description or "",
+    description = description,
+    -- Real monitors report a make, model and often a serial. A virtual output
+    -- reports nothing: its port is then the only name it has.
+    key = description ~= "" and description or ("port:" .. tostring(monitor.name)),
     focused = monitor.focused == true,
     width = monitor.width,
     height = monitor.height,

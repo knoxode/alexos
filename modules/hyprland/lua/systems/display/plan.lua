@@ -157,7 +157,7 @@ function M.choose(ctx)
   local choices = {}
 
   for _, monitor in ipairs(ctx.monitors) do
-    local device = db and db.monitors[monitor.description] or {}
+    local device = db and db.monitors[monitor.key] or {}
     local mode, saved = nil, false
 
     if device.mode then
@@ -194,7 +194,7 @@ function M.items(choices)
     local height = choice.mode and choice.mode.height or choice.monitor.height or 1080
     local factor = choice.scale or choice.monitor.scale or 1
     items[#items + 1] = {
-      desc = choice.monitor.description,
+      desc = choice.monitor.key,
       name = choice.monitor.name,
       w = math.floor(width / factor + 0.5),
       h = math.floor(height / factor + 0.5),
@@ -215,7 +215,7 @@ function M.setup(ctx)
   end
   local descs = {}
   for _, monitor in ipairs(ctx.monitors) do
-    descs[#descs + 1] = monitor.description
+    descs[#descs + 1] = monitor.key
   end
   if layouts.ambiguous(descs) then
     ops.warn("monitors cannot be told apart by description: saved arrangements are not used")
