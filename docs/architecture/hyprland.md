@@ -378,9 +378,21 @@ The file is read when the config loads, strictly: anything wrong refuses the
 whole file with a reason in the log, and the usual placement is used. It is
 written through `core/state` on every change.
 
-Not yet: the workspace blocks and keybinds still follow the two-monitor policy
-(1-5 on the primary, 6-10 on the other). Saved ranks are stored for the step that
-generalises them to any number of monitors.
+### Workspaces across monitors
+
+One monitor holds workspaces 1-10. With two or more, monitors are put in rank
+order and monitor k holds the block 5(k-1)+1 to 5k: 1-5, 6-10, 11-15, and so on.
+`SUPER + 1` to `SUPER + 5` switch every monitor to its own Nth workspace at once
+(keys 6-0 are unbound while there are two or more monitors), and focus ends on
+the rank-1 monitor.
+
+Rank order: a saved rank (`aos hypr monitor set NAME --rank N`) decides. Monitors
+without one come after the ranked ones, the policy's primary first, then left to
+right by position. Stale-workspace repair checks each monitor against its own
+block.
+
+Not yet: `SUPER + SHIFT + N` (move window) is still static and reaches workspaces
+1-10 only, so a window cannot be sent to a third monitor's block by key.
 
 ### Adding to it
 

@@ -204,6 +204,99 @@ test("restore: only with exactly one monitor and something remembered", function
   eq(#plan.restore(two, "7"), 0)
 end)
 
+-- plan: any number of monitors, by rank ---------------------------------------
+
+local layouts_mod = require("lib.layouts")
+
+--- A saved-arrangements db with one setup covering these monitors.
+--- ranks: { [description] = rank }
+local function db_with(monitors, ranks)
+  local db = layouts_mod.empty()
+  local members, layout = {}, {}
+  for _, m in ipairs(monitors) do
+    members[#members + 1] = m.description
+    layout[m.description] = { rank = ranks[m.description] }
+  end
+  db.setups[#db.setups + 1] = { members = members, layout = layout }
+  return db
+end
+
+local function at(m, x)
+  m.x = x
+  return m
+end
+
+test("ranked: no saved rank puts the policy primary first, the rest left to right", function()
+  local a, b, c = at(EDP(), 0), at(DP(), 2560), at(HDMI(), 1280)
+  local order = plan.ranked({ a, b, c }, POLICIES.external, nil)
+  eq(order[1].name, "DP-1", "primary first")
+  eq(order[2].name, "eDP-1", "then by x")
+  eq(order[3].name, "HDMI-A-1")
+end)
+
+test("ranked: saved ranks win, and a ranked monitor comes before an unranked one", function()
+  local a, b, c = at(EDP(), 0), at(DP(), 1920), at(HDMI(), 3840)
+  local db = db_with({ a, b, c }, { ["TV"] = 1, ["Dell U2720Q"] = 2 })
+  local order = plan.ranked({ a, b, c }, POLICIES.nomad, db)
+  eq(order[1].name, "HDMI-A-1")
+  eq(order[2].name, "DP-1")
+  eq(order[3].name, "eDP-1", "unranked last, even though it is the policy primary")
+end)
+
+test("rules: three monitors hold blocks 1-5, 6-10, 11-15 in rank order", function()
+  local mons = { EDP(), DP(), HDMI() }
+  local c = ctx_mod.read({ monitors = mons, policy = POLICIES.nomad })
+  local s = show(plan.rules(c))
+  assert(s:find("rule 1@eDP%-1%*"), s)
+  assert(s:find("rule 6@DP%-1%*"), s)
+  assert(s:find("rule 11@HDMI%-A%-1%*"), s)
+  assert(s:find("rule 15@HDMI%-A%-1"), s)
+  eq(select(2, s:gsub("rule", "")), 15)
+  for _, a in ipairs(plan.rules(c)) do
+    eq(a.persistent, true, "persistent " .. a.workspace)
+  end
+end)
+
+test("rules: saved rank reorders the blocks", function()
+  local mons = { EDP(), DP(), HDMI() }
+  local c = ctx_mod.read({
+    monitors = mons,
+    policy = POLICIES.nomad,
+    layouts = db_with(mons, { ["TV"] = 1, ["Dell U2720Q"] = 2, ["Laptop panel"] = 3 }),
+  })
+  local s = show(plan.rules(c))
+  assert(s:find("rule 1@HDMI%-A%-1%*"), s)
+  assert(s:find("rule 6@DP%-1%*"), s)
+  assert(s:find("rule 11@eDP%-1%*"), s)
+end)
+
+test("binds: three monitors bind 1-5 three times, last block first", function()
+  local c = ctx_mod.read({ monitors = { EDP(), DP(), HDMI() }, policy = POLICIES.nomad })
+  local s = show(plan.binds(c))
+  eq(s:match("^(bind 1%->%d+ bind 1%->%d+ bind 1%->%d+)"), "bind 1->11 bind 1->6 bind 1->1")
+  eq(select(2, s:gsub("bind", "")), 15)
+  assert(not s:find("bind 6") and not s:find("bind 0"), "keys 6-0 stay unbound")
+end)
+
+test("repair: a monitor is checked against its own block, whatever the count", function()
+  local c = ctx_mod.read({
+    monitors = { EDP(true, "3", 1), DP(false, "7", 1), HDMI(false, "3", 0) },
+    policy = POLICIES.nomad,
+  })
+  -- the third monitor holds 11-15 and sits empty on 3: move it to 11, then go back to the focused one
+  eq(show(plan.repair(c)), "focus 11(repair) focus 3(refocus)")
+  local ok = ctx_mod.read({
+    monitors = { EDP(true, "3", 1), DP(false, "7", 1), HDMI(false, "13", 0) },
+    policy = POLICIES.nomad,
+  })
+  eq(#plan.repair(ok), 0)
+end)
+
+test("restore: still only with exactly one monitor", function()
+  local three = ctx_mod.read({ monitors = { EDP(), DP(), HDMI() }, policy = POLICIES.nomad })
+  eq(#plan.restore(three, "7"), 0)
+end)
+
 -- differential: new plan == old behaviour ----------------------------------
 
 test("differential: rules, binds and repairs match the old implementation", function()
@@ -217,7 +310,10 @@ test("differential: rules, binds and repairs match the old implementation", func
   }
   local builders = { EDP, DP, ACER, HDMI }
 
-  local sets = { {}, { 1 }, { 2 }, { 1, 2 }, { 2, 1 }, { 1, 3 }, { 3, 1 }, { 1, 2, 4 } }
+  -- The old code handled at most two monitors (a third got no workspaces),
+  -- so only one- and two-monitor sets are compared. Three or more are the
+  -- explicit tests above.
+  local sets = { {}, { 1 }, { 2 }, { 1, 2 }, { 2, 1 }, { 1, 3 }, { 3, 1 } }
   local cases = 0
 
   for _, set in ipairs(sets) do

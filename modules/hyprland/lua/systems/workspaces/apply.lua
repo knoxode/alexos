@@ -28,6 +28,7 @@ function M.apply(actions, host)
         workspace = action.workspace,
         monitor = action.monitor,
         default = action.default,
+        persistent = action.persistent,
       })
     elseif action.kind == "bind" then
       if not cleared then

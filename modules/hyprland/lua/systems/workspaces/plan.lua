@@ -9,16 +9,26 @@
 ---
 --- A separate step applies them (and can log, filter or skip them first).
 ---
---- Layout: one monitor holds workspaces 1-10. With two or more, workspaces
---- 1-5 go on the primary and 6-10 on the first other monitor.
+--- Layout: one monitor holds workspaces 1-10. With two or more, monitors are
+--- put in rank order and monitor k holds the block 5(k-1)+1 to 5k: 1-5 on the
+--- first, 6-10 on the second, 11-15 on the third, and so on.
+---
+--- Rank order: a monitor with a saved rank (lib/layouts) goes by it. Monitors
+--- without one follow, the policy's primary first, then left to right by
+--- position (list order when no position is known).
+
+local layouts = require("lib.layouts")
 
 local M = {}
+
+local BLOCK = 5
 
 ---@class workspaces.Action
 ---@field kind "rule"|"bind"|"focus"
 ---@field workspace string|integer
 ---@field monitor? string
 ---@field default? boolean
+---@field persistent? boolean
 ---@field key? integer
 ---@field reason? string
 
@@ -50,69 +60,127 @@ local function choose_primary(monitors, policy)
   return monitors[1]
 end
 
---- Which monitor is primary and which is secondary. Decided once, here, and
---- used by every other function in this file.
+--- The monitors in rank order. Decided once, here, and used by every other
+--- function in this file.
 ---
 ---@param monitors ctx.Monitor[]
 ---@param policy table
----@return ctx.Monitor|nil primary
----@return ctx.Monitor|nil secondary  nil with a single monitor
-function M.roles(monitors, policy)
-  local primary = choose_primary(monitors, policy)
-  if not primary then
-    return nil, nil
-  end
-
-  for _, monitor in ipairs(monitors) do
-    if monitor ~= primary then
-      return primary, monitor
+---@param db? layouts.Db  the saved arrangements; nil means none
+---@return ctx.Monitor[]
+function M.ranked(monitors, policy, db)
+  local saved = {}
+  if db and db.setups then
+    local keys = {}
+    for _, monitor in ipairs(monitors) do
+      keys[#keys + 1] = monitor.key or monitor.description
+    end
+    local setup = layouts.find_setup(db, keys)
+    if setup then
+      for _, monitor in ipairs(monitors) do
+        local entry = setup.layout[monitor.key or monitor.description]
+        if entry and entry.rank then
+          saved[monitor] = entry.rank
+        end
+      end
     end
   end
 
-  return primary, nil
+  local primary = choose_primary(monitors, policy)
+  local index = {}
+  local list = {}
+  for i, monitor in ipairs(monitors) do
+    index[monitor] = i
+    list[i] = monitor
+  end
+
+  table.sort(list, function(a, b)
+    local ra, rb = saved[a], saved[b]
+    if ra and rb and ra ~= rb then
+      return ra < rb
+    end
+    if (ra ~= nil) ~= (rb ~= nil) then
+      return ra ~= nil
+    end
+    if (a == primary) ~= (b == primary) then
+      return a == primary
+    end
+    if a.x and b.x and a.x ~= b.x then
+      return a.x < b.x
+    end
+    return index[a] < index[b]
+  end)
+
+  return list
+end
+
+--- Which monitor is primary and which is secondary: the first two in rank
+--- order (kept for callers that only care about two).
+---
+---@param monitors ctx.Monitor[]
+---@param policy table
+---@param db? layouts.Db
+---@return ctx.Monitor|nil primary
+---@return ctx.Monitor|nil secondary  nil with a single monitor
+function M.roles(monitors, policy, db)
+  local list = M.ranked(monitors, policy, db)
+  return list[1], list[2]
+end
+
+--- The workspaces a monitor holds: all ten when alone, else its block of five.
+---
+---@param position integer  rank position, 1-based
+---@param count integer  monitors connected
+---@return integer first
+---@return integer last
+local function range(position, count)
+  if count <= 1 then
+    return 1, 10
+  end
+  return BLOCK * (position - 1) + 1, BLOCK * position
 end
 
 --- Workspace rules: which monitor each workspace lives on.
 ---
---- With policy.repair_stale, workspace 1 (and 6) are marked default, so a
---- monitor that comes up empty lands on the start of its own range.
+--- With policy.repair_stale, the first workspace of each block is marked
+--- default, so a monitor that comes up empty lands on the start of its own
+--- range. Rules are emitted block position by block position (1 on every
+--- monitor, then 2, ...).
 ---
 ---@param ctx ctx.Context
 ---@return workspaces.Action[]
 function M.rules(ctx)
   local actions = {}
   local repair = ctx.policy.repair_stale == true
-  local primary, secondary = M.roles(ctx.monitors, ctx.policy)
+  local list = M.ranked(ctx.monitors, ctx.policy, ctx.layouts)
+  local count = #list
 
-  if not primary then
+  if count == 0 then
     return actions
   end
 
-  if not secondary then
+  if count == 1 then
     for i = 1, 10 do
       actions[#actions + 1] = {
         kind = "rule",
         workspace = tostring(i),
-        monitor = primary.name,
+        monitor = list[1].name,
         default = repair and i == 1,
+        persistent = true,
       }
     end
     return actions
   end
 
-  for i = 1, 5 do
-    actions[#actions + 1] = {
-      kind = "rule",
-      workspace = tostring(i),
-      monitor = primary.name,
-      default = repair and i == 1,
-    }
-    actions[#actions + 1] = {
-      kind = "rule",
-      workspace = tostring(i + 5),
-      monitor = secondary.name,
-      default = repair and i == 1,
-    }
+  for i = 1, BLOCK do
+    for position, monitor in ipairs(list) do
+      actions[#actions + 1] = {
+        kind = "rule",
+        workspace = tostring(BLOCK * (position - 1) + i),
+        monitor = monitor.name,
+        default = repair and i == 1,
+        persistent = true,
+      }
+    end
   end
 
   return actions
@@ -121,23 +189,28 @@ end
 --- Focus keys (SUPER + key).
 ---
 --- One monitor: key N focuses workspace N, for all ten. Two or more: only
---- keys 1-5 are bound, and each is bound twice, in this order: focus
---- workspace N+5 (on the other monitor), then workspace N, so both monitors
---- change together. Keys 6-0 are unbound. Key 0 stands for workspace 10.
+--- keys 1-5 are bound, and each is bound once per monitor, last monitor
+--- first and the first (rank 1) monitor last, so every monitor changes
+--- together and focus ends on the first. Keys 6-0 are unbound. Key 0
+--- stands for workspace 10.
 ---
 ---@param ctx ctx.Context
 ---@return workspaces.Action[]
 function M.binds(ctx)
   local actions = {}
-  local paired = #ctx.monitors >= 2
+  local count = #ctx.monitors
 
-  for i = 1, paired and 5 or 10 do
-    local key = i % 10
-
-    if paired then
-      actions[#actions + 1] = { kind = "bind", key = key, workspace = i + 5 }
+  if count < 2 then
+    for i = 1, 10 do
+      actions[#actions + 1] = { kind = "bind", key = i % 10, workspace = i }
     end
-    actions[#actions + 1] = { kind = "bind", key = key, workspace = i }
+    return actions
+  end
+
+  for i = 1, BLOCK do
+    for position = count, 1, -1 do
+      actions[#actions + 1] = { kind = "bind", key = i, workspace = BLOCK * (position - 1) + i }
+    end
   end
 
   return actions
@@ -169,33 +242,27 @@ function M.repair(ctx)
     return actions
   end
 
-  local primary, secondary = M.roles(ctx.monitors, ctx.policy)
-  if not primary then
+  local list = M.ranked(ctx.monitors, ctx.policy, ctx.layouts)
+  if #list == 0 then
     return actions
   end
 
   -- monitor -> the workspace it should be moved to, for stale monitors only
   local repaired = {}
-  local function check(monitor, default, lo, hi)
+  for position, monitor in ipairs(list) do
+    local lo, hi = range(position, #list)
     local workspace = monitor.active_workspace
     local number = workspace and tonumber(workspace.name)
     local valid = number and number >= lo and number <= hi
     local empty = not workspace or workspace.windows == 0
 
     if not valid and empty then
-      repaired[monitor] = default
-      actions[#actions + 1] = { kind = "focus", workspace = default, reason = "repair" }
+      repaired[monitor] = tostring(lo)
+      actions[#actions + 1] = { kind = "focus", workspace = tostring(lo), reason = "repair" }
     end
   end
 
-  if secondary then
-    check(primary, "1", 1, 5)
-    check(secondary, "6", 6, 10)
-  else
-    check(primary, "1", 1, 10)
-  end
-
-  -- Repairing the secondary moves focus to it. Go back to the monitor the
+  -- Repairing another monitor moves focus to it. Go back to the monitor the
   -- user was on: its own workspace, or the repaired one if it was stale.
   if #actions > 0 then
     for _, monitor in ipairs(ctx.monitors) do

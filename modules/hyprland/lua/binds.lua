@@ -4,8 +4,8 @@ local shared = require("shared")
 --
 -- The $mainMod+number focus binds are registered by
 -- systems/workspaces (rules and binds planned from the current monitor setup):
--- with two or more monitors, keys 1-5 also switch the secondary
--- monitor to the paired workspace (N+5), so both change together.
+-- with two or more monitors, keys 1-5 switch every monitor to its own block's
+-- Nth workspace (N, N+5, N+10, ...), so all change together.
 -- The SHIFT binds below stay static. Key 0 selects workspace 10.
 
 for i = 1, 10 do
