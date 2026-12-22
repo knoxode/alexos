@@ -408,6 +408,19 @@ Not proved live: a real key press reaching the Lua function bind. The test runs 
 same function by hand and checks that the bind is registered, because no key
 injection worked in this session.
 
+### Reloads and monitors
+
+A config reload makes Hyprland forget its monitor settings and re-apply the
+config's own. With no rule declared for a monitor that is its preferred mode and
+an automatic scale (on nomad: 144 Hz, scale 1.5), so the panel did a modeset,
+and then the `display` system set the real choice: a second one, two flickers
+per reload. `display.declare` therefore registers the chosen mode, scale and
+position as rules while the config loads (`Events.declare_monitors()`, called
+from `hyprland.lua`), so Hyprland applies them once. Unlike `configure`, it does
+not leave out a monitor that "already matches", because that match is about to
+be wiped. After the reload the event path finds the monitor in place and sends
+nothing.
+
 ### Adding to it
 
 A new behaviour is a system (`plan.lua`, `apply.lua`, `init.lua`) whose entry

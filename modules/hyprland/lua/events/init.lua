@@ -272,6 +272,14 @@ local on_shutdown = ops.op("events.shutdown", function()
   autostart.shutdown()
 end)
 
+--- Called while the config loads (see hyprland.lua): declare the monitors'
+--- chosen modes now, so a reload applies them in one step.
+function M.declare_monitors()
+  if policy.dynamic_monitors then
+    display.declare(snapshot())
+  end
+end
+
 function M.register()
   -- What was paused before a reload or a reboot is still paused. Reading the
   -- file only: the timer for a timed pause is set when Hyprland is running.

@@ -552,5 +552,34 @@ test("policy: defaults fill what host.lua leaves out; host values win", function
   eq(#policy.monitor_rules, 0)
 end)
 
+test("display: declare registers the choice even for a monitor that already matches", function()
+  -- A reload wipes what is live, so at load time "already in place" means
+  -- nothing: the rule must be declared anyway, or Hyprland resets the monitor.
+  local display = require("systems.display")
+  local modes = { mode(1920, 1080, 143.999), mode(1920, 1080, 59.995) }
+  local matching = ctx_for({ live("eDP-1", modes, 1920, 1080, 59.995, 1, 0, 0) }, false)
+  eq(#require("systems.display.plan").modes(matching), 0, "the plain plan leaves it out")
+  local rules = {}
+  local saved_hl = _G.hl
+  _G.hl = { monitor = function(rule) rules[#rules + 1] = rule end }
+  display.declare(matching)
+  _G.hl = saved_hl
+  eq(#rules, 1, "one rule declared")
+  eq(rules[1].output, "eDP-1")
+  eq(rules[1].mode, "1920x1080@59.995")
+  eq(rules[1].scale, 1)
+  eq(rules[1].position, "auto")
+end)
+
+test("display: declare plans nothing when there are no monitors, and leaves the pipeline alone", function()
+  local display = require("systems.display")
+  local calls = 0
+  local saved_hl = _G.hl
+  _G.hl = { monitor = function() calls = calls + 1 end }
+  display.declare(ctx_for({}, true))
+  _G.hl = saved_hl
+  eq(calls, 0)
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

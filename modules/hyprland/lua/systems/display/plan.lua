@@ -229,8 +229,9 @@ end
 --- choices.
 ---
 ---@param ctx ctx.Context
+---@param opts? { force: boolean }  force: also plan monitors that already match (see systems.display declare)
 ---@return { kind: string, output: string, mode: string, position: string, scale: number }[]
-function M.modes(ctx)
+function M.modes(ctx, opts)
   local count = #ctx.monitors
   if count == 0 then
     return {}
@@ -272,7 +273,7 @@ function M.modes(ctx)
         position = places[monitor.name] or position(monitor, count),
         scale = choice.scale,
       }
-      if in_place(monitor, mode, action.scale, action.position) then
+      if not (opts and opts.force) and in_place(monitor, mode, action.scale, action.position) then
         ops.debug("monitor already in place, not re-sending", { output = monitor.name, mode = action.mode })
       else
         actions[#actions + 1] = action

@@ -21,6 +21,9 @@ ipc.publish()
 -- Declarative monitor rules from the host policy.
 require("systems.display").apply_rules(policy.monitor_rules)
 
+-- The chosen modes too, so a reload does not reset the monitors first.
+Events.declare_monitors()
+
 -- Stale-workspace repair also stops apps restoring a stale initial workspace.
 if policy.repair_stale then
   hl.config({
