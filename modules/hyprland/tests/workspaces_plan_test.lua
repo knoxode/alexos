@@ -40,6 +40,16 @@ local function show(actions)
   for _, a in ipairs(actions) do
     if a.kind == "rule" then
       out[#out + 1] = string.format("rule %s@%s%s", a.workspace, a.monitor, a.default and "*" or "")
+    elseif a.kind == "bind" and a.mode == "switch" then
+      out[#out + 1] = string.format("switch %d->%s", a.key, table.concat(a.workspaces, "/"))
+    elseif a.kind == "bind" and a.mode == "move" then
+      out[#out + 1] = string.format("move %d->%s", a.key, tostring(a.workspace))
+    elseif a.kind == "bind" and a.mode == "chord" then
+      local ws = {}
+      for _, e in ipairs(a.entries) do
+        ws[#ws + 1] = e.key .. ":" .. e.workspace
+      end
+      out[#out + 1] = string.format("chord %d %s [%s]", a.key, a.submap, table.concat(ws, ","))
     elseif a.kind == "bind" then
       out[#out + 1] = string.format("bind %d->%s", a.key, tostring(a.workspace))
     else
@@ -47,6 +57,22 @@ local function show(actions)
     end
   end
   return table.concat(out, " ")
+end
+
+--- The focus part of a plan's binds, one entry per (key, workspace), in the
+--- order they take effect: what the old implementation produced.
+local function focus_binds(actions)
+  local out = {}
+  for _, a in ipairs(actions) do
+    if a.kind == "bind" and (a.mode == "focus" or a.mode == nil) then
+      out[#out + 1] = { key = a.key, workspace = a.workspace }
+    elseif a.kind == "bind" and a.mode == "switch" then
+      for _, w in ipairs(a.workspaces) do
+        out[#out + 1] = { key = a.key, workspace = w }
+      end
+    end
+  end
+  return out
 end
 
 local function mon(name, desc, focused, ws, windows)
@@ -156,12 +182,16 @@ test("rules: nomad keeps 1-5 on the internal panel, default keeps them on the ex
   assert(ext:find("rule 1@DP%-1"), ext)
 end)
 
-test("binds: one monitor binds all ten; two bind 1-5 twice, other monitor first", function()
-  local one = show(plan.binds(ctx_mod.read({ monitors = { EDP() }, policy = POLICIES.nomad })))
-  eq(one, "bind 1->1 bind 2->2 bind 3->3 bind 4->4 bind 5->5 bind 6->6 bind 7->7 bind 8->8 bind 9->9 bind 0->10")
-
-  local two = show(plan.binds(ctx_mod.read({ monitors = { EDP(), DP() }, policy = POLICIES.nomad })))
-  eq(two, "bind 1->6 bind 1->1 bind 2->7 bind 2->2 bind 3->8 bind 3->3 bind 4->9 bind 4->4 bind 5->10 bind 5->5")
+test("binds: one monitor binds all ten; two switch 1-5 across both, other monitor first", function()
+  local function flat(monitors)
+    local out = {}
+    for _, b in ipairs(focus_binds(plan.binds(ctx_mod.read({ monitors = monitors, policy = POLICIES.nomad })))) do
+      out[#out + 1] = string.format("bind %d->%d", b.key, b.workspace)
+    end
+    return table.concat(out, " ")
+  end
+  eq(flat({ EDP() }), "bind 1->1 bind 2->2 bind 3->3 bind 4->4 bind 5->5 bind 6->6 bind 7->7 bind 8->8 bind 9->9 bind 0->10")
+  eq(flat({ EDP(), DP() }), "bind 1->6 bind 1->1 bind 2->7 bind 2->2 bind 3->8 bind 3->3 bind 4->9 bind 4->4 bind 5->10 bind 5->5")
 end)
 
 test("layout: rules then binds; with no monitors there are no rules, but the keys stay bound", function()
@@ -174,7 +204,7 @@ test("layout: rules then binds; with no monitors there are no rules, but the key
   -- the single-monitor binds rather than leaving the keyboard dead.
   local none = ctx_mod.read({ monitors = {}, policy = POLICIES.nomad })
   eq(#plan.rules(none), 0, "rules")
-  eq(#plan.binds(none), 10, "binds")
+  eq(#focus_binds(plan.binds(none)), 10, "binds")
 end)
 
 test("repair: a stale empty monitor is moved to its own range", function()
@@ -270,12 +300,25 @@ test("rules: saved rank reorders the blocks", function()
   assert(s:find("rule 11@eDP%-1%*"), s)
 end)
 
-test("binds: three monitors bind 1-5 three times, last block first", function()
+test("binds: three monitors switch 1-5 across all, last block first, keys 6-0 unbound for focus", function()
   local c = ctx_mod.read({ monitors = { EDP(), DP(), HDMI() }, policy = POLICIES.nomad })
   local s = show(plan.binds(c))
-  eq(s:match("^(bind 1%->%d+ bind 1%->%d+ bind 1%->%d+)"), "bind 1->11 bind 1->6 bind 1->1")
-  eq(select(2, s:gsub("bind", "")), 15)
-  assert(not s:find("bind 6") and not s:find("bind 0"), "keys 6-0 stay unbound")
+  assert(s:find("switch 1%->11/6/1 switch 2%->12/7/2"), s)
+  assert(s:find("switch 5%->15/10/5"), s)
+  eq(select(2, s:gsub("switch", "")), 5)
+  assert(not s:find("bind "), "no plain focus binds")
+end)
+
+test("binds: window moves are plain keys up to two monitors, a chord per monitor from three", function()
+  local two = show(plan.binds(ctx_mod.read({ monitors = { EDP(), DP() }, policy = POLICIES.nomad })))
+  assert(two:find("move 1%->1") and two:find("move 6%->6") and two:find("move 0%->10"), two)
+  assert(not two:find("chord"), two)
+
+  local three = show(plan.binds(ctx_mod.read({ monitors = { EDP(), DP(), HDMI() }, policy = POLICIES.nomad })))
+  assert(not three:find("move "), "plain move keys would clash with the chord keys: " .. three)
+  assert(three:find("chord 1 move%-1 %[1:1,2:2,3:3,4:4,5:5%]"), three)
+  assert(three:find("chord 2 move%-2 %[1:6,2:7,3:8,4:9,5:10%]"), three)
+  assert(three:find("chord 3 move%-3 %[1:11,2:12,3:13,4:14,5:15%]"), three)
 end)
 
 test("repair: a monitor is checked against its own block, whatever the count", function()
@@ -295,6 +338,93 @@ end)
 test("restore: still only with exactly one monitor", function()
   local three = ctx_mod.read({ monitors = { EDP(), DP(), HDMI() }, policy = POLICIES.nomad })
   eq(#plan.restore(three, "7"), 0)
+end)
+
+-- apply: the function binds, chords and moves ---------------------------------
+
+local applier = require("systems.workspaces.apply")
+
+--- A recording stand-in for Hyprland. Binds made with a function keep it, so a
+--- test can "press" the key.
+local function stub_host(active)
+  local host = { log = {}, pressed = {}, submaps = {}, binds = {} }
+  local current_submap = nil
+  host.get_active_monitor = function() return active and { name = active } or nil end
+  host.dsp = {
+    focus = function(t) return { op = "focus", workspace = t.workspace, monitor = t.monitor } end,
+    submap = function(name) return { op = "submap", name = name } end,
+    window = { move = function(t) return { op = "move", workspace = t.workspace, follow = t.follow } end },
+  }
+  host.dispatch = function(d)
+    local text = d.op .. ":" .. tostring(d.workspace or d.monitor or d.name)
+    host.log[#host.log + 1] = text
+  end
+  host.bind = function(keys, what)
+    local id = #host.binds + 1
+    host.binds[id] = { keys = keys, what = what, submap = current_submap, removed = false }
+    return { remove = function() host.binds[id].removed = true end }
+  end
+  host.define_submap = function(name, fn)
+    current_submap = name
+    fn()
+    current_submap = nil
+  end
+  host.press = function(keys, submap)
+    for _, b in ipairs(host.binds) do
+      if b.keys == keys and b.submap == submap and not b.removed then
+        if type(b.what) == "function" then
+          b.what()
+        else
+          host.dispatch(b.what)
+        end
+      end
+    end
+  end
+  return host
+end
+
+test("apply: a switch bind focuses every block, then returns to the monitor you were on", function()
+  applier.reset()
+  local host = stub_host("DP-1")
+  applier.apply(plan.binds(ctx_mod.read({ monitors = { EDP(), DP() }, policy = POLICIES.nomad })), host)
+  host.press("SUPER + 2")
+  eq(table.concat(host.log, ","), "focus:7,focus:2,focus:DP-1")
+end)
+
+test("apply: a chord opens a submap; a key in it moves the window and leaves the submap", function()
+  applier.reset()
+  local host = stub_host("eDP-1")
+  applier.apply(plan.binds(ctx_mod.read({ monitors = { EDP(), DP(), HDMI() }, policy = POLICIES.nomad })), host)
+
+  host.press("SUPER + SHIFT + 3")
+  eq(table.concat(host.log, ","), "submap:move-3")
+
+  host.log = {}
+  host.press("2", "move-3")
+  eq(table.concat(host.log, ","), "move:12,submap:reset")
+
+  host.log = {}
+  host.press("Escape", "move-3")
+  eq(table.concat(host.log, ","), "submap:reset")
+  host.log = {}
+  host.press("2", nil) -- the same key outside the submap does nothing
+  eq(#host.log, 0)
+end)
+
+test("apply: re-applying removes every earlier bind, submap binds included", function()
+  applier.reset()
+  local host = stub_host("eDP-1")
+  applier.apply(plan.binds(ctx_mod.read({ monitors = { EDP(), DP(), HDMI() }, policy = POLICIES.nomad })), host)
+  local first = #host.binds
+  applier.apply(plan.binds(ctx_mod.read({ monitors = { EDP() }, policy = POLICIES.nomad })), host)
+  for i = 1, first do
+    eq(host.binds[i].removed, true, "bind " .. i .. " (" .. host.binds[i].keys .. ") removed")
+  end
+  local live = 0
+  for _, b in ipairs(host.binds) do
+    if not b.removed then live = live + 1 end
+  end
+  eq(live, 20, "one monitor: ten focus + ten move binds")
 end)
 
 -- differential: new plan == old behaviour ----------------------------------
@@ -356,10 +486,11 @@ test("differential: rules, binds and repairs match the old implementation", func
             eq(new_rules[i].default, r.default, "rule default " .. label)
           end
 
-          eq(#new_binds, #old_binds, "bind count " .. label)
+          local new_focus = focus_binds(new_binds)
+          eq(#new_focus, #old_binds, "bind count " .. label)
           for i, b in ipairs(old_binds) do
-            eq(new_binds[i].key, b.key, "bind key " .. label)
-            eq(new_binds[i].workspace, b.workspace, "bind ws " .. label)
+            eq(new_focus[i].key, b.key, "bind key " .. label)
+            eq(new_focus[i].workspace, b.workspace, "bind ws " .. label)
           end
 
           -- Repairs: identical focus moves. The final refocus is compared

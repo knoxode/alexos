@@ -227,7 +227,14 @@ local function with_events(power, scenario)
     exec_cmd = function(command) cmds[#cmds + 1] = command end,
     workspace_rule = function() counts.workspace_rule = (counts.workspace_rule or 0) + 1 end,
     bind = function() end,
-    dsp = setmetatable({}, { __index = function() return function() return function() end end end }),
+    dsp = (function()
+      -- Any dispatcher path (hl.dsp.window.move, ...) is callable and returns a table.
+      local function any()
+        return setmetatable({}, { __index = function() return any() end, __call = function() return {} end })
+      end
+      return any()
+    end)(),
+    define_submap = function(_, fn) fn() end,
     dispatch = function() end,
     config = function() end,
     notification = { create = function() end },

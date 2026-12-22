@@ -382,17 +382,31 @@ written through `core/state` on every change.
 
 One monitor holds workspaces 1-10. With two or more, monitors are put in rank
 order and monitor k holds the block 5(k-1)+1 to 5k: 1-5, 6-10, 11-15, and so on.
-`SUPER + 1` to `SUPER + 5` switch every monitor to its own Nth workspace at once
-(keys 6-0 are unbound while there are two or more monitors), and focus ends on
-the rank-1 monitor.
 
-Rank order: a saved rank (`aos hypr monitor set NAME --rank N`) decides. Monitors
-without one come after the ranked ones, the policy's primary first, then left to
-right by position. Stale-workspace repair checks each monitor against its own
-block.
+**Switching.** `SUPER + 1` to `SUPER + 5` switch every monitor to its own Nth
+workspace at once, and focus stays on the monitor you were on (the bind is a Lua
+function: it focuses each block, then focuses your starting monitor again). Keys
+6-0 are unbound while there are two or more monitors.
 
-Not yet: `SUPER + SHIFT + N` (move window) is still static and reaches workspaces
-1-10 only, so a window cannot be sent to a third monitor's block by key.
+**Moving a window.** Up to two monitors, `SUPER + SHIFT + N` sends the window to
+workspace N (1-10), as before. With three or more, those keys are taken by chords:
+`SUPER + SHIFT + <monitor rank>` opens a submap in which `1`-`5` send the window to
+that monitor's workspace 1-5 and close the submap; `Escape` leaves without moving.
+Ranks above 9 get no chord.
+
+**Rank order.** A saved rank (`aos hypr monitor set NAME --rank N`) decides.
+Monitors without one come after the ranked ones, the policy's primary first, then
+left to right by position. Stale-workspace repair checks each monitor against its
+own block.
+
+The binds are one set (`kind = "bind"`, with a `mode` of `focus`, `switch`, `move`
+or `chord`), replaced together whenever the monitors change, so nothing is left
+behind when a monitor goes away. `aos hypr dev test headless` checks one, two and
+three monitors on headless outputs.
+
+Not proved live: a real key press reaching the Lua function bind. The test runs the
+same function by hand and checks that the bind is registered, because no key
+injection worked in this session.
 
 ### Adding to it
 

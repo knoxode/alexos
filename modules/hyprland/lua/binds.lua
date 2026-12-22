@@ -6,12 +6,8 @@ local shared = require("shared")
 -- systems/workspaces (rules and binds planned from the current monitor setup):
 -- with two or more monitors, keys 1-5 switch every monitor to its own block's
 -- Nth workspace (N, N+5, N+10, ...), so all change together.
--- The SHIFT binds below stay static. Key 0 selects workspace 10.
-
-for i = 1, 10 do
-  local key = i % 10
-  hl.bind(shared.mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i, follow = false }))
-end
+-- Moving a window (SUPER + SHIFT + key) is planned there too: plain keys up to
+-- two monitors, a chord per monitor from three. Key 0 selects workspace 10.
 
 hl.bind(shared.mainMod .. " + Return", hl.dsp.exec_cmd(shared.terminal))
 local closeWindowBind = hl.bind(shared.mainMod .. " + Q", hl.dsp.window.close())

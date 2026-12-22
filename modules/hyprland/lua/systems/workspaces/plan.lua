@@ -4,7 +4,10 @@
 --- and returns a list of action records describing what to do:
 ---
 ---   { kind = "rule",  workspace = "3", monitor = "DP-1", default = true }
----   { kind = "bind",  key = 3, workspace = 8 }
+---   { kind = "bind",  mode = "focus",  key = 3, workspace = 8 }
+---   { kind = "bind",  mode = "switch", key = 3, workspaces = { 13, 8, 3 } }
+---   { kind = "bind",  mode = "move",   key = 3, workspace = 3 }
+---   { kind = "bind",  mode = "chord",  key = 2, submap = "move-2", entries = { { key = 1, workspace = 6 }, ... } }
 ---   { kind = "focus", workspace = "6", reason = "repair" }
 ---
 --- A separate step applies them (and can log, filter or skip them first).
@@ -29,7 +32,11 @@ local BLOCK = 5
 ---@field monitor? string
 ---@field default? boolean
 ---@field persistent? boolean
+---@field mode? "focus"|"switch"|"move"|"chord"  for binds
 ---@field key? integer
+---@field workspaces? integer[]
+---@field submap? string
+---@field entries? { key: integer, workspace: integer }[]
 ---@field reason? string
 
 --- Choose the primary monitor. Preference order:
@@ -186,13 +193,19 @@ function M.rules(ctx)
   return actions
 end
 
---- Focus keys (SUPER + key).
+--- Keys. Every key action is a `bind`; `mode` says what it does.
 ---
---- One monitor: key N focuses workspace N, for all ten. Two or more: only
---- keys 1-5 are bound, and each is bound once per monitor, last monitor
---- first and the first (rank 1) monitor last, so every monitor changes
---- together and focus ends on the first. Keys 6-0 are unbound. Key 0
---- stands for workspace 10.
+--- Focus (SUPER + key):
+---   One monitor (or none, mid-hotplug): key N focuses workspace N, all ten
+---   (`focus`; key 0 stands for workspace 10). Two or more: only keys 1-5,
+---   one `switch` each: it focuses that key's workspace on every monitor,
+---   then puts focus back on the monitor you were on.
+---
+--- Moving a window (SUPER + SHIFT + key):
+---   Up to two monitors: key N sends the window to workspace N (`move`, all
+---   ten). Three or more: SUPER + SHIFT + <monitor rank, 1-9> opens a submap
+---   (`chord`) in which keys 1-5 send the window to that monitor's workspace
+---   1-5; Escape leaves it.
 ---
 ---@param ctx ctx.Context
 ---@return workspaces.Action[]
@@ -202,14 +215,35 @@ function M.binds(ctx)
 
   if count < 2 then
     for i = 1, 10 do
-      actions[#actions + 1] = { kind = "bind", key = i % 10, workspace = i }
+      actions[#actions + 1] = { kind = "bind", mode = "focus", key = i % 10, workspace = i }
     end
-    return actions
+  else
+    for i = 1, BLOCK do
+      local workspaces = {}
+      for position = count, 1, -1 do
+        workspaces[#workspaces + 1] = BLOCK * (position - 1) + i
+      end
+      actions[#actions + 1] = { kind = "bind", mode = "switch", key = i, workspaces = workspaces }
+    end
   end
 
-  for i = 1, BLOCK do
-    for position = count, 1, -1 do
-      actions[#actions + 1] = { kind = "bind", key = i, workspace = BLOCK * (position - 1) + i }
+  if count <= 2 then
+    for i = 1, 10 do
+      actions[#actions + 1] = { kind = "bind", mode = "move", key = i % 10, workspace = i }
+    end
+  else
+    for position = 1, math.min(count, 9) do
+      local entries = {}
+      for i = 1, BLOCK do
+        entries[#entries + 1] = { key = i, workspace = BLOCK * (position - 1) + i }
+      end
+      actions[#actions + 1] = {
+        kind = "bind",
+        mode = "chord",
+        key = position,
+        submap = "move-" .. position,
+        entries = entries,
+      }
     end
   end
 

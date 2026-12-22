@@ -86,7 +86,13 @@ local function run(policy, scenario, power, state_dir, monitors)
     bind = function()
       return { remove = function() end }
     end,
-    dsp = { focus = function(t) return t end },
+    dsp = {
+      focus = function(t) return t end,
+      submap = function(name) return { name = name } end,
+      window = { move = function(t) return t end },
+    },
+    get_active_monitor = function() return nil end,
+    define_submap = function(_, fn) fn() end,
     dispatch = count("dispatch"),
     notification = { create = function() counts.notification = (counts.notification or 0) + 1 end },
   }

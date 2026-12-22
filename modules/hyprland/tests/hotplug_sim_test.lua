@@ -104,7 +104,15 @@ local function new_world()
       w.rules[t.workspace] = t.monitor
     end,
     bind = function(keys, dsp)
-      local b = { key = tonumber(keys:match("(%d)$")), ws = dsp.workspace, alive = true }
+      -- Only the SUPER + key focus binds are compared. Moving a window (SHIFT)
+      -- and the keys inside a submap (no modifier) are other behaviour.
+      local relevant = keys:find("SHIFT") == nil and keys:find("SUPER") ~= nil
+      local b = { key = tonumber(keys:match("(%d)$")), alive = true, relevant = relevant }
+      if type(dsp) == "function" then
+        b.fn = dsp -- a switch: what it focuses is found by running it
+      else
+        b.ws = dsp.workspace
+      end
       w.binds[#w.binds + 1] = b
       return {
         remove = function()
@@ -112,12 +120,30 @@ local function new_world()
         end,
       }
     end,
+    define_submap = function(_, fn)
+      fn()
+    end,
+    get_active_monitor = function()
+      return nil
+    end,
     dsp = {
       focus = function(t)
         return { workspace = t.workspace }
       end,
+      submap = function(name)
+        return { submap = name }
+      end,
+      window = {
+        move = function(t)
+          return { workspace = t.workspace }
+        end,
+      },
     },
-    dispatch = function() end,
+    dispatch = function(d)
+      if w.capture and d.workspace then
+        w.capture[#w.capture + 1] = d.workspace
+      end
+    end,
     notification = { create = function() end },
     config = function() end,
     monitor = function() end,
@@ -211,9 +237,18 @@ end
 local function actual(w)
   local per_key = {}
   for _, b in ipairs(w.binds) do
-    if b.alive then
+    if b.alive and b.relevant then
       per_key[b.key] = per_key[b.key] or {}
-      table.insert(per_key[b.key], tonumber(b.ws))
+      if b.fn then
+        w.capture = {}
+        b.fn()
+        for _, ws in ipairs(w.capture) do
+          table.insert(per_key[b.key], tonumber(ws))
+        end
+        w.capture = nil
+      else
+        table.insert(per_key[b.key], tonumber(b.ws))
+      end
     end
   end
   local binds = {}

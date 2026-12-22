@@ -314,7 +314,7 @@ local function stub_hl()
     bind = function(keys, dsp)
       handles = handles + 1
       local id = handles
-      log[#log + 1] = string.format("bind %s -> %s", keys, dsp.workspace)
+      log[#log + 1] = string.format("bind %s -> %s", keys, type(dsp) == "table" and dsp.workspace or "function")
       return {
         remove = function()
           log[#log + 1] = "unbind #" .. id
@@ -325,7 +325,21 @@ local function stub_hl()
       focus = function(t)
         return { workspace = t.workspace }
       end,
+      submap = function(name)
+        return { submap = name }
+      end,
+      window = {
+        move = function(t)
+          return { workspace = t.workspace }
+        end,
+      },
     },
+    get_active_monitor = function()
+      return nil
+    end,
+    define_submap = function(_, fn)
+      fn()
+    end,
     dispatch = function(d)
       log[#log + 1] = "focus " .. tostring(d.workspace)
     end,
