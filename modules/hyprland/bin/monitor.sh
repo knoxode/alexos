@@ -11,6 +11,9 @@ always did.
   set NAME [OPTION...]               save something about a monitor, and apply it
   save                               save the layout as it is now
   reset setup|NAME                   forget the saved setup, or one monitor's mode and scale
+  keep                               confirm a change made with --confirm
+  revert                             undo a change made with --confirm, now
+  pending [--json]                   is a change waiting to be confirmed?
 
 set takes the monitor's port (eDP-1, DP-1: see `list`) and, as flags or as
 key=value words:
@@ -21,6 +24,9 @@ key=value words:
   --rank N       which workspaces it owns: rank 1 first (this combination of monitors)
   --replace      if the position is taken: take it, the other monitor goes to the far right
   --insert       if the position is taken: take it, the other monitor moves beside it
+  --confirm N    undo the change after N seconds (1 to 120) unless `keep` is run:
+                 for changes that could leave a screen unusable. The undo is a
+                 systemd timer, so it happens even if the terminal or panel is gone.
 
 Position and rank belong to the combination of monitors connected together (a
 "setup"); mode and scale belong to the monitor, wherever it is plugged in.
@@ -54,6 +60,98 @@ clean() {
   printf '%s' "$text"
 }
 
+pending_file="$state/monitor-pending.json"
+
+# Find the running Hyprland, as a timer (which has no session environment) must.
+ensure_hypr() {
+  if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+    HYPRLAND_INSTANCE_SIGNATURE="$(find "/run/user/$(id -u)/hypr" -mindepth 1 -maxdepth 1 -printf '%T@ %f\n' 2>/dev/null | sort -rn | sed -n 1p | cut -d' ' -f2)"
+    export HYPRLAND_INSTANCE_SIGNATURE
+  fi
+  [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ] || die "no running Hyprland session found" 1
+}
+
+# Replace a file in one rename, so a reader never sees half of it.
+write_atomic() { # path, text on stdin
+  mkdir -p "$(dirname "$1")"
+  cat >"$1.tmp.$$" && mv -f "$1.tmp.$$" "$1"
+}
+
+# Stop the undo timer of the change waiting now (not its service: when the timer
+# has fired, that service is the undo itself, running).
+stop_timer() { # unit name
+  [ -n "${1:-}" ] || return 0
+  systemctl --user stop "$1.timer" >/dev/null 2>&1 || true
+}
+
+# The unit of the change waiting now, or nothing.
+pending_unit() {
+  if [ -r "$pending_file" ]; then
+    jq -r '.unit // empty' "$pending_file" 2>/dev/null || true
+  fi
+}
+
+# What the saved monitors were before this change, as a JSON value: the file's
+# text, or null when there was no file. When a change is already waiting for
+# confirmation, what it started from: undoing goes back to the last confirmed state.
+previous_state() {
+  if [ -r "$pending_file" ] && jq -e '.previous' "$pending_file" >/dev/null 2>&1; then
+    jq -c '.previous' "$pending_file"
+  elif [ -f "$state/monitors.json" ]; then
+    jq -Rs . <"$state/monitors.json"
+  else
+    echo null
+  fi
+}
+
+# Put the saved monitors back as they were before the change that is waiting,
+# forget it, and reload the config so what is live follows.
+undo_now() {
+  local unit
+  unit="$(pending_unit)"
+  if jq -e '.previous == null' "$pending_file" >/dev/null; then
+    rm -f "$state/monitors.json"
+  else
+    jq -r '.previous' "$pending_file" | write_atomic "$state/monitors.json"
+  fi
+  rm -f "$pending_file"
+  stop_timer "$unit"
+  ensure_hypr
+  # The config reads the saved monitors when it loads, which also drops what
+  # the running config remembers; it applies each monitor once.
+  hyprctl reload >/dev/null
+}
+
+# A change was applied and has to be confirmed within $2 seconds, or it is undone.
+#
+# Each change gets its own unit name. A fixed name collides when the next change
+# comes while the last undo's service still exists ("Unit ... was already loaded").
+# AccuracySec matters too: systemd may fire a timer up to a minute late by default
+# (to batch wake-ups), so a "10 second" undo took 16 to 30. One second is exact enough.
+arm_revert() { # previous (JSON value), seconds, summary
+  local now deadline id unit old_unit
+  now="$(date +%s)"
+  deadline=$((now + $2))
+  id="$now-$$"
+  unit="aos-hypr-monitor-revert-$id"
+  old_unit="$(pending_unit)"
+
+  jq -nc --arg id "$id" --arg unit "$unit" --argjson deadline "$deadline" --argjson prev "$1" --arg summary "$3" \
+    '{id: $id, unit: $unit, deadline: $deadline, previous: $prev, summary: $summary}' | write_atomic "$pending_file"
+
+  if systemd-run --user --quiet --collect --unit="$unit" --on-active="${2}s" \
+    --timer-property=AccuracySec=1s \
+    "$(command -v aos)" hypr monitor revert --id "$id" >/dev/null 2>&1; then
+    stop_timer "$old_unit" # the earlier change's timer is stale now
+    return 0
+  fi
+
+  # No timer means no undo. A change that cannot be undone is not left applied.
+  stop_timer "$old_unit"
+  undo_now
+  die "could not schedule the undo (systemd-run failed), so the change was undone" 1
+}
+
 # Call an entry point; on failure print why and return its status.
 call() {
   local out
@@ -82,6 +180,7 @@ case "$cmd" in
 
     words=()
     resolved=false
+    confirm=""
     while [ $# -gt 0 ]; do
       case "$1" in
         --position | --mode | --scale | --rank)
@@ -95,6 +194,12 @@ case "$cmd" in
           resolved=true
           shift
           ;;
+        --confirm)
+          [ $# -ge 2 ] || die "--confirm needs a number of seconds"
+          [[ "$2" =~ ^[0-9]+$ ]] && [ "$2" -ge 1 ] && [ "$2" -le 120 ] || die "--confirm takes 1 to 120 seconds"
+          confirm="$2"
+          shift
+          ;;
         --replace) words+=("resolve=replace"); resolved=true ;;
         --insert) words+=("resolve=insert"); resolved=true ;;
         -h | --help) usage; exit 0 ;;
@@ -104,10 +209,19 @@ case "$cmd" in
       shift
     done
 
+    previous="$(previous_state)"
+    arm() {
+      if [ -n "$confirm" ]; then
+        arm_revert "$previous" "$confirm" "$name ${words[*]}"
+        echo "waiting for confirmation: undone in $confirm s unless you run: aos hypr monitor keep"
+      fi
+    }
+
     # A conflict comes back as an error that starts "conflict:". At a terminal
     # it can be settled there; anywhere else the options are in the message.
     if out="$(aos-hypr-ipc call monitors.set "$name" "${words[@]}" 2>&1)"; then
       echo "saved: $name ${words[*]}"
+      arm
       exit 0
     fi
     msg="$(clean "$out")"
@@ -126,6 +240,7 @@ case "$cmd" in
       fi
       if call monitors.set "$name" "${words[@]}" "resolve=$pick"; then
         echo "saved: $name ${words[*]} (resolve=$pick)"
+        arm
         exit 0
       fi
       exit 1
@@ -147,6 +262,49 @@ case "$cmd" in
     [ -n "$what" ] || die "reset needs 'setup' or a monitor name"
     call monitors.reset "$what" || exit 1
     echo "forgot: $what"
+    ;;
+
+  keep)
+    [ -r "$pending_file" ] || die "nothing is waiting for confirmation" 1
+    stop_timer "$(pending_unit)"
+    rm -f "$pending_file"
+    echo "kept"
+    ;;
+
+  revert)
+    shift
+    want=""
+    if [ "${1:-}" = "--id" ]; then
+      want="${2:?--id needs a value}"
+    fi
+    if [ ! -r "$pending_file" ]; then
+      # A timer that fires after `keep` found nothing to undo: that is fine.
+      [ -n "$want" ] && exit 0
+      die "nothing is waiting for confirmation" 1
+    fi
+    if [ -n "$want" ] && [ "$(jq -r '.id' "$pending_file")" != "$want" ]; then
+      exit 0 # an old timer: a newer change has taken over
+    fi
+    undo_now
+    echo "undone: the monitors are as they were"
+    ;;
+
+  pending)
+    shift
+    as_json=false
+    if [ "${1:-}" = "--json" ]; then as_json=true; fi
+    if [ ! -r "$pending_file" ]; then
+      if $as_json; then echo '{}'; exit 0; fi
+      echo "nothing is waiting for confirmation"
+      exit 1
+    fi
+    now="$(date +%s)"
+    out="$(jq -c --argjson now "$now" '{id, summary, deadline, seconds_left: ([.deadline - $now, 0] | max)}' "$pending_file")"
+    if $as_json; then
+      printf '%s\n' "$out"
+    else
+      jq -r '"waiting for confirmation: \(.summary), undone in \(.seconds_left) s unless you run: aos hypr monitor keep"' <<<"$out"
+    fi
     ;;
 
   list)

@@ -297,6 +297,17 @@ else
   row sun info "no sun times for today yet: the default 06:00-22:00 window applies until the background lookup answers (aos hypr sun)"
 fi
 
+# ---- a monitor change waiting to be confirmed ------------------------------------
+# A change made with `aos hypr monitor set --confirm` is undone by a timer unless
+# it is kept. If it is still here, someone is looking at a screen deciding.
+
+mon_pending="$state/monitor-pending.json"
+if [ -r "$mon_pending" ]; then
+  left="$(jq -r --argjson now "$(date +%s)" '[.deadline - $now, 0] | max' "$mon_pending" 2>/dev/null || echo 0)"
+  what="$(jq -r '.summary // "a change"' "$mon_pending" 2>/dev/null || echo "a change")"
+  row confirm warn "a monitor change is waiting to be confirmed (${what}), undone in ${left} s unless kept (aos hypr monitor keep)"
+fi
+
 # ---- automation switches ---------------------------------------------------
 
 # automation.json says which systems are paused (see lib/automation.lua). A

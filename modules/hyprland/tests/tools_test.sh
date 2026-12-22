@@ -770,6 +770,14 @@ expect_has "status: yesterday's times do not count" "no sun times for today yet"
 rm -f "$w/st/hypr/sun.json"
 
 st_world
+printf '{"id":"1-2","deadline":%s,"previous":null,"summary":"DP-1 scale=1.5"}\n' "$(( $(date +%s) + 7 ))" >"$w/st/hypr/monitor-pending.json"
+out="$(status)"
+expect_has "status: a change waiting to be confirmed is a warning that says what and how to keep it" "DP-1 scale=1.5), undone in" "$out"
+expect_has "status: and the command" "aos hypr monitor keep" "$out"
+rm -f "$w/st/hypr/monitor-pending.json"
+expect_lacks "status: nothing waiting, no confirm row" "waiting to be confirmed" "$(status)"
+
+st_world
 expect_has "status: an inactive prune timer is a warning" "timer is inactive" "$(ST_TIMER=inactive status)"
 
 st_world
@@ -815,6 +823,7 @@ cat >"$mstub/hyprctl" <<'EOF'
 #!/bin/sh
 case "$1" in
   monitors) cat "$MON_JSON" ;;
+  reload) echo reload >> "$MON_LOG" ;;
   eval)
     printf 'eval %s\n' "$2" >> "$MON_LOG"
     line="$(head -n 1 "$MON_REPLIES" 2>/dev/null)"
@@ -1023,6 +1032,139 @@ out="$(mon reset setup)"; rc=$?
 expect "monitor reset: a refusal exits 1" "1" "$rc"
 expect_has "monitor reset: and says why" "nothing is saved for exactly these monitors" "$out"
 mon bogus >/dev/null 2>&1; expect "monitor: an unknown command is refused" "2" "$?"
+# ---- monitor set --confirm, keep, revert, pending -------------------------------------
+# systemd-run and systemctl are stubs: they log what they were asked, and the test
+# calls `revert` itself, as the timer would.
+cat >"$mstub/systemd-run" <<'EOF'
+#!/bin/sh
+# Like the real one: a unit name that has been used is refused ("already loaded"),
+# which is what happened with one fixed name for every change.
+echo "systemd-run $*" >> "$SD_LOG"
+[ -z "$SD_FAIL" ] || exit 1
+for a in "$@"; do
+  case "$a" in
+    --unit=*)
+      if grep -qx -- "$a" "$SD_LOG.units" 2>/dev/null; then echo "Unit already loaded" >&2; exit 1; fi
+      echo "$a" >> "$SD_LOG.units" ;;
+  esac
+done
+EOF
+cat >"$mstub/systemctl" <<'EOF'
+#!/bin/sh
+echo "systemctl $*" >> "$SD_LOG"
+EOF
+chmod +x "$mstub/systemd-run" "$mstub/systemctl"
+export SD_LOG="$mw/sd.log"
+cf() { XDG_STATE_HOME="$mw/st" PATH="$mstub:$PATH" HYPRLAND_INSTANCE_SIGNATURE=test SD_FAIL="${SD_FAIL:-}" aos hypr monitor "$@" 2>&1; }
+cfreset() { mreset; : >"$SD_LOG"; rm -f "$SD_LOG.units" "$mw/st/hypr/monitor-pending.json"; }
+saved_file="$mw/st/hypr/monitors.json"
+
+# a change with --confirm is applied, then waits
+cfreset; printf '{"monitors":{"a":1}}\n' >"$saved_file"
+out="$(cf set DP-1 --scale 1.5 --confirm 10)"; rc=$?
+expect "set --confirm: exits 0" "0" "$rc"
+expect_has "set --confirm: says it is waiting, and how to keep it" "aos hypr monitor keep" "$out"
+expect_has "set --confirm: the change was still sent" "monitors.set" "$(mcalls)"
+pf="$mw/st/hypr/monitor-pending.json"
+expect "set --confirm: a pending file is written" "1" "$(test -f "$pf" && echo 1)"
+expect "set --confirm: with the deadline ten seconds ahead" "10" "$(jq -r '.deadline - (now | floor)' "$pf" | awk '{ print ($1 >= 9 && $1 <= 10) ? 10 : $1 }')"
+expect "set --confirm: remembering what was saved before" '{"monitors":{"a":1}}' "$(jq -r '.previous' "$pf" | jq -c .)"
+expect_has "set --confirm: schedules the undo in 10 s" "--on-active=10s" "$(cat "$SD_LOG")"
+expect_has "set --confirm: with a one second accuracy (systemd's default allows a minute late)" "--timer-property=AccuracySec=1s" "$(cat "$SD_LOG")"
+expect_has "set --confirm: in a unit of its own, named after the change" "--unit=aos-hypr-monitor-revert-$(jq -r .id "$pf")" "$(cat "$SD_LOG")"
+expect "set --confirm: the unit is recorded so keep can stop it" "aos-hypr-monitor-revert-$(jq -r .id "$pf")" "$(jq -r .unit "$pf")"
+expect_has "set --confirm: the timer runs revert with this change's id" "monitor revert --id $(jq -r .id "$pf")" "$(cat "$SD_LOG")"
+expect_has "pending: says what waits" "DP-1 scale=1.5" "$(cf pending)"
+expect "pending --json: is one line with seconds_left" "1" "$(cf pending --json | jq -r '[.seconds_left >= 8 and .seconds_left <= 10] | map(select(.)) | length')"
+
+# keep: confirm
+unit_before="$(jq -r .unit "$pf")"
+out="$(cf keep)"; rc=$?
+expect "keep: exits 0" "0" "$rc"
+expect "keep: removes the pending file" "" "$(test -f "$pf" && echo 1)"
+expect_has "keep: stops that change's timer" "systemctl --user stop $unit_before.timer" "$(cat "$SD_LOG")"
+cf keep >/dev/null; expect "keep with nothing waiting exits 1" "1" "$?"
+expect "pending --json with nothing waiting is {}" "{}" "$(cf pending --json)"
+cf pending >/dev/null; expect "pending with nothing waiting exits 1" "1" "$?"
+
+# revert: undo
+cfreset; printf '{"monitors":{"a":1}}\n' >"$saved_file"
+cf set DP-1 --scale 1.5 --confirm 10 >/dev/null
+printf '{"monitors":{"a":1,"DP-1":{"scale":1.5}}}\n' >"$saved_file" # what the set saved
+id="$(jq -r .id "$pf")"
+out="$(cf revert --id "$id")"; rc=$?
+expect "revert: exits 0" "0" "$rc"
+expect "revert: the saved monitors are as before" '{"monitors":{"a":1}}' "$(jq -c . "$saved_file")"
+expect "revert: removes the pending file" "" "$(test -f "$pf" && echo 1)"
+expect_has "revert: reloads the config so the old monitors apply" "reload" "$(mcalls)"
+
+# nothing saved before: reverting removes the file
+cfreset; rm -f "$saved_file"
+cf set DP-1 --scale 1.5 --confirm 5 >/dev/null
+expect "set --confirm with nothing saved before: previous is null" "null" "$(jq -c '.previous' "$pf")"
+printf '{"monitors":{"DP-1":{"scale":1.5}}}\n' >"$saved_file"
+cf revert >/dev/null
+expect "revert: a file that did not exist before does not exist again" "" "$(test -f "$saved_file" && echo 1)"
+
+# a stale timer does nothing
+cfreset; printf '{"monitors":{"a":1}}\n' >"$saved_file"
+cf set DP-1 --scale 1.5 --confirm 10 >/dev/null
+: >"$MON_LOG"
+cf revert --id "not-this-one" >/dev/null; rc=$?
+expect "revert --id of an old timer: exits 0" "0" "$rc"
+expect "revert --id of an old timer: touches nothing" "1" "$(test -f "$pf" && echo 1)"
+expect "revert --id of an old timer: no reload" "" "$(mcalls)"
+cf keep >/dev/null
+cf revert --id "late" >/dev/null; expect "a timer that fires after keep is harmless" "0" "$?"
+cf revert >/dev/null; expect "revert by hand with nothing waiting exits 1" "1" "$?"
+
+# a second change while one waits: undo goes back to the last confirmed state
+cfreset; printf '{"v":"confirmed"}\n' >"$saved_file"
+cf set DP-1 --scale 1.5 --confirm 10 >/dev/null
+first="$(jq -r .id "$pf")"
+printf '{"v":"after first"}\n' >"$saved_file"
+cf set DP-1 --scale 2 --confirm 10 >/dev/null
+expect "second --confirm: the original state is kept, not the first change" '{"v":"confirmed"}' "$(jq -r '.previous' "$pf" | jq -c .)"
+expect "second --confirm: a new id (the first timer is stale)" "1" "$([ "$(jq -r .id "$pf")" != "$first" ] && echo 1)"
+expect "second --confirm: the first change's timer was stopped" "1" "$(grep -c "systemctl --user stop aos-hypr-monitor-revert-$first.timer" "$SD_LOG" | tr -d ' ')"
+expect "second --confirm: two different unit names were used (one name would be refused)" "2" "$(sort -u "$SD_LOG.units" | wc -l | tr -d ' ')"
+# the timer of the first change fires late: it must not undo the second
+: >"$MON_LOG"; cf revert --id "$first" >/dev/null
+expect "a late timer of the first change leaves the second change alone" "1" "$(test -f "$pf" && echo 1)"
+expect "a late timer of the first change does not reload" "" "$(mcalls)"
+
+# failures leave nothing waiting
+cfreset; printf '{"v":1}\n' >"$saved_file"
+printf 'conflict: taken. resolve=replace\n' >"$MON_REPLIES"
+cf set DP-1 --position right-of:eDP-1 --confirm 10 >/dev/null; rc=$?
+expect "set --confirm that is refused: exits 1" "1" "$rc"
+expect "set --confirm that is refused: nothing waits" "" "$(test -f "$pf" && echo 1)"
+expect "set --confirm that is refused: no timer was scheduled" "" "$(grep -c 'systemd-run' "$SD_LOG" | sed 's/^0$//')"
+cfreset; printf '{"v":1}\n' >"$saved_file"
+SD_FAIL=1 cf set DP-1 --scale 1.5 --confirm 10 >/dev/null; rc=$?
+expect "set --confirm when the timer cannot be scheduled: exits 1" "1" "$rc"
+expect_has "set --confirm when the timer cannot be scheduled: says the change was undone" "so the change was undone" "$(SD_FAIL=1 cf set DP-1 --scale 1.5 --confirm 10)"
+expect "set --confirm when the timer cannot be scheduled: nothing is left waiting" "" "$(test -f "$pf" && echo 1)"
+expect "set --confirm when the timer cannot be scheduled: the saved monitors are as before" '{"v":1}' "$(jq -c . "$saved_file")"
+expect_has "set --confirm when the timer cannot be scheduled: the config was reloaded" "reload" "$(mcalls)"
+
+# a refused timer for a second change must not lose the first change's undo
+cfreset; printf '{"v":"confirmed"}\n' >"$saved_file"
+cf set DP-1 --scale 1.5 --confirm 10 >/dev/null
+printf '{"v":"after first"}\n' >"$saved_file"
+SD_FAIL=1 cf set DP-1 --scale 2 --confirm 10 >/dev/null; rc=$?
+expect "a second change whose timer cannot be scheduled: exits 1" "1" "$rc"
+expect "a second change whose timer cannot be scheduled: goes back to the last confirmed state, not just the first change" '{"v":"confirmed"}' "$(jq -c . "$saved_file")"
+expect "a second change whose timer cannot be scheduled: nothing is left waiting" "" "$(test -f "$pf" && echo 1)"
+
+# bad input
+cf set DP-1 --scale 1.5 --confirm 0 >/dev/null; expect "--confirm 0 exits 2" "2" "$?"
+cf set DP-1 --scale 1.5 --confirm 500 >/dev/null; expect "--confirm 500 exits 2" "2" "$?"
+cf set DP-1 --scale 1.5 --confirm soon >/dev/null; expect "--confirm soon exits 2" "2" "$?"
+cf set DP-1 --scale 1.5 --confirm >/dev/null; expect "--confirm with no value exits 2" "2" "$?"
+cfreset
+rm -f "$saved_file"
+
 expect_has "monitor --help explains position and rank" "Position and rank belong to the combination" "$(aos hypr monitor --help)"
 
 # ---- dev is gated ----------------------------------------------------------

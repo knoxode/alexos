@@ -122,6 +122,9 @@ case "$sub" in
       'set:save a monitor'"'"'s position, mode, scale or rank'
       'save:save the layout as it is now'
       'reset:forget the saved setup, or one monitor'"'"'s mode and scale'
+      'keep:confirm a change made with --confirm'
+      'revert:undo a change made with --confirm, now'
+      'pending:is a change waiting to be confirmed?'
     )
     if (( CURRENT == 2 )); then
       _describe -t commands 'monitor command' monitor_commands
@@ -140,6 +143,7 @@ case "$sub" in
           '--rank[which workspaces it owns, 1 first]:rank:(1 2 3 4)' \
           '(--insert)--replace[if the place is taken: take it, the other goes to the far right]' \
           '(--replace)--insert[if the place is taken: take it, the other moves beside it]' \
+          '--confirm[undo the change after N seconds unless kept]:seconds:(5 10 15 30 60)' \
           '(- *)'{-h,--help}'[show help]'
         ;;
       reset)
@@ -149,6 +153,9 @@ case "$sub" in
           _describe -t what 'forget' reset_words
           _aos_hypr_monitor_names
         fi
+        ;;
+      pending)
+        compadd -- --json
         ;;
       list)
         if [[ $words[CURRENT-1] == --color ]]; then
