@@ -1,13 +1,13 @@
 require("special_terminal")
 require("binds")
-require("appearance")
+require("settings.appearance")
 require("rules")
 require("devices")
-require("layouts")
-require("misc")
-require("animations")
-require("env")
-require("gpu")
+require("settings.layouts")
+require("settings.misc")
+require("settings.animations")
+require("settings.env")
+require("settings.gpu")
 
 local Events = require("events")
 local policy = require("policy")
@@ -26,5 +26,5 @@ if policy.repair_stale then
   })
 end
 
-require("render")
+require("settings.render")
 require("workspace_rules")

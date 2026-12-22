@@ -46,9 +46,9 @@ modules/hyprland/
                      (each: plan.lua pure, apply.lua thin, init.lua wiring)
     lib/             Edge code: power source (sysfs), sun times (network)
     rules/           Window rules: compose, tags, apps, dialogs, system, layers
-    appearance.lua animations.lua binds.lua env.lua gpu.lua layouts.lua
-    misc.lua permissions.lua render.lua shared.lua special_terminal.lua
-    workspace_rules.lua
+    settings/        Static hl.config: animations appearance env gpu layouts misc
+                     permissions (not loaded: all commented out) render
+    binds.lua        shared.lua  special_terminal.lua  workspace_rules.lua
 ```
 
 ---
