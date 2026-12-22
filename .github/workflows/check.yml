@@ -16,6 +16,9 @@ name: CI — Evaluate & Build Hosts
 #              on main so the new lock's store lands in main's GHA cache scope;
 #              config-only merges skip that rebuild because the lock - and
 #              therefore the cache key - is unchanged.
+#   hyprland-> Lua/Luau/zsh test suites for modules/hyprland. Runs when that
+#              module, preflight.sh or this file changes (and on manual runs),
+#              so lock-update PRs skip it.
 #   gates   -> stable aggregate required checks for branch protection.
 #
 # Required checks: `Evaluate gate` for config changes and merges; `Build gate`
@@ -27,6 +30,9 @@ on:
   push:
     branches: [main]
   pull_request:
+    # Only PRs into main; stacked or experimental bases are not gated and
+    # would otherwise spend runner minutes on results nothing enforces.
+    branches: [main]
   schedule:
     # Every third day at 04:17 UTC, after the lock updater.
     - cron: "17 4 */3 * *"
@@ -46,6 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       lock: ${{ steps.filter-pr.outputs.lock || steps.filter-push.outputs.lock }}
+      hyprland: ${{ steps.filter-pr.outputs.hyprland || steps.filter-push.outputs.hyprland }}
     steps:
       - name: Check out repository for push change detection
         if: github.event_name == 'push'
@@ -62,6 +69,10 @@ jobs:
           filters: |
             lock:
               - 'flake.lock'
+            hyprland:
+              - 'modules/hyprland/**'
+              - 'scripts/preflight.sh'
+              - '.github/workflows/check.yml'
 
       - name: Detect flake.lock changes in a merge (config-only merges skip builds)
         # A zero "before" means a new or force-pushed ref; main forbids both.
@@ -76,6 +87,10 @@ jobs:
           filters: |
             lock:
               - 'flake.lock'
+            hyprland:
+              - 'modules/hyprland/**'
+              - 'scripts/preflight.sh'
+              - '.github/workflows/check.yml'
 
   lint:
     name: Lint
@@ -146,9 +161,30 @@ jobs:
       - name: Evaluate ${{ matrix.host }} closure (derivation only, no build)
         run: bash scripts/preflight.sh eval "${{ matrix.host }}"
 
+  hyprland-tests:
+    name: Hyprland tests
+    needs: [changes]
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      needs.changes.outputs.hyprland == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v23
+        with:
+          extra-conf: |
+            download-attempts = 10
+
+      - name: Run the Hyprland test suites
+        run: bash scripts/preflight.sh hyprland
+
   eval-gate:
     name: Evaluate gate
-    needs: [changes, eval, build]
+    needs: [changes, eval, build, hyprland-tests]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -159,6 +195,8 @@ jobs:
           LOCK_CHANGED: ${{ needs.changes.outputs.lock }}
           EVAL_RESULT: ${{ needs.eval.result }}
           BUILD_RESULT: ${{ needs.build.result }}
+          HYPRLAND_CHANGED: ${{ needs.changes.outputs.hyprland }}
+          HYPRLAND_RESULT: ${{ needs.hyprland-tests.result }}
         run: |
           # Fail closed if change detection failed for a PR or a merge.
           if [ "$EVENT" = "pull_request" ] || [ "$EVENT" = "push" ]; then
@@ -166,6 +204,18 @@ jobs:
               echo "::error::Lock change detection failed."
               exit 1
             fi
+          fi
+
+          # The Hyprland suites are required when they ran (module changes and
+          # manual runs) and must be skipped otherwise, e.g. on lock updates.
+          if [ "$EVENT" = "workflow_dispatch" ] || [ "$HYPRLAND_CHANGED" = "true" ]; then
+            if [ "$HYPRLAND_RESULT" != "success" ]; then
+              echo "::error::Hyprland tests: $HYPRLAND_RESULT"
+              exit 1
+            fi
+          elif [ "$HYPRLAND_RESULT" != "skipped" ] && [ "$EVENT" != "schedule" ]; then
+            echo "::error::Unexpected Hyprland test result: $HYPRLAND_RESULT"
+            exit 1
           fi
 
           # Builds evaluate the config too. On build events the build result is
@@ -253,7 +303,9 @@ jobs:
           # raw-with-logs keeps the Actions log human-readable and small;
           # internal-json was ~1 GB per job. The full log still lands in
           # build.log for the failure-analysis step below.
-          nix build --keep-going --log-format raw-with-logs --no-link \
+          # --no-update-lock-file: a flake.nix/flake.lock mismatch fails here
+          # instead of being repaired in the runner's checkout.
+          nix build --keep-going --no-update-lock-file --log-format raw-with-logs --no-link \
             ".#nixosConfigurations.${{ matrix.host }}.config.system.build.toplevel" 2>&1 | tee build.log
           status=$?
           set -e

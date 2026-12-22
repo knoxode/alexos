@@ -6,12 +6,14 @@
 # meant for every small commit: eval of all hosts takes a few minutes.
 #
 # Usage:
-#   preflight.sh all            lint + evaluate every host
+#   preflight.sh all            lint + lock + hyprland tests + evaluate every host
 #   preflight.sh lint           fmt + shellcheck + wifi-test + deadnix
 #   preflight.sh fmt            Nix formatting
-#   preflight.sh shellcheck     shellcheck on the listed scripts
+#   preflight.sh shellcheck     shellcheck on every tracked shell script
 #   preflight.sh wifi-test      Wi-Fi powersave policy test
 #   preflight.sh deadnix        unused Nix bindings
+#   preflight.sh lock           flake.lock matches flake.nix (no rewrite)
+#   preflight.sh hyprland       Lua/Luau test suites of modules/hyprland
 #   preflight.sh eval [HOST..]  evaluate host closures (derivation only, no
 #                               build); no HOST means every nixosConfiguration
 #
@@ -21,27 +23,20 @@ set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-# Keep in sync with the shellcheck step's intent in check.yml: this list is
-# the single place to extend it.
-shell_scripts=(
-  modules/core/auto-update.sh
-  modules/core/wifi-powersave.sh
-  modules/core/wifi-powersave.test.sh
-  modules/core/wireguard-dispatcher.sh
-  modules/core/wireguard-endpoint.sh
-  modules/home/harper-shared-dict.sh
-  modules/packages/secure-boot.sh
-  scripts/preflight.sh
-)
-
 check_fmt() {
   local files
   mapfile -d '' -t files < <(git ls-files -z '*.nix')
   nix fmt -- --check "${files[@]}"
 }
 
+# Every tracked bash script, so new ones are covered without editing a list.
+# dotfiles/ holds vendored third-party scripts; zsh is not supported by
+# shellcheck. Give a sourced fragment without a shebang a "shell=bash" directive (see the
+# shellcheck manual).
 check_shellcheck() {
-  nix run nixpkgs#shellcheck -- "${shell_scripts[@]}"
+  local files
+  mapfile -d '' -t files < <(git ls-files -z '*.sh' '*.bash' ':!:dotfiles/**')
+  nix run nixpkgs#shellcheck -- "${files[@]}"
 }
 
 check_wifi_test() {
@@ -59,6 +54,24 @@ check_lint() {
   check_deadnix
 }
 
+# The lock must already match flake.nix. Without this, Nix quietly rewrites
+# flake.lock in the CI checkout, so a stale lock passes and only fails on a
+# host's next rebuild.
+check_lock() {
+  nix flake metadata --no-update-lock-file >/dev/null
+}
+
+# The Hyprland module's own suites (plain Lua, Luau, zsh completion). Skipped
+# where the module has no tests yet.
+check_hyprland() {
+  local runner=modules/hyprland/tests/run.sh
+  if [ ! -f "$runner" ]; then
+    echo "no $runner; skipping"
+    return 0
+  fi
+  bash "$runner"
+}
+
 # Eval stops at the derivation path: proves the config still evaluates and
 # realizes nothing.
 check_eval() {
@@ -69,7 +82,8 @@ check_eval() {
   fi
   for host in "${hosts[@]}"; do
     echo "== evaluate $host"
-    nix eval ".#nixosConfigurations.${host}.config.system.build.toplevel.drvPath"
+    nix eval --no-update-lock-file \
+      ".#nixosConfigurations.${host}.config.system.build.toplevel.drvPath"
   done
 }
 
@@ -79,6 +93,8 @@ cmd="${1:-all}"
 case "$cmd" in
   all)
     check_lint
+    check_lock
+    check_hyprland
     check_eval
     ;;
   lint) check_lint ;;
@@ -86,6 +102,8 @@ case "$cmd" in
   shellcheck) check_shellcheck ;;
   wifi-test) check_wifi_test ;;
   deadnix) check_deadnix ;;
+  lock) check_lock ;;
+  hyprland) check_hyprland ;;
   eval) check_eval "$@" ;;
   *)
     sed -n '2,/^set -/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//' >&2

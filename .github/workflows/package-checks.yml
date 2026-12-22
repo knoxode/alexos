@@ -16,6 +16,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # Only PRs into main; stacked or experimental bases are not gated.
+    branches: [main]
   workflow_dispatch:
 
 permissions:
