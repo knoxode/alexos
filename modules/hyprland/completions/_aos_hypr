@@ -35,6 +35,7 @@ subcommands=(
   'logs:read and follow the operation log'
   'debug:choose what the config logs, or dry-runs'
   'explain:show the last plan an operation made'
+  'ipc:call named entry points in the running config'
 )
 # `dev` is only offered where it is installed.
 (( $+commands[aos-hypr-dev] )) && subcommands+=('dev:development tools (relink, test)')
@@ -99,6 +100,41 @@ case "$sub" in
         ;;
       unset)
         (( CURRENT == 3 )) && _aos_hypr_rules
+        ;;
+    esac
+    ;;
+  ipc)
+    local -a ipc_commands
+    ipc_commands=(
+      'call:run an entry point'
+      'list:show the registered entry points'
+    )
+    if (( CURRENT == 2 )); then
+      _describe -t commands 'ipc command' ipc_commands
+      return
+    fi
+    case "$words[2]" in
+      call)
+        local registry="$(_aos_hypr_state)/ipc.json"
+        [[ -r $registry ]] || return 1
+        if (( CURRENT == 3 )); then
+          local -a entries
+          entries=(${(f)"$(jq -r 'to_entries[] | "\(.key):\(.value.description | gsub(":"; "\\:"))"' $registry 2>/dev/null)"})
+          _describe -t entry-points 'entry point' entries
+        else
+          # The choices of the argument at this position, from the registry.
+          local -a choices
+          local expl
+          choices=(${(f)"$(jq -r --arg n "$words[3]" --argjson i $((CURRENT - 4)) '.[$n].args[$i].choices // [] | .[]' $registry 2>/dev/null)"})
+          (( $#choices )) && _wanted choices expl 'argument' compadd -a choices
+        fi
+        ;;
+      list)
+        if [[ $words[CURRENT-1] == --color ]]; then
+          compadd auto always never
+        else
+          compadd -- --color
+        fi
         ;;
     esac
     ;;

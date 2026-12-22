@@ -160,6 +160,13 @@ local op_names = setmetatable({}, { __mode = "k" }) -- wrapped fn -> name
 local cached_text = nil
 local cached_rules = {}
 
+--- The directory the log, the debug file and the IPC registry live in.
+---
+---@return string
+function M.state_dir()
+  return state_dir()
+end
+
 --- Override the environment (tests, or a different log location).
 ---
 ---@param overrides { read_rules?: fun():string, sink?: fun(line: string), notify?: fun(text: string), now?: fun():string, today?: fun():string, state_dir?: string, hl?: table }

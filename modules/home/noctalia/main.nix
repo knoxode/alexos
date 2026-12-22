@@ -208,10 +208,10 @@ in {
         show_running = true;
       };
       hooks = {
-        battery_charging = ["hyprctl eval 'OnACHook()'"];
-        battery_discharging = ["hyprctl eval 'OnBatteryHook()'"];
+        battery_charging = ["aos hypr ipc call power.source ac"];
+        battery_discharging = ["aos hypr ipc call power.source battery"];
         battery_percentage_changed = [];
-        battery_plugged = ["hyprctl eval 'OnACHook()'"];
+        battery_plugged = ["aos hypr ipc call power.source ac"];
         bluetooth_disabled = [];
         bluetooth_enabled = [];
         colors_changed = [];

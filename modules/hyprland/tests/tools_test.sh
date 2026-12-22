@@ -189,6 +189,62 @@ expect_has "debug list colours the level" "$esc[36m" "$coloured_rules"
 expect "debug list: stripped colour equals plain" "$plain_rules" "$(printf '%s\n' "$coloured_rules" | sed 's/\x1b\[[0-9;]*m//g')"
 aos hypr debug clear >/dev/null
 
+
+# ---- ipc: the caller side, against a stub hyprctl ----------------------------
+
+cat >"$state/hypr/ipc.json" <<'EOF'
+{"monitors.refresh":{"description":"Plan again now","args":[]},"ping":{"description":"Pong","args":[]},"power.source":{"description":"The power source changed","args":[{"name":"source","choices":["ac","battery"]}]}}
+EOF
+
+stub="$state/stubbin"
+mkdir -p "$stub"
+cat >"$stub/hyprctl" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$*" >> "$IPC_STUB_LOG"
+printf '%s\n' "$IPC_STUB_REPLY"
+[ "$IPC_STUB_REPLY" = ok ] && exit 0
+exit 7
+EOF
+chmod +x "$stub/hyprctl"
+export IPC_STUB_LOG="$state/hyprctl.log"
+export HYPRLAND_INSTANCE_SIGNATURE=stub
+
+called() { cat "$IPC_STUB_LOG" 2>/dev/null; }
+
+: >"$IPC_STUB_LOG"; IPC_STUB_REPLY=ok PATH="$stub:$PATH" aos hypr ipc call ping; rc=$?
+expect "ipc call succeeds silently" "0" "$rc"
+expect "ipc call builds one Lua expression" "eval AosIpc('ping')" "$(called)"
+
+: >"$IPC_STUB_LOG"; IPC_STUB_REPLY=ok PATH="$stub:$PATH" aos hypr ipc call power.source battery
+expect "ipc call passes arguments, quoted" "eval AosIpc('power.source','battery')" "$(called)"
+
+: >"$IPC_STUB_LOG"; out="$(IPC_STUB_REPLY='error: ipc: unknown call "x" (known: ping)' PATH="$stub:$PATH" aos hypr ipc call nothing 2>&1)"; rc=$?
+expect "a rejection from the config is a failure" "1" "$rc"
+expect "the config's message reaches the caller, exactly" 'aos hypr ipc: ipc: unknown call "x" (known: ping)' "$out"
+
+for bad in "Bad" "has space" "../x" "x;y" ""; do
+  : >"$IPC_STUB_LOG"
+  PATH="$stub:$PATH" aos hypr ipc call "$bad" >/dev/null 2>&1; rc=$?
+  expect "ipc call rejects the name [$bad] before calling" "2:" "$rc:$(called)"
+done
+for bad in "a'b" "a b" 'a"b' 'a$(x)' 'a;b' 'a\b'; do
+  : >"$IPC_STUB_LOG"
+  PATH="$stub:$PATH" aos hypr ipc call ping "$bad" >/dev/null 2>&1; rc=$?
+  expect "ipc call rejects the argument [$bad] before calling" "2:" "$rc:$(called)"
+done
+PATH="$stub:$PATH" aos hypr ipc call >/dev/null 2>&1; expect "ipc call needs a name" "2" "$?"
+
+out="$(aos hypr ipc list --color never)"
+expect_has "ipc list shows the entry points" "power.source" "$out"
+expect_has "ipc list shows the choices" "<ac|battery>" "$out"
+expect_has "ipc list shows the description" "The power source changed" "$out"
+expect "ipc list is sorted by name" "monitors.refresh" "$(printf '%s\n' "$out" | head -1 | awk '{print $1}')"
+expect "ipc list: stripped colour equals plain" "$out" "$(aos hypr ipc list --color always | sed 's/\x1b\[[0-9;]*m//g')"
+expect_has "ipc list colours when asked" "$esc[1m" "$(aos hypr ipc list --color always)"
+
+rm "$state/hypr/ipc.json"
+aos hypr ipc list >/dev/null 2>&1; expect "ipc list without a registry fails clearly" "1" "$?"
+
 # ---- dev is gated ----------------------------------------------------------
 
 out="$(aos hypr dev 2>&1)"; rc=$?
@@ -197,7 +253,7 @@ expect_has "dev says how to get it" "tools.dev.users" "$out"
 
 # ---- zsh completions, in a real interactive zsh ----------------------------
 
-if command -v zsh >/dev/null 2>&1; then
+if [ -z "${SKIP_COMPLETIONS:-}" ] && command -v zsh >/dev/null 2>&1; then
   if [ -z "${AOS_HYPR:-}" ]; then
     AOS_HYPR="$(nix build --no-link --print-out-paths '.#nixosConfigurations.nomad.config.alexos.aos.commands.hypr.package' 2>/dev/null | tail -1)"
   fi

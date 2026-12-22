@@ -14,9 +14,10 @@
   logs = script "aos-hypr-logs" ./bin/logs.sh [];
   debug = script "aos-hypr-debug" ./bin/debug.sh [];
   explain = script "aos-hypr-explain" ./bin/explain.sh [];
+  ipc = script "aos-hypr-ipc" ./bin/ipc.sh [];
 
   # `aos hypr <command>`. The commands are on its PATH, not on the user's.
-  aos-hypr-script = script "aos-hypr" ./bin/aos-hypr.sh [logs debug explain];
+  aos-hypr-script = script "aos-hypr" ./bin/aos-hypr.sh [logs debug explain ipc];
 
   # `aos` finds this function by name (_aos_<module>) when completing.
   completion = pkgs.runCommand "aos-hypr-completion" {} ''
@@ -34,5 +35,5 @@
   # `aos hypr dev ...`: only for users who work on the config.
   aos-hypr-dev = script "aos-hypr-dev" ./bin/dev.sh [relink workspace-test pkgs.git pkgs.lua5_4];
 in {
-  inherit aos-hypr aos-hypr-dev logs debug explain;
+  inherit aos-hypr aos-hypr-dev logs debug explain ipc;
 }

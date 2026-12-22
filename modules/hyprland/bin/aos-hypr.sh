@@ -5,6 +5,7 @@ aos hypr: tools for the alexos Hyprland config
   logs      read and follow the operation log
   debug     choose what the config logs, or dry-runs
   explain   show the last plan an operation made, and what happened to it
+  ipc       call named entry points in the running config (Noctalia hooks, scripts)
   dev       development tools (relink, test); installed per user
 
 Run `aos hypr <command> --help` for details.
@@ -17,7 +18,7 @@ case "$sub" in
   "" | -h | --help | help)
     usage
     ;;
-  logs | debug | explain)
+  logs | debug | explain | ipc)
     shift
     exec "aos-hypr-$sub" "$@"
     ;;

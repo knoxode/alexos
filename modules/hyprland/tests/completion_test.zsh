@@ -22,6 +22,7 @@ mkdir -p $work/state/hypr $work/bin
 print -r -- '{"ts":"2026-12-21T10:00:00","level":"debug","path":"events.monitorChange>display.configure","msg":"plan"}' >$work/state/hypr/alexos.jsonl
 print -r -- '{"ts":"2026-12-21T10:00:01","level":"debug","path":"events.monitorChange>workspaces.layout>workspaces.apply","msg":"plan"}' >>$work/state/hypr/alexos.jsonl
 print -r -- 'workspaces.apply debug' >$work/state/hypr/debug
+print -r -- '{"monitors.refresh":{"description":"Plan again now","args":[]},"ping":{"description":"Pong","args":[]},"power.source":{"description":"The power source changed","args":[{"name":"source","choices":["ac","battery"]}]}}' >$work/state/hypr/ipc.json
 
 typeset -i passed=0 failed=0
 
@@ -144,11 +145,15 @@ complete 'aos hypr logs -p workspaces.l'           '[hypr][logs][-p][workspaces.
 complete 'aos hypr logs -s 6'                      '[hypr][logs][-s][6h]'                      "logs --since suggests durations"
 complete 'aos hypr logs -s 1'                      '[hypr][logs][-s][1]'                       "an ambiguous prefix (1h, 1d) is left alone, not guessed"
 complete 'aos hypr explain disp'                   '[hypr][explain][display.configure]'        "explain completes operation names"
+complete 'aos hypr i'                              '[hypr][ipc]'                               "aos hypr completes ipc"
+complete 'aos hypr ipc c'                          '[hypr][ipc][call]'                         "ipc completes call"
+complete 'aos hypr ipc call pow'                   '[hypr][ipc][call][power.source]'           "ipc call completes entry points from the registry"
+complete 'aos hypr ipc call power.source b'        '[hypr][ipc][call][power.source][battery]'  "ipc call completes the argument's choices"
 complete 'aos hypr debug u'                        '[hypr][debug][unset]'                      "debug completes a command"
 complete 'aos hypr debug unset work'               '[hypr][debug][unset][workspaces.apply]'    "debug unset completes the globs in the debug file"
 complete 'aos hypr debug set workspaces.apply dr'  '[hypr][debug][set][workspaces.apply][dryrun]' "debug set completes the words after the glob"
 
-lists 'aos hypr ' "aos hypr offers its commands"            "" logs debug explain
+lists 'aos hypr ' "aos hypr offers its commands"            "" logs debug explain ipc
 not_offered 'aos hypr ' "aos hypr does not offer dev unless installed" "" "development tools"
 
 # A stub aos-hypr-dev on PATH stands in for the installed dev package.

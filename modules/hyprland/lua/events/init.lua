@@ -9,6 +9,7 @@ local ops = require("core.ops")
 local pipeline = require("core.pipeline")
 local ctx_mod = require("ctx")
 local policy = require("policy")
+local ipc = require("core.ipc")
 local power_source = require("lib.power")
 
 local appearance = require("systems.appearance")
@@ -199,15 +200,37 @@ function M.register()
   ops.on("monitor.removed", on_removed)
   ops.on("workspace.active", on_workspace)
   ops.on("config.reloaded", on_reload)
+
+  -- Entry points for other programs: `aos hypr ipc call <name> [args]`.
+  ipc.register("ping", {
+    description = "Log a pong: checks the way in",
+    run = function()
+      ops.info("pong")
+    end,
+  })
+  ipc.register("power.source", {
+    description = "The power source changed",
+    args = { { name = "source", choices = { "ac", "battery" } } },
+    run = function(source)
+      power_change(source == "ac")
+    end,
+  })
+  ipc.register("monitors.refresh", {
+    description = "Plan monitors, workspaces and brightness again now",
+    run = function()
+      monitor_change()
+    end,
+  })
 end
 
--- Exposed globally for Noctalia integration.
+-- Older Noctalia hook configs call these. Kept until its hooks use
+-- `aos hypr ipc call power.source`; delete them then.
 function OnBatteryHook()
-  power_change(false)
+  ipc.call("power.source", "battery")
 end
 
 function OnACHook()
-  power_change(true)
+  ipc.call("power.source", "ac")
 end
 
 return M

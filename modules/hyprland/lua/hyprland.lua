@@ -14,6 +14,10 @@ local policy = require("policy")
 
 Events.register()
 
+local ipc = require("core.ipc")
+ipc.install()
+ipc.publish()
+
 -- Declarative monitor rules from the host policy.
 require("systems.display").apply_rules(policy.monitor_rules)
 

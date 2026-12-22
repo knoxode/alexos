@@ -198,6 +198,7 @@ Hyprland module's commands are `aos hypr <command>`:
 | `aos hypr logs` | Read or follow the log, across the daily archives: `-f` follow, `-p 'workspaces.*'` by operation, `-l warn` by level, `-s 30m` by age, `-n 20` last N, `-r` raw JSON |
 | `aos hypr debug` | Edit the debug file safely: `set GLOB WORDS`, `unset GLOB`, `list`, `clear`. Words are checked before they are written |
 | `aos hypr explain OP` | The last plan an operation made and what happened to it (needs debug level on for it) |
+| `aos hypr ipc call NAME [ARG...]` | Call a named entry point in the running config (see below). `ipc list` shows what is registered |
 | `aos hypr dev ...` | `relink on/off/status` and `test lua`/`test headless`; only for `tools.dev.users` |
 
 Each is one script in `bin/`, built by `tools.nix` with `writeShellApplication`
@@ -215,6 +216,44 @@ so they are live after a switch; inside a `nix shell` add the package's
 `share/zsh/site-functions` to `fpath` and run `compinit`. The debug
 file it writes is the one the config reads: the test round-trips it through the
 config's own parser.
+
+### IPC: calling into the running config
+
+Other programs (Noctalia's hooks, scripts, keybinds) reach the config through
+named entry points, registered in Lua with `ipc.register` (`core/ipc.lua`):
+
+```lua
+ipc.register("power.source", {
+  description = "The power source changed",
+  args = { { name = "source", choices = { "ac", "battery" } } },
+  run = function(source) power_change(source == "ac") end,
+})
+```
+
+and called from outside as `aos hypr ipc call power.source battery`. That
+runs `hyprctl eval "AosIpc('power.source','battery')"`: `AosIpc` is the only
+global, and it looks the name up. Why this beats calling Lua globals directly:
+
+- An unknown name or a wrong argument is rejected with a message that lists
+  what is valid (and `hyprctl` exits non-zero), before any handler runs.
+- Every call is an operation named `ipc.<name>`, so it is logged with its
+  arguments and whatever it triggers nests beneath it
+  (`ipc.power.source>events.powerChange>...`), and the debug file can select it.
+- The caller checks the name and arguments first (plain characters only), so
+  nothing can break out of the quoting.
+
+`hyprctl eval` answers only `ok` or `error: <message>`; return values and
+`print` output do not come back. So the list of entry points is written to
+`~/.local/state/hypr/ipc.json` when the config loads, and `aos hypr ipc list` and
+the Tab completion read it. A handler that fails inside is reported once, with
+a notification, like any other operation; it does not reach the caller.
+
+Registered now: `ping` (logs a pong; checks the way in), `power.source <ac|battery>`
+and `monitors.refresh`. Noctalia's battery hooks call `power.source`. The old
+`OnBatteryHook()`/`OnACHook()` globals are kept as thin callers of the same entry
+point for hook configs not yet switched over; delete them (and their two lines
+in `modules/home/nvf/vim/languages.nix`) once the rebuilt Noctalia config is
+live.
 
 ### Adding to it
 
@@ -264,6 +303,7 @@ aos hypr dev test headless              # headless-monitor test in a running ses
 | Suite | Covers |
 |-------|--------|
 | `core_test` | ops, debug-file filtering, error handling, the log encoder, daily rotation |
+| `ipc_test` | the IPC registry (validation, logging, publishing) and the real entry points through the events module |
 | `workspaces_plan_test` | workspaces plans; differential against the old implementation when available |
 | `pipeline_test` | log, skip, dedupe, dry run, invalidation, the workspaces system |
 | `systems_test` | display, brightness, power, appearance, sun times, policy |
@@ -272,7 +312,7 @@ aos hypr dev test headless              # headless-monitor test in a running ses
 | `events_policy_test` | what host policy and battery state gate in the events |
 | `config_smoke_test` | the whole config loads against a fake Hyprland |
 | `hotplug_sim_test` | wonky monitor timing (late listings, lingering removals, flapping) |
-| `tools_test.sh` | `aos`, `logs` (filters, archives, follow), `explain`, `debug` (and its file read back by the config's parser), dev gating |
+| `tools_test.sh` | `aos`, `logs` (filters, archives, follow, colour), `explain`, `debug` (and its file read back by the config's parser), `ipc` (against a stub `hyprctl`), dev gating |
 | `completion_test.zsh` | the zsh completions, in a real interactive zsh driven through a pty: type, Tab, Enter, check the arguments (run by `tools_test.sh`) |
 
 The headless script creates and removes a headless monitor with
