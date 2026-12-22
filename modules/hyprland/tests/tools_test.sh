@@ -209,7 +209,7 @@ cutw="$(fl --color never --width 60)"
 over="$(printf '%s\n' "$cutw" | awk '{ if (length($0) > 60) n++ } END { print n + 0 }')"
 expect "width: no line is longer than the width" "0" "$over"
 expect_has "width: a cut line ends in an ellipsis" "…" "$cutw"
-expect "width: a line that fits is not touched" "$(printf '%s\n' "$sumout" | sed -n 2p)" "$(printf '%s\n' "$cutw" | sed -n 2p)"
+expect "width: nothing is cut when everything fits" "$(fl --color never --width 0)" "$(fl --color never --width 400)"
 cutc="$(fl --color always --width 60)"
 expect "width: counts text, not colour codes" "0" "$(printf '%s\n' "$cutc" | sed 's/\x1b\[[0-9;]*m//g' | awk '{ if (length($0) > 60) n++ } END { print n + 0 }')"
 unbalanced="$(printf '%s\n' "$cutc" | awk '{ o = gsub(/\033\[[1-9][0-9;]*m/, "&"); c = gsub(/\033\[0m/, "&"); if (o != c) n++ } END { print n + 0 }')"
@@ -219,6 +219,37 @@ expect "verbose ignores the width" "$verb" "$(fl --color never -v --width 40)"
 fl --width wide >/dev/null 2>&1; expect "logs rejects a bad --width" "2" "$?"
 expect_has "raw is still the JSON line" '"applied":0,"dryrun":false' "$(fl -r)"
 rm -rf "$fmt"
+
+# ---- logs: aligned messages, brightness summary -------------------------------
+
+al="$(mktemp -d)"; mkdir -p "$al/hypr"
+cat >"$al/hypr/alexos.jsonl" <<'EOF'
+{"ts":"2026-12-22T04:00:00","level":"info","path":"a>b","msg":"first"}
+{"ts":"2026-12-22T04:00:01","level":"info","path":"ccccccc>dddddddddddd>eeeeeeeeeeeeeeee","msg":"second"}
+{"ts":"2026-12-22T04:00:02","level":"info","path":"ipc.x","msg":"third"}
+{"ts":"2026-12-22T04:00:03","level":"debug","path":"x>brightness.update","msg":"brightness","data":{"on_AC":true,"percent":1,"window_end":1797976800,"window_start":1797919200}}
+{"ts":"2026-12-22T04:00:04","level":"debug","path":"x>brightness.update","msg":"brightness","data":{"on_AC":false,"percent":25}}
+{"ts":"2026-12-22T04:00:05","level":"debug","path":"x>brightness.update","msg":"brightness","data":{"percent":"high"}}
+EOF
+al_logs() { XDG_STATE_HOME="$al" TZ=UTC aos hypr logs --color never "$@"; }
+col_of() { awk -v w="$1" '{ print index($0, w) }'; }
+first="$(al_logs | sed -n 1p | col_of first)"
+second="$(al_logs | sed -n 2p | col_of second)"
+third="$(al_logs | sed -n 3p | col_of third)"
+expect "messages line up in one column" "$second:$second" "$first:$third"
+expect_has "the column is past the longest path" "…>dddddddddddd>eeeeeeeeeeeeeeee  second" "$(al_logs)"
+expect_has "verbose is not padded" "INFO  a>b  first" "$(al_logs -v)"
+expect "raw is not padded" "0" "$(al_logs -r | grep -c '   ')"
+expect "padding is capped at half the width, so a short message survives a narrow terminal" "1" "$(al_logs --width 50 | grep -c 'first')"
+
+lo="$(al_logs)"
+expect_has "brightness: percent, source and window in local time" "1% on AC, window $(TZ=UTC date -d @1797919200 +%H:%M)–$(TZ=UTC date -d @1797976800 +%H:%M)" "$lo"
+expect_has "brightness: on battery, no window known" "25% on battery" "$lo"
+expect_lacks "brightness: no raw Unix times" "1797976800" "$lo"
+expect_has "brightness: odd data falls back to JSON" '{"percent":"high"}' "$lo"
+expect_has "brightness verbose keeps the raw data" '"window_end":1797976800' "$(al_logs -v)"
+expect "brightness: the window uses the local timezone" "1% on AC, window $(TZ=Asia/Tokyo date -d @1797919200 +%H:%M)–$(TZ=Asia/Tokyo date -d @1797976800 +%H:%M)" "$(XDG_STATE_HOME="$al" TZ=Asia/Tokyo aos hypr logs --color never | sed -n 4p | sed 's/.*brightness  //')"
+rm -rf "$al"
 
 # ---- logs on a real terminal ------------------------------------------------
 # Everything above runs piped. A terminal takes different paths (colour on by

@@ -168,7 +168,7 @@ select_program='
 '
 
 # shellcheck disable=SC2016
-pretty_program='
+pretty_defs='
   # A line is built as pieces: {c: colour code or "", t: text}. Cutting to the
   # width counts only the text, so colour codes never get split or counted.
   def vis: map(.t | length) | add // 0;
@@ -219,32 +219,72 @@ pretty_program='
       + (if ($d.skipped // 0) > 0 then [{c: "33", t: ", \($d.skipped) skipped"}] else [] end)
       + (if $d.dryrun == true then [{c: "33", t: " (dry run)"}] else [] end);
 
+  # (Not `.x // null | type`: `false // null` is null, which would hide on_AC = false.)
+  # The brightness record carries Unix times; show them as local clock times.
+  def hhmm: strflocaltime("%H:%M");
+  def brightness_summary:
+    .data as $d
+    | [{c: "", t: "\($d.percent)% on \(if $d.on_AC then "AC" else "battery" end)"}]
+      + (if ($d.window_start | type) == "number" and ($d.window_end | type) == "number"
+         then [{c: "2", t: ", window \($d.window_start | hhmm)–\($d.window_end | hhmm)"}] else [] end);
+
+  # Pad the path to a common width so the messages line up in a column.
+  def path_gap:
+    if $verbose or $pathw <= 0 then []
+    else (path_pieces | vis) as $v
+      | [{c: "", t: ([range(0; ([$pathw - $v, 0] | max))] | map(" ") | join(""))}] end;
+
   def data_pieces: if .data == null then [] else [{c: "", t: "  "}] + (.data | j) end;
 
   def body:
     if $verbose then msg + data_pieces
     elif .msg == "plan" and ((.data.actions // null) | type) == "array"
       then msg + [{c: "", t: "  "}] + plan_summary
+    elif .msg == "brightness" and (.data.percent | type) == "number" and (.data.on_AC | type) == "boolean"
+      then msg + [{c: "", t: "  "}] + brightness_summary
     elif .msg == "applied" and ((.data.applied // null) | type) == "number" and ((.data.planned // null) | type) == "number"
       then applied_summary
     else msg + data_pieces end;
 
+'
+
+# shellcheck disable=SC2016
+pretty_line='
   ([{c: "2", t: .ts[11:19]}, {c: "", t: " "}, {c: (.level | level_code), t: (.level | ascii_upcase | pad5)}, {c: "", t: " "}]
-    + path_pieces + [{c: "", t: "  "}] + body)
+    + path_pieces + path_gap + [{c: "", t: "  "}] + body)
   | fit($width)
   | render
+'
+pretty_program="$pretty_defs$pretty_line"
+# Pass one over the records: how wide the shortened path is, to line the messages up.
+pathw_program="$pretty_defs"'
+  path_pieces | vis
 '
 
 filter() {
   jq -R -c --unbuffered --argjson rank "$rank" --arg cutoff "$cutoff" --arg re "$re" "$select_program"
 }
 
+verbose_json="$([ "$verbose" = 1 ] && echo true || echo false)"
+pathw=0
+
 render() {
   if [ "$raw" = 1 ]; then
     cat
   else
-    jq -r --unbuffered --argjson colour "$colour" --argjson verbose "$([ "$verbose" = 1 ] && echo true || echo false)" --argjson width "$width" "$pretty_program"
+    jq -r --unbuffered --argjson colour "$colour" --argjson verbose "$verbose_json" --argjson width "$width" --argjson pathw "$pathw" "$pretty_program"
   fi
+}
+
+# The widest shortened path in these records, capped at half the line.
+measure_paths() {
+  local widest
+  widest="$(jq -r --argjson colour false --argjson verbose "$verbose_json" --argjson width 0 --argjson pathw 0 "$pathw_program" | sort -n | tail -n 1)"
+  widest="${widest:-0}"
+  if [ "$width" -gt 0 ] && [ "$widest" -gt $((width / 2)) ]; then
+    widest=$((width / 2))
+  fi
+  echo "$widest"
 }
 
 history() {
@@ -255,7 +295,18 @@ history() {
   fi
 }
 
+if [ "$verbose" = 1 ] || [ "$raw" = 1 ]; then
+  pathw=0
+fi
+
 if [ "$follow" = 1 ]; then
+  # Records arrive one at a time, so there is nothing to measure: a fixed gap.
+  if [ "$verbose" != 1 ] && [ "$raw" != 1 ]; then
+    pathw=40
+    if [ "$width" -gt 0 ] && [ "$pathw" -gt $((width / 2)) ]; then
+      pathw=$((width / 2))
+    fi
+  fi
   {
     # With --last, show that much history first; plain --follow starts at the end.
     if [ -n "$last" ]; then
@@ -264,5 +315,12 @@ if [ "$follow" = 1 ]; then
     tail -F -n 0 "$state/alexos.jsonl" 2>/dev/null | filter
   } | render
 else
-  history | render
+  records="$(history)"
+  if [ -z "$records" ]; then
+    exit 0
+  fi
+  if [ "$verbose" != 1 ] && [ "$raw" != 1 ]; then
+    pathw="$(printf '%s\n' "$records" | measure_paths)"
+  fi
+  printf '%s\n' "$records" | render
 fi
