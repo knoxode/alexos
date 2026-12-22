@@ -11,6 +11,7 @@ local ctx_mod = require("ctx")
 local policy = require("policy")
 local ipc = require("core.ipc")
 local power_source = require("lib.power")
+local automation = require("lib.automation")
 
 local appearance = require("systems.appearance")
 local autostart = require("systems.autostart")
@@ -111,6 +112,38 @@ local power_change = ops.op("events.powerChange", function(on_AC)
   power_profile(on_AC)
 end)
 
+-- Apply a system again after its pause ended. What the pipeline remembers as
+-- sent is forgotten first: while paused the value may have been changed by
+-- hand, and "same as last time" must not hide that.
+local function refresh(target)
+  pipeline.invalidate(target)
+
+  if target == "brightness" then
+    brightness.update(snapshot())
+  elseif target == "power" then
+    local ctx = snapshot()
+    if ctx.has_battery then
+      power.configure(ctx)
+    end
+  end
+end
+
+local automation_ended = ops.op("events.automationEnded", function()
+  for _, target in ipairs(automation.expire()) do
+    ops.info("pause ended", { target = target })
+    refresh(target)
+  end
+end)
+
+--- Make sure something runs when the next timed pause ends. A timer that fires
+--- early or late is harmless: it only ends the pauses whose time has come.
+local function watch_automation()
+  local seconds = automation.next_expiry()
+  if seconds then
+    ops.after(seconds * 1000, automation_ended)
+  end
+end
+
 local startup = ops.op("events.startup", function()
   local ctx = snapshot()
 
@@ -136,6 +169,7 @@ local startup = ops.op("events.startup", function()
   end
 
   ops.every(30 * 60 * 1000, brightness_refresh)
+  watch_automation()
 
   -- Applications start last, after the workspace layout is in place.
   autostart.session()
@@ -186,6 +220,7 @@ local on_reload = ops.op("events.configReloaded", function()
   -- A reload resets Hyprland's rules, binds and decoration settings, so
   -- nothing the pipeline remembers as applied is still true.
   pipeline.invalidate()
+  watch_automation()
   monitor_change()
 end)
 
@@ -194,6 +229,10 @@ local on_shutdown = ops.op("events.shutdown", function()
 end)
 
 function M.register()
+  -- What was paused before a reload or a reboot is still paused. Reading the
+  -- file only: the timer for a timed pause is set when Hyprland is running.
+  automation.load()
+
   ops.on("hyprland.start", startup)
   ops.on("hyprland.shutdown", on_shutdown)
   ops.on("monitor.added", on_added)
@@ -213,6 +252,37 @@ function M.register()
     args = { { name = "source", choices = { "ac", "battery" } } },
     run = function(source)
       power_change(source == "ac")
+    end,
+  })
+  ipc.register("automation.pause", {
+    description = "Stop brightness or power profiles following the automation: until resumed, or for a time (30m, 2h, 1d)",
+    args = {
+      { name = "what", choices = { "brightness", "power", "all" } },
+      { name = "duration", optional = true },
+    },
+    validate = function(_, duration)
+      if duration then
+        local _, err = automation.parse_duration(duration)
+        return err
+      end
+    end,
+    run = function(what, duration)
+      local seconds = duration and automation.parse_duration(duration) or nil
+      local targets = automation.resolve(what)
+      automation.pause(targets, seconds)
+      ops.info("paused", { targets = targets, seconds = seconds })
+      watch_automation()
+    end,
+  })
+  ipc.register("automation.resume", {
+    description = "Let brightness or power profiles follow the automation again, and apply them now",
+    args = { { name = "what", choices = { "brightness", "power", "all" } } },
+    run = function(what)
+      local resumed = automation.resume(automation.resolve(what))
+      ops.info("resumed", { targets = resumed })
+      for _, target in ipairs(resumed) do
+        refresh(target)
+      end
     end,
   })
   ipc.register("monitors.refresh", {

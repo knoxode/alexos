@@ -47,10 +47,10 @@ modules/hyprland/
     policy.lua       Host policy with defaults (reads the generated host.lua)
     ctx.lua          Pure snapshot of monitors, power and policy
     events/          Hyprland events and timers, as operations
-    core/            ops (operations, log, debug filter), pipeline, json, rules
+    core/            ops (operations, log, debug filter), pipeline, json, state files, ipc, rules
     systems/         workspaces, display, brightness, power, appearance, autostart
                      (each: plan.lua pure, apply.lua thin, init.lua wiring)
-    lib/             Edge code: power source (sysfs), sun times (network)
+    lib/             Edge code: power source (sysfs), sun times (network), automation switches (state file)
     rules/           Window rules: compose, tags, apps, dialogs, system, layers
     settings/        Static hl.config: animations appearance env gpu layouts misc
                      permissions (not loaded: all commented out) render
@@ -135,9 +135,12 @@ Three more options are not sent to Lua:
 | `workspaces` | `rule` and `bind` (layout), `focus` (repair, restore) | rules and binds are state: identical ones are skipped; focus always runs |
 | `display` | `monitor` (mode, position, scale per monitor) | the plan leaves out a monitor already in that mode, scale and place (compared with the live monitor, not the last apply) |
 | `brightness` | `brightness` (percent from the sun curve, and the command to set it) | remembered for 60 s: the same percent and command inside that minute is skipped, after it the value is sent again (the 30-minute refresh) |
-| `power` | `powerprofile` | applied every time |
+| `power` | `powerprofile` | applied every time (unless paused) |
 | `appearance` | `decoration` (blur/shadow profile) | the same profile is skipped |
 | `autostart` | `shell` and `launch` | once per session |
+
+Brightness and power can each be **paused** (see "Pausing the automation"
+below). A paused system plans nothing.
 
 Only machines with a battery get power profiles: `ctx.has_battery` is false
 where no power state is reported, and startup leaves `power` out. A power-source
@@ -257,12 +260,51 @@ global, and it looks the name up. Why this beats calling Lua globals directly:
 the Tab completion read it. A handler that fails inside is reported once, with
 a notification, like any other operation; it does not reach the caller.
 
-Registered now: `ping` (logs a pong; checks the way in), `power.source <ac|battery>`
-and `monitors.refresh`. Noctalia's battery hooks call `power.source`. The old
+Registered now: `ping` (logs a pong; checks the way in), `power.source <ac|battery>`,
+`monitors.refresh`, and `automation.pause` / `automation.resume` (below).
+Noctalia's battery hooks call `power.source`. An argument can be optional (the
+last ones only), and a spec can have a `validate` function: a bad value is then
+refused to the caller before anything runs, instead of being logged inside. The old
 `OnBatteryHook()`/`OnACHook()` globals are kept as thin callers of the same entry
 point for hook configs not yet switched over; delete them (and their two lines
 in `modules/home/nvf/vim/languages.nix`) once the rebuilt Noctalia config is
 live.
+
+### Pausing the automation
+
+Brightness (following the sun and the power source) and power profiles (following
+the power source) sometimes need to be left alone: a presentation, a dark room at
+noon, a benchmark. Each can be paused, so a Noctalia button can toggle it.
+
+```
+aos hypr ipc call automation.pause <brightness|power|all> [DURATION]
+aos hypr ipc call automation.resume <brightness|power|all>
+```
+
+`DURATION` is `30m`, `2h`, `1d` and so on, at most `7d`; leave it out to pause
+until resumed. While paused the system plans and sets nothing, so what was last
+set stays, including anything you changed by hand. On resume, or when the time
+runs out, the system is applied again straight away, and what the pipeline
+remembered as sent is forgotten first, so a value that happens to match the last
+one is still sent.
+
+The switches are kept in `~/.local/state/hypr/automation.json`, so a pause
+survives a config reload and a reboot (a timed one that ran out while the
+config was not running is dropped on the next load):
+
+```json
+{"brightness": {"paused": false},
+ "power": {"paused": true, "since": 1797950000, "until": 1797957200}}
+```
+
+`until` is missing for a pause with no end. The file is for reading, which is
+what a button does; change it through the entry points, because they also log,
+set the timer and apply the system again. A file that is broken or the wrong
+shape is ignored whole and said so in the log (it can never keep the config from
+loading). `aos hypr status` shows a pause, and warns about one with no end.
+
+The file is written with `core/state`, the small helper for state files:
+strict `core/json` decoding, and a write that replaces the file in one rename.
 
 ### Adding to it
 
@@ -311,14 +353,15 @@ aos hypr dev test headless              # headless-monitor test in a running ses
 
 | Suite | Covers |
 |-------|--------|
-| `core_test` | ops, debug-file filtering, error handling, the log encoder, daily rotation |
-| `ipc_test` | the IPC registry (validation, logging, publishing) and the real entry points through the events module |
+| `core_test` | ops, debug-file filtering, error handling, the log encoder and the strict JSON decoder, state files, daily rotation |
+| `ipc_test` | the IPC registry (validation, optional arguments, logging, publishing) and the real entry points through the events module |
+| `automation_test` | the pause switches: durations, expiry, the state file, loading a broken or stale one |
 | `workspaces_plan_test` | workspaces plans; differential against the old implementation when available |
 | `pipeline_test` | log, skip, dedupe (and kinds that expire), dry run, invalidation, the workspaces system |
 | `systems_test` | display (including skipping a monitor already in place), brightness (command, resend window), power, appearance, sun times, policy |
 | `rules_test` | trait composition, layer order, tag consistency |
 | `autostart_test` | autostart plans and commands, shutdown |
-| `events_policy_test` | what host policy and battery state gate in the events |
+| `events_policy_test` | what host policy and battery state gate in the events; pausing and resuming through the entry points, timers, and surviving a reload |
 | `config_smoke_test` | the whole config loads against a fake Hyprland |
 | `hotplug_sim_test` | wonky monitor timing (late listings, lingering removals, flapping) |
 | `tools_test.sh` | `aos`, `logs` (filters, archives, follow, colour), `explain`, `debug` (and its file read back by the config's parser), `ipc` (against a stub `hyprctl`), dev gating |

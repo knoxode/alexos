@@ -1,5 +1,6 @@
 --- The brightness system.
 ---
+---   automation:   `automation.pause brightness` stops it until resumed (lib/automation)
 ---   debug file:   brightness.update debug   # see the inputs and the result
 ---                 brightness.apply dryrun   # calculate and log, set nothing
 
@@ -8,6 +9,7 @@ local pipeline = require("core.pipeline")
 local plan = require("systems.brightness.plan")
 local applier = require("systems.brightness.apply")
 local sun = require("lib.sun")
+local automation = require("lib.automation")
 
 local M = {}
 
@@ -22,6 +24,13 @@ local submit = pipeline.submitter("brightness", applier.apply, { stateful = { br
 
 ---@param ctx ctx.Context
 M.update = ops.op("brightness.update", function(ctx)
+  -- Paused by `aos hypr ipc call automation.pause`: set nothing, leave what is.
+  local paused, ends = automation.is_paused("brightness")
+  if paused then
+    ops.debug("paused: leaving the brightness alone", { ["until"] = ends })
+    return
+  end
+
   local now = os.time()
   local start_time, end_time = sun.effective(sun.times(now), now)
   local actions = plan.plan(ctx, now, start_time, end_time)

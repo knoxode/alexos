@@ -312,7 +312,7 @@ aos hypr debug clear >/dev/null
 # ---- ipc: the caller side, against a stub hyprctl ----------------------------
 
 cat >"$state/hypr/ipc.json" <<'EOF'
-{"monitors.refresh":{"description":"Plan again now","args":[]},"ping":{"description":"Pong","args":[]},"power.source":{"description":"The power source changed","args":[{"name":"source","choices":["ac","battery"]}]}}
+{"automation.pause":{"description":"Stop the automation","args":[{"name":"what","choices":["brightness","power","all"]},{"name":"duration","optional":true}]},"monitors.refresh":{"description":"Plan again now","args":[]},"ping":{"description":"Pong","args":[]},"power.source":{"description":"The power source changed","args":[{"name":"source","choices":["ac","battery"]}]}}
 EOF
 
 stub="$state/stubbin"
@@ -355,6 +355,9 @@ for bad in "a'b" "a b" 'a"b' 'a$(x)' 'a;b' 'a\b'; do
 done
 PATH="$stub:$PATH" aos hypr ipc call >/dev/null 2>&1; expect "ipc call needs a name" "2" "$?"
 
+: >"$IPC_STUB_LOG"; IPC_STUB_REPLY=ok PATH="$stub:$PATH" aos hypr ipc call automation.pause brightness 30m
+expect "ipc call passes an optional argument on" "eval AosIpc('automation.pause','brightness','30m')" "$(called)"
+
 # -v: ok, then the records the call produced (and only those)
 rec='{"ts":"2026-12-22T09:00:00","level":"info","path":"ipc.ping","msg":"pong-from-call"}'
 : >"$IPC_STUB_LOG"
@@ -377,7 +380,11 @@ out="$(aos hypr ipc list --color never)"
 expect_has "ipc list shows the entry points" "power.source" "$out"
 expect_has "ipc list shows the choices" "<ac|battery>" "$out"
 expect_has "ipc list shows the description" "The power source changed" "$out"
-expect "ipc list is sorted by name" "monitors.refresh" "$(printf '%s\n' "$out" | head -1 | awk '{print $1}')"
+expect "ipc list is sorted by name" "automation.pause" "$(printf '%s\n' "$out" | head -1 | awk '{print $1}')"
+expect_has "ipc list shows an optional argument in brackets" "<brightness|power|all> [duration]" "$out"
+# the description column lines up whatever the argument column holds
+cols="$(printf '%s\n' "$out" | awk '{ print index($0, "Stop the automation") "," index($0, "Plan again now") "," index($0, "Pong") "," index($0, "The power source changed") }')"
+expect "ipc list lines the descriptions up in one column" "1" "$(printf '%s\n' "$cols" | tr ',' '\n' | grep -v '^0$' | sort -u | wc -l)"
 expect "ipc list: stripped colour equals plain" "$out" "$(aos hypr ipc list --color always | sed 's/\x1b\[[0-9;]*m//g')"
 expect_has "ipc list colours when asked" "$esc[1m" "$(aos hypr ipc list --color always)"
 
@@ -587,6 +594,23 @@ expect_has "status: old errors and junk lines do not count" "no errors or warnin
 
 st_world
 expect_has "status: an inactive prune timer is a warning" "timer is inactive" "$(ST_TIMER=inactive status)"
+
+st_world
+expect_has "status: no automation file means it is running" "follow the automation" "$(status)"
+future=$(( $(date +%s) + 3600 ))
+printf '{"brightness":{"paused":false},"power":{"paused":true,"since":1,"until":%s}}\n' "$future" >"$w/st/hypr/automation.json"
+out="$(status)"; rc=$?
+expect_has "status: a timed pause is shown with its end" "paused: power until $(date -d "@$future" +%H:%M)" "$out"
+expect_lacks "status: a timed pause is not a warning" "warning(s)" "$out"
+expect "status: a pause is not a failure" "0" "$rc"
+printf '{"brightness":{"paused":true,"since":1},"power":{"paused":false}}\n' >"$w/st/hypr/automation.json"
+out="$(status)"
+expect_has "status: a pause with no end is a warning" "paused: brightness until resumed" "$out"
+expect_has "status: and says how to end it" "automation.resume all" "$out"
+printf '{"brightness":{"paused":true,"since":1,"until":5},"power":{"paused":false}}\n' >"$w/st/hypr/automation.json"
+expect_has "status: a pause whose time has passed is not a pause" "follow the automation" "$(status)"
+printf '{"brightness": tru' >"$w/st/hypr/automation.json"
+expect_has "status: a broken file is a warning" "is not valid JSON: the config ignores it" "$(status)"
 
 st_world; echo 0 >"$w/ps/AC0/online"
 expect_has "status: on battery" "on battery, battery 80%" "$(status)"

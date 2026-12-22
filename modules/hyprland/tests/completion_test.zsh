@@ -25,7 +25,7 @@ mkdir -p $work/state/hypr $work/bin
 print -r -- '{"ts":"2026-12-21T10:00:00","level":"debug","path":"events.monitorChange>display.configure","msg":"plan"}' >$work/state/hypr/alexos.jsonl
 print -r -- '{"ts":"2026-12-21T10:00:01","level":"debug","path":"events.monitorChange>workspaces.layout>workspaces.apply","msg":"plan"}' >>$work/state/hypr/alexos.jsonl
 print -r -- 'workspaces.apply debug' >$work/state/hypr/debug
-print -r -- '{"monitors.refresh":{"description":"Plan again now","args":[]},"ping":{"description":"Pong","args":[]},"power.source":{"description":"The power source changed","args":[{"name":"source","choices":["ac","battery"]}]}}' >$work/state/hypr/ipc.json
+print -r -- '{"automation.pause":{"description":"Stop it","args":[{"name":"what","choices":["brightness","power","all"]},{"name":"duration","optional":true}]},"monitors.refresh":{"description":"Plan again now","args":[]},"ping":{"description":"Pong","args":[]},"power.source":{"description":"The power source changed","args":[{"name":"source","choices":["ac","battery"]}]}}' >$work/state/hypr/ipc.json
 
 typeset -i passed=0 failed=0
 
@@ -162,6 +162,8 @@ complete 'aos hypr i'                              '[hypr][ipc]'                
 complete 'aos hypr ipc c'                          '[hypr][ipc][call]'                         "ipc completes call"
 complete 'aos hypr ipc call pow'                   '[hypr][ipc][call][power.source]'           "ipc call completes entry points from the registry"
 complete 'aos hypr ipc call power.source b'        '[hypr][ipc][call][power.source][battery]'  "ipc call completes the argument's choices"
+complete 'aos hypr ipc call automation.pause br'  '[hypr][ipc][call][automation.pause][brightness]' "ipc call completes a system to pause"
+complete 'aos hypr ipc call automation.pause all 3' '[hypr][ipc][call][automation.pause][all][3]'  "the optional duration offers nothing to complete"
 complete 'aos hypr ipc call -v pow'                '[hypr][ipc][call][-v][power.source]'       "ipc call -v then completes entry points"
 complete 'aos hypr ipc call -v power.source b'     '[hypr][ipc][call][-v][power.source][battery]' "ipc call -v shifts the argument choices along"
 complete 'aos hypr ipc call -'                     '[hypr][ipc][call][-v]'                     "ipc call offers -v"

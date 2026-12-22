@@ -409,5 +409,145 @@ test("records name the operation path in a 'path' field", function()
   assert(lines[1]:find('"path"') < lines[1]:find('"msg"'), "path before msg")
 end)
 
+-- json.decode -----------------------------------------------------------------
+
+test("json.decode: scalars, nesting, whitespace", function()
+  eq(json.decode("3"), 3)
+  eq(json.decode("-2.5e2"), -250)
+  eq(json.decode("true"), true)
+  eq(json.decode("false"), false)
+  eq(json.decode("null"), nil)
+  eq(json.decode('  "a b"  '), "a b")
+  local v = json.decode('{"a": [1, 2, {"b": "c"}], "d": {}, "e": []}')
+  eq(v.a[1], 1)
+  eq(v.a[3].b, "c")
+  eq(next(v.d), nil, "empty object")
+  eq(#v.e, 0, "empty array")
+end)
+
+test("json.decode: null drops the key", function()
+  local v = json.decode('{"a":null,"b":1}')
+  eq(v.a, nil)
+  eq(v.b, 1)
+end)
+
+test("json.decode: string escapes and unicode", function()
+  eq(json.decode([["a\"b\\c\/d\n\t\r\b\f"]]), 'a"b\\c/d\n\t\r\b\f')
+  eq(json.decode([["\u00e9"]]), "é")
+  eq(json.decode([["\u20ac"]]), "€")
+  eq(json.decode([["\ud83d\ude00"]]), "😀", "surrogate pair")
+end)
+
+test("json.decode: reads back what encode wrote", function()
+  local value = { name = "x\ny", list = { 1, 2.5, true }, nested = { ["until"] = 1797957200, paused = false } }
+  local back = json.decode(json.encode(value))
+  eq(back.name, "x\ny")
+  eq(back.list[2], 2.5)
+  eq(back.list[3], true)
+  eq(back.nested["until"], 1797957200)
+  eq(back.nested.paused, false)
+  eq(json.encode(back), json.encode(value), "same text again")
+end)
+
+test("json.decode: refuses what is not JSON, with a reason, and never raises", function()
+  local bad = {
+    "", "   ", "{", "}", "[", "[1,]", '{"a":1,}', '{"a" 1}', "{a:1}", "{'a':1}", "01", "1.", ".5", "-", "+1", "1e",
+    "tru", "nul", "NaN", "Infinity", '"abc', '"a\\x"', '"\\u12"', '"\\ud83d"', '"\\ude00"', "[1] x", "{} {}", "1 2",
+    '"raw\nnewline"', '{"a":1 "b":2}', "[1 2]",
+  }
+  for _, text in ipairs(bad) do
+    local ok, value, err = pcall(json.decode, text)
+    eq(ok, true, "raised on [" .. text .. "]")
+    eq(value, nil, "accepted [" .. text .. "]")
+    assert(type(err) == "string" and err ~= "", "no reason for [" .. text .. "]")
+  end
+  local _, err = json.decode("[1, ?]")
+  assert(err:find("character 5", 1, true), err)
+  eq(select(2, json.decode(42)), "not a string")
+end)
+
+test("json.decode: every prefix of a document is refused cleanly, never raises", function()
+  local doc = '{"brightness":{"paused":false},"power":{"paused":true,"since":1797950000,"until":1797957200,"name":"a\\u00e9\\n"}}'
+  eq(select(2, json.decode(doc)), nil, "the whole document is fine")
+  for i = 1, #doc - 1 do
+    local ok, value, err = pcall(json.decode, doc:sub(1, i))
+    eq(ok, true, "raised on prefix " .. i)
+    eq(value, nil, "accepted prefix " .. i)
+    assert(err, "no reason for prefix " .. i)
+  end
+end)
+
+test("json.decode: very deep nesting is refused, not a stack overflow", function()
+  local text = string.rep("[", 40) .. string.rep("]", 40)
+  local ok, value, err = pcall(json.decode, text)
+  eq(ok, true)
+  eq(value, nil)
+  assert(err:find("deeply"), err)
+  eq(select(2, json.decode(string.rep("[", 10) .. string.rep("]", 10))), nil, "ten deep is fine")
+end)
+
+-- core.state ----------------------------------------------------------------------
+
+local function temp_dir()
+  local dir = os.tmpname()
+  os.remove(dir)
+  os.execute("mkdir -p '" .. dir .. "'")
+  return dir
+end
+
+test("state: a missing file is not an error", function()
+  ops.configure({ state_dir = temp_dir() })
+  local state = require("core.state")
+  local value, err = state.read("nothing.json")
+  eq(value, nil)
+  eq(err, nil)
+end)
+
+test("state: write then read, and no temporary file is left", function()
+  local dir = temp_dir()
+  ops.configure({ state_dir = dir })
+  local state = require("core.state")
+  eq(state.write("x.json", { a = 1, b = { c = "d" } }), true)
+  local value = state.read("x.json")
+  eq(value.a, 1)
+  eq(value.b.c, "d")
+  eq(io.open(dir .. "/x.json.tmp"), nil, "temporary file")
+  eq(state.write("x.json", { a = 2 }), true)
+  eq(state.read("x.json").a, 2, "replaced")
+end)
+
+test("state: write makes the directory, and reports failure instead of raising", function()
+  local dir = temp_dir() .. "/deeper/still"
+  ops.configure({ state_dir = dir })
+  local state = require("core.state")
+  eq(state.write("x.json", { a = 1 }), true)
+  eq(state.read("x.json").a, 1)
+  ops.configure({ state_dir = "/proc/nonexistent/dir" })
+  eq(state.write("x.json", { a = 1 }), false)
+end)
+
+test("state: a broken file is reported with a reason", function()
+  local dir = temp_dir()
+  ops.configure({ state_dir = dir })
+  local state = require("core.state")
+  local file = io.open(dir .. "/bad.json", "w")
+  file:write('{"a": ')
+  file:close()
+  local value, err = state.read("bad.json")
+  eq(value, nil)
+  assert(err and err:find("unexpected end"), tostring(err))
+  file = io.open(dir .. "/list.json", "w")
+  file:write("[1,2]\n")
+  file:close()
+  -- a list decodes fine but is not what a state file holds
+  value, err = state.read("list.json")
+  eq(value, nil)
+  eq(err, "expected an object")
+  file = io.open(dir .. "/scalar.json", "w")
+  file:write("42\n")
+  file:close()
+  eq(select(2, state.read("scalar.json")), "expected an object")
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

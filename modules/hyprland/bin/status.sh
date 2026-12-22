@@ -262,6 +262,31 @@ if [ -r "$log" ]; then
   fi
 fi
 
+# ---- automation switches ---------------------------------------------------
+
+# automation.json says which systems are paused (see lib/automation.lua). A
+# pause whose time has passed while Hyprland was not running is not one.
+auto_file="$state/automation.json"
+if [ -r "$auto_file" ]; then
+  if now="$(date +%s)" && paused="$(jq -r --argjson now "$now" '
+        [ to_entries[]
+          | select(.value.paused == true and (.value.until == null or .value.until > $now))
+          | .key + (if .value.until then " until " + (.value.until | strflocaltime("%H:%M")) else " until resumed" end) ]
+        | join(", ")' "$auto_file" 2>/dev/null)"; then
+    if [ -z "$paused" ]; then
+      row automation ok "brightness and power profiles follow the automation"
+    elif [[ "$paused" == *"until resumed"* ]]; then
+      row automation warn "paused: $paused (aos hypr ipc call automation.resume all)"
+    else
+      row automation info "paused: $paused"
+    fi
+  else
+    row automation warn "$auto_file is not valid JSON: the config ignores it"
+  fi
+else
+  row automation ok "brightness and power profiles follow the automation"
+fi
+
 # ---- monitors --------------------------------------------------------------
 
 if $running; then

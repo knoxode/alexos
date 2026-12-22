@@ -108,19 +108,29 @@ case "$cmd" in
     file="$state/ipc.json"
     [ -r "$file" ] || die "no registry at $file: has Hyprland loaded this config?" 1
 
+    # An argument is <name>, <a|b> for fixed choices, or [name] when optional.
     # shellcheck disable=SC2016  # jq program, not shell
     jq -r '
       to_entries[]
       | [ .key,
           ((.value.args // [])
-            | map(if .choices then "<" + (.choices | join("|")) + ">" else "<" + .name + ">" end)
+            | map((if .choices then (.choices | join("|")) else .name end) as $label
+                  | if .optional then "[" + $label + "]" else "<" + $label + ">" end)
             | join(" ")),
           .value.description ]
       | @tsv
     ' "$file" | awk -F'\t' -v colour="$colour" '
       function paint(code, s) { return colour == "true" ? "\033[" code "m" s "\033[0m" : s }
-      {
-        printf "  %s%s%s\n", paint("1", sprintf("%-22s", $1)), paint("36", sprintf("%-18s", $2)), $3
+      { name[NR] = $1; args[NR] = $2; text[NR] = $3
+        if (length($1) > w1) w1 = length($1)
+        if (length($2) > w2) w2 = length($2) }
+      END {
+        for (i = 1; i <= NR; i++) {
+          printf "  %s  %s  %s\n",
+            paint("1", sprintf("%-" w1 "s", name[i])),
+            paint("36", sprintf("%-" w2 "s", args[i])),
+            text[i]
+        }
       }
     '
     ;;

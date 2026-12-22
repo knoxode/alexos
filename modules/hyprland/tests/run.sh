@@ -19,7 +19,7 @@ export XDG_STATE_HOME="$(mktemp -d)"
 trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 
 status=0
-for suite in core_test ipc_test workspaces_plan_test pipeline_test systems_test rules_test \
+for suite in core_test ipc_test automation_test workspaces_plan_test pipeline_test systems_test rules_test \
              autostart_test events_policy_test config_smoke_test hotplug_sim_test; do
   printf '%-26s' "$suite"
   if out=$(run "modules/hyprland/tests/$suite.lua" 2>&1); then

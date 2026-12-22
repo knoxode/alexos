@@ -8,7 +8,7 @@
 --- logged (and notified) by its operation, as any other operation is.
 
 local ops = require("core.ops")
-local json = require("core.json")
+local state = require("core.state")
 
 local M = {}
 
@@ -20,10 +20,12 @@ local order = {}
 ---@class ipc.Arg
 ---@field name string
 ---@field choices? string[]
+---@field optional? boolean  may be left out; only trailing arguments can be optional
 
 ---@class ipc.Spec
 ---@field description string
----@field args? ipc.Arg[]  every argument is required, and is a string
+---@field args? ipc.Arg[]  arguments are strings; the ones marked optional come last
+---@field validate? fun(...: string): string?  a reason these arguments are wrong, checked before run, so the caller sees it
 ---@field run fun(...: string)
 
 --- Register an entry point. Registering a name again replaces it, so a config
@@ -35,6 +37,11 @@ function M.register(name, spec)
   assert(type(name) == "string" and name:match(NAME_PATTERN), "ipc.register: bad name " .. tostring(name))
   assert(type(spec) == "table" and type(spec.run) == "function", "ipc.register: " .. name .. " needs run")
   assert(type(spec.description) == "string", "ipc.register: " .. name .. " needs a description")
+  local seen_optional = false
+  for _, arg in ipairs(spec.args or {}) do
+    assert(not (seen_optional and not arg.optional), "ipc.register: " .. name .. ": a required argument cannot follow an optional one")
+    seen_optional = seen_optional or arg.optional
+  end
 
   local run = ops.op("ipc." .. name, function(...)
     ops.info("called", { args = { ... } })
@@ -68,20 +75,36 @@ end
 --- Why these arguments are wrong for this entry point, or nil if they are fine.
 local function problem(name, spec, args, count)
   local expected = spec.args or {}
-  if count ~= #expected then
-    local names = {}
-    for _, arg in ipairs(expected) do
-      names[#names + 1] = "<" .. arg.name .. ">"
+  local required = 0
+  for _, arg in ipairs(expected) do
+    if not arg.optional then
+      required = required + 1
     end
-    return string.format("%s takes %d argument(s) %s, got %d", name, #expected, table.concat(names, " "), count)
   end
 
-  for i, arg_spec in ipairs(expected) do
+  if count < required or count > #expected then
+    local names = {}
+    for _, arg in ipairs(expected) do
+      names[#names + 1] = arg.optional and ("[" .. arg.name .. "]") or ("<" .. arg.name .. ">")
+    end
+    local takes = required == #expected and tostring(#expected) or (required .. " to " .. #expected)
+    return string.format("%s takes %s argument(s) %s, got %d", name, takes, table.concat(names, " "), count)
+  end
+
+  for i = 1, count do
+    local arg_spec = expected[i]
     if type(args[i]) ~= "string" then
       return string.format("%s: argument %d (%s) must be a string", name, i, arg_spec.name)
     end
     if arg_spec.choices and not contains(arg_spec.choices, args[i]) then
       return string.format("%s: %s must be one of %s, got %q", name, arg_spec.name, table.concat(arg_spec.choices, ", "), args[i])
+    end
+  end
+
+  if spec.validate then
+    local bad = spec.validate(table.unpack(args, 1, count))
+    if bad then
+      return name .. ": " .. bad
     end
   end
 
@@ -119,35 +142,21 @@ function M.registry()
     local spec = handlers[name].spec
     local args = {}
     for _, arg in ipairs(spec.args or {}) do
-      args[#args + 1] = { name = arg.name, choices = arg.choices }
+      args[#args + 1] = { name = arg.name, choices = arg.choices, optional = arg.optional }
     end
     out[name] = { description = spec.description, args = args }
   end
   return out
 end
 
---- Write the registry to the state directory, replacing the file in one
---- rename. A failure here never breaks the config; the commands just have no
---- list to show.
+--- Write the registry to the state directory (core/state replaces the file
+--- in one rename). A failure here never breaks the config; the commands just
+--- have no list to show.
 ---
 ---@param path? string  defaults to <state dir>/ipc.json
 ---@return boolean written
 function M.publish(path)
-  path = path or (ops.state_dir() .. "/ipc.json")
-  local tmp = path .. ".tmp"
-
-  local file = io.open(tmp, "w")
-  if not file then
-    os.execute("mkdir -p '" .. path:match("^(.*)/[^/]*$") .. "'")
-    file = io.open(tmp, "w")
-  end
-  if not file then
-    return false
-  end
-
-  file:write(json.encode(M.registry()), "\n")
-  file:close()
-  return os.rename(tmp, path) and true or false
+  return state.write_path(path or state.path("ipc.json"), M.registry())
 end
 
 --- Define the one global the caller reaches through `hyprctl eval`.

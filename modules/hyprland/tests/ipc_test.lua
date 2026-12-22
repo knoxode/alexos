@@ -244,10 +244,10 @@ local function with_events(power, scenario)
   scenario(ipc, counts, cmds)
 end
 
-test("the real entry points are registered: ping, power.source, monitors.refresh", function()
+test("the real entry points are registered", function()
   with_events(true, function(ipc)
     local names = table.concat(ipc.names(), ",")
-    eq(names, "monitors.refresh,ping,power.source")
+    eq(names, "automation.pause,automation.resume,monitors.refresh,ping,power.source")
   end)
 end)
 
@@ -289,6 +289,61 @@ test("monitors.refresh re-plans (monitor rules are applied again)", function()
     ipc.call("monitors.refresh")
     assert((counts.monitor or 0) > before, "monitors were configured again")
   end)
+end)
+
+-- optional arguments and validation -------------------------------------------------
+
+test("optional trailing arguments: either count is accepted, others are not", function()
+  local ipc = fresh()
+  local seen
+  ipc.register("x", {
+    description = "d",
+    args = { { name = "what", choices = { "a", "b" } }, { name = "how long", optional = true } },
+    run = function(...) seen = table.pack(...) end,
+  })
+  ipc.call("x", "a")
+  eq(seen.n, 1)
+  ipc.call("x", "b", "30m")
+  eq(seen.n, 2)
+  eq(seen[2], "30m")
+  local err = raises(ipc.call, "x")
+  assert(err:find("1 to 2 argument"), err)
+  assert(err:find("<what> [how long]", 1, true), err)
+  raises(ipc.call, "x", "a", "b", "c")
+  assert(raises(ipc.call, "x", "z", "30m"):find("must be one of a, b"), "choices still checked")
+end)
+
+test("a required argument cannot follow an optional one", function()
+  local ipc = fresh()
+  local err = raises(ipc.register, "x", {
+    description = "d",
+    args = { { name = "a", optional = true }, { name = "b" } },
+    run = function() end,
+  })
+  assert(err:find("cannot follow an optional"), err)
+end)
+
+test("validate: a reason is raised to the caller before the handler runs", function()
+  local ipc = fresh()
+  local ran = false
+  ipc.register("x", {
+    description = "d",
+    args = { { name = "n" } },
+    validate = function(n) if n == "bad" then return "n is bad" end end,
+    run = function() ran = true end,
+  })
+  eq(select(2, pcall(ipc.call, "x", "bad")), "ipc: x: n is bad")
+  eq(ran, false)
+  ipc.call("x", "fine")
+  eq(ran, true)
+end)
+
+test("the registry says which arguments are optional", function()
+  local ipc = fresh()
+  ipc.register("x", { description = "d", args = { { name = "a" }, { name = "b", optional = true } }, run = function() end })
+  local registry = ipc.registry()
+  eq(registry.x.args[1].optional, nil)
+  eq(registry.x.args[2].optional, true)
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))
