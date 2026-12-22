@@ -1,109 +1,103 @@
 --- Sunrise and sunset, and the brightness window derived from them.
 ---
---- times() does the network lookup (a blocking curl, at most once a day, and
---- not retried for an hour after a failure). effective() is pure: given the
---- times and the current time it returns the window brightness should follow.
+--- times() never waits for the network. Hyprland gives a Lua callback a few
+--- milliseconds (50 for an event, 250 for `hyprctl eval`) and a lookup takes
+--- seconds, even tens of them when a network half works. So the lookup is a
+--- separate process, `aos hypr sun fetch`, started with hl.exec_cmd (which
+--- returns at once), and it leaves its answer in a file, sun.json. times() only
+--- reads that file, and when there is nothing for today it starts the process
+--- and answers nil for now: effective() then gives no window and brightness uses
+--- its default. The next call after the file appears has the real times.
+---
+--- effective() is pure: given the times and the current time it returns the
+--- window brightness should follow.
 
 local ops = require("core.ops")
+local state = require("core.state")
 local host = require("host")
 
 local M = {}
 
+local FILE = "sun.json"
+
+-- Today's times once read, so the file is not opened on every call.
 local cached_sun = nil
 local cached_date = nil
 
--- Time of the last failed fetch. Failed lookups are not retried for an hour
--- so the curl pipeline does not run on every event while offline.
-local last_failure = 0
+-- When the background lookup was last started by this Lua state. The file's own
+-- `tried` time outlives a reload; this covers the moments before the lookup has
+-- written anything.
+local last_start = 0
 
+--- A lookup is not started again within this long of the last one, whether it
+--- worked or not.
 local RETRY_INTERVAL = 60 * 60
 
---- Fetch today's sunrise and sunset as epoch seconds.
+--- Start the lookup in the background. Returns at once.
 ---
 ---@param latitude number
 ---@param longitude number
----@param date string  YYYY-MM-DD
----@return integer|nil sunrise
----@return integer|nil sunset
-function M.fetch(latitude, longitude, date)
-  local cmd = string.format(
-    [[
-    curl -fsS --connect-timeout 3 --max-time 5 \
-      "https://api.sunrise-sunset.org/json?lat=%s&lng=%s&date=%s&formatted=0" |
-    jq -r 'if .status == "OK" then .results | .sunrise, .sunset else empty end' |
-    while read -r time; do date -d "$time" +%%s; done
-  ]],
-    latitude,
-    longitude,
-    date
-  )
-
-  local handle = io.popen(cmd)
-  if not handle then
-    return nil, nil
-  end
-
-  local sunrise = tonumber(handle:read("*l"))
-  local sunset = tonumber(handle:read("*l"))
-  handle:close()
-
-  return sunrise, sunset
+local function start_lookup(latitude, longitude)
+  hl.exec_cmd(string.format("aos hypr sun fetch %s %s", tostring(latitude), tostring(longitude)))
 end
 
---- Today's sun times, cached for the day.
+--- Today's sun times, from the file the background lookup keeps.
 ---
 ---@param now integer  epoch seconds
----@param fetch? fun(latitude: number, longitude: number, date: string): integer|nil, integer|nil
+---@param io? { read?: fun(): table|nil, start?: fun(latitude: number, longitude: number) }  tests
 ---@return { sunrise: integer, sunset: integer }|nil
-function M.times(now, fetch)
-  if now - last_failure < RETRY_INTERVAL then
-    return nil
-  end
-
+function M.times(now, io)
   local today = os.date("%Y-%m-%d", now)
 
   if cached_sun and cached_date == today then
     return cached_sun
   end
 
-  -- Coordinates come from the Nix-generated host.lua.
-  local sunrise, sunset = (fetch or M.fetch)(host.latitude, host.longitude, today)
+  local data = (io and io.read or function()
+    return (state.read(FILE))
+  end)()
 
-  if not sunrise or not sunset then
-    last_failure = now
-    ops.debug("sun times: lookup failed", { retry_after_seconds = RETRY_INTERVAL })
-    return nil
+  if data and data.date == today and type(data.sunrise) == "number" and type(data.sunset) == "number" then
+    cached_sun = { sunrise = data.sunrise, sunset = data.sunset }
+    cached_date = today
+    return cached_sun
   end
 
-  cached_sun = { sunrise = sunrise, sunset = sunset }
-  cached_date = today
+  local tried = data and type(data.tried) == "number" and data.tried or 0
+  if now - tried >= RETRY_INTERVAL and now - last_start >= RETRY_INTERVAL then
+    last_start = now
+    ops.debug("sun times: starting the lookup in the background", { retry_after_seconds = RETRY_INTERVAL })
+    ;(io and io.start or start_lookup)(host.latitude, host.longitude)
+  end
 
-  return cached_sun
+  return nil
 end
 
 --- The window brightness follows: 06:00 to 22:00, widened for an earlier
---- sunrise or a later sunset.
+--- sunrise or a later sunset. With no sun times (none yet, or the lookup
+--- failed) it is the plain 06:00 to 22:00. It is never "no window": that would
+--- mean the minimum brightness all day.
 ---
 ---@param sun { sunrise: integer, sunset: integer }|nil
 ---@param now integer
----@return integer|nil start_time
----@return integer|nil end_time
+---@return integer start_time
+---@return integer end_time
 function M.effective(sun, now)
-  if not sun then
-    return nil, nil
-  end
-
   local day = os.date("*t", now)
 
   local start_time = os.time({ year = day.year, month = day.month, day = day.day, hour = 6, min = 0, sec = 0 })
   local end_time = os.time({ year = day.year, month = day.month, day = day.day, hour = 22, min = 0, sec = 0 })
 
+  if not sun then
+    return start_time, end_time
+  end
+
   return math.min(sun.sunrise, start_time), math.max(sun.sunset, end_time)
 end
 
---- Forget the cache and failure state (tests).
+--- Forget what was read and when a lookup was last started (tests).
 function M.reset()
-  cached_sun, cached_date, last_failure = nil, nil, 0
+  cached_sun, cached_date, last_start = nil, nil, 0
 end
 
 return M

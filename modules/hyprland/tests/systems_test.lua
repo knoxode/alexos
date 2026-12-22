@@ -303,39 +303,72 @@ test("sun: effective window widens for early sunrise or late sunset, never narro
   s, e = sun.effective({ sunrise = epoch(8), sunset = epoch(16) }, now)
   eq(s, epoch(6), "stays at 06:00")
   eq(e, epoch(22), "stays at 22:00")
-  eq(select(1, sun.effective(nil, now)), nil)
+  local default_start, default_end = sun.effective(nil, now)
+  eq(default_start, epoch(6), "no sun times: the plain window starts at 06:00")
+  eq(default_end, epoch(22), "and ends at 22:00, not no window at all")
 end)
 
-test("sun: lookups are cached for the day and failures are not retried for an hour", function()
+test("sun: times only reads the file, and starts the lookup in the background, at most hourly", function()
   local sun = require("lib.sun")
   sun.reset()
-  local calls, args = 0, nil
-  local function fetch(lat, lon, date)
-    calls = calls + 1
-    args = { lat, lon, date }
-    return epoch(7), epoch(17)
-  end
-
   local now = epoch(12)
-  local first = sun.times(now, fetch)
-  eq(first.sunrise, epoch(7))
-  eq(args[1], 1.5, "latitude from host.lua")
-  eq(args[2], -2.5, "longitude from host.lua")
-  eq(args[3], os.date("%Y-%m-%d", now))
-  sun.times(now + 600, fetch)
-  eq(calls, 1, "cached")
+  local today = os.date("%Y-%m-%d", now)
+  local started, reads, saved = {}, 0, nil
+  local io = {
+    read = function() reads = reads + 1; return saved end,
+    start = function(lat, lon) started[#started + 1] = { lat, lon } end,
+  }
 
+  -- nothing saved: nothing to give yet, and the lookup is started once
+  eq(sun.times(now, io), nil)
+  eq(#started, 1, "started")
+  eq(started[1][1], 1.5, "latitude from host.lua")
+  eq(started[1][2], -2.5, "longitude from host.lua")
+  eq(sun.times(now + 60, io), nil)
+  eq(#started, 1, "not started again within the hour")
+  sun.times(now + 3601, io)
+  eq(#started, 2, "started again after an hour")
+
+  -- the file's own attempt time counts too: a reload (a fresh Lua state) must not retry at once
+  sun.reset(); started = {}
+  saved = { tried = now - 600, error = "no answer" }
+  eq(sun.times(now, io), nil)
+  eq(#started, 0, "tried ten minutes ago, by an earlier Lua state: not again")
+  saved = { tried = now - 4000, error = "no answer" }
+  sun.times(now, io)
+  eq(#started, 1, "tried over an hour ago: again")
+
+  -- yesterday's data is not today's
+  sun.reset(); started = {}
+  saved = { date = "2000-01-01", sunrise = epoch(7), sunset = epoch(17), tried = now - 100000 }
+  eq(sun.times(now, io), nil)
+  eq(#started, 1)
+
+  -- today's data: returned, and cached so the file is not read again
+  sun.reset(); started = {}; reads = 0
+  saved = { date = today, sunrise = epoch(7), sunset = epoch(17), tried = now - 10 }
+  eq(sun.times(now, io).sunrise, epoch(7))
+  sun.times(now + 600, io)
+  eq(reads, 1, "read once for the day")
+  eq(#started, 0)
+
+  -- a damaged file means nothing, not an error
   sun.reset()
-  calls = 0
-  local function failing()
-    calls = calls + 1
-    return nil, nil
-  end
-  eq(sun.times(now, failing), nil)
-  eq(sun.times(now + 1800, failing), nil)
-  eq(calls, 1, "not retried within the hour")
-  sun.times(now + 3601, failing)
-  eq(calls, 2, "retried after an hour")
+  saved = { date = today, sunrise = "soon", sunset = epoch(17) }
+  eq(sun.times(now, io), nil)
+  sun.reset()
+end)
+
+test("sun: the lookup is a command that returns at once, run through the host", function()
+  local sun = require("lib.sun")
+  sun.reset()
+  local ran = {}
+  local saved_hl = _G.hl
+  _G.hl = { exec_cmd = function(command) ran[#ran + 1] = command end }
+  sun.times(epoch(12), { read = function() return nil end })
+  _G.hl = saved_hl
+  eq(#ran, 1)
+  eq(ran[1], "aos hypr sun fetch 1.5 -2.5")
   sun.reset()
 end)
 

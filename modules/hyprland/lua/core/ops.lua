@@ -155,6 +155,7 @@ end
 
 -- Operation state.
 local stack = {} -- names of the operations currently running, outermost first
+local frames = {} -- one per running operation: how long its children took, for self time
 local registered = {} -- name -> true
 local op_names = setmetatable({}, { __mode = "k" }) -- wrapped fn -> name
 local cached_text = nil
@@ -187,6 +188,7 @@ function M.reset()
   stack = {}
   registered = {}
   op_names = setmetatable({}, { __mode = "k" })
+  frames = {}
   cached_text = nil
   cached_rules = {}
 end
@@ -281,6 +283,37 @@ local function capture(err)
   }
 end
 
+-- Hyprland allows a Lua callback very little wall-clock time (50 ms for an
+-- event or a timer, 250 ms for `hyprctl eval`) and only notices an overrun when
+-- Lua next runs, so the line in its error names where Lua happened to be, not
+-- what was slow. Operations measure themselves, so the log can say.
+local SLOW_SELF_MS = 20 -- an operation that spent this long itself (not in its children)
+local SLOW_ROOT_MS = 40 -- a whole callback this long is close to the 50 ms event limit
+
+local uptime_file = nil
+
+--- Wall-clock milliseconds from a monotonic source. Lua has only CPU time
+--- (os.clock) and whole seconds (os.time); /proc/uptime has hundredths and
+--- costs one read of a file kept open.
+---
+---@return number
+local function wall_ms()
+  if env.clock then
+    return env.clock()
+  end
+  if uptime_file == nil then
+    uptime_file = io.open("/proc/uptime", "r") or false
+  end
+  if uptime_file then
+    uptime_file:seek("set", 0)
+    local seconds = uptime_file:read("n")
+    if seconds then
+      return seconds * 1000
+    end
+  end
+  return os.clock() * 1000
+end
+
 --- Define an operation.
 ---
 --- Call the result like the original function. Error behaviour: inside
@@ -305,7 +338,22 @@ function M.op(name, fn)
     end
 
     stack[#stack + 1] = name
+    local frame = { children = 0 }
+    frames[#frames + 1] = frame
+    local started = wall_ms()
     local results = table.pack(xpcall(fn, capture, ...))
+    local took = wall_ms() - started
+    frames[#frames] = nil
+    if frames[#frames] then
+      frames[#frames].children = frames[#frames].children + took
+    end
+
+    -- Say so when this operation, not something it called, was the slow part
+    -- (while its name is still on the stack, so the record carries its path).
+    local own = took - frame.children
+    if own >= SLOW_SELF_MS or (root and took >= SLOW_ROOT_MS) then
+      emit(LEVELS.info, "slow", { ms = math.floor(took), own_ms = math.floor(own) })
+    end
     stack[#stack] = nil
 
     if results[1] then

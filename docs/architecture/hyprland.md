@@ -206,6 +206,7 @@ Hyprland module's commands are `aos hypr <command>`:
 |---------|------|
 | `aos hypr monitor ...` | Saved monitor arrangements: `list` what is connected and what is saved, `set NAME --position right-of:eDP-1 --mode ... --scale ... --rank N`, `save` the layout as it is now, `reset setup\|NAME`. See "Saved monitor arrangements" |
 | `aos hypr status` | One screen: is the config healthy now? Checks that Hyprland answers (with a time limit, so a frozen compositor shows as a failure), config errors, when the config last loaded, whether `~/.config/hypr` is linked from one place (a relink that a switch or boot undid shows as a warning), leftover debug rules (a dry run is a warning), the log and its prune timer, the power source and profile, the last brightness, and the monitors. Read-only; exits 1 only if something is `FAIL` |
+| `aos hypr sun` | Today's sunrise and sunset (`show`, the default), or look them up now (`fetch [--force]`). The config starts `fetch` itself in the background; see "Time limits" |
 | `aos hypr logs` | Read or follow the log, across the daily archives: `-f` follow, `-p 'workspaces.*'` by operation, `-l warn` by level, `-s 30m` by age, `--since-last` only what you have not seen (see below), `-n 20` last N, `-v` verbose (full path and data), `-r` raw JSON, `--width N` |
 
 By default `logs` prints a summary: the last two steps of the call path (a leading `…>` marks the rest), `applied 0 of 20, 20 unchanged` for an apply, `plan  10 rule, 10 bind` for a plan, and coloured JSON for any other data. Lines are cut to the terminal width with a `…` (only on a terminal; `--width 0` turns it off). `-v` gives the full path and every field, and `-r` the JSON lines for `jq`.
@@ -421,6 +422,32 @@ The marker moves only when the run showed everything that matters: not with
 seen unseen). A run that showed part says so on stderr and leaves it. A record
 must be strictly newer than the marker, so two records in the same second as a
 look may be missed; the log's own clock is used, never the time now.
+
+### Time limits
+
+Hyprland runs each Lua entry point against a wall-clock budget: 50 ms for an
+event callback or a timer, 100 ms for a key bind, 250 ms for `hyprctl eval`,
+1500 ms for the whole config load. The watchdog counts VM instructions (every
+10 000) and compares them with the deadline, so it cannot fire while Lua is
+blocked in a C call; it fires at the first Lua after the deadline has passed.
+The line in a "timed out" error therefore names where Lua happened to be, not
+what was slow.
+
+Two rules follow. **Nothing that waits belongs in Lua**: no `io.popen`, no
+`os.execute`, no network. Slow work is a separate process started with
+`hl.exec_cmd`, which returns at once, and it hands back its answer in a file the
+Lua only reads. The sunrise lookup is the example: `lib/sun.lua` reads
+`sun.json`, and when there is nothing for today starts
+`aos hypr sun fetch` (at most once an hour). That lookup used to be a blocking
+`curl` that waited 3 s on a network where IPv6 hangs, inside the callback.
+With no sun times the brightness window is the plain 06:00 to 22:00, never no
+window (which would mean the minimum brightness all day).
+
+**Operations time themselves.** An operation that spent 20 ms or more itself,
+not in what it called, or a whole callback of 40 ms or more, logs an `info`
+record `slow` with `ms` and `own_ms`. The clock is `/proc/uptime` (hundredths of
+a second), the only wall clock Lua has here. `aos hypr logs -p '*' | grep slow`
+finds them; `aos hypr status` shows the sun lookup's state.
 
 ### Reloads and monitors
 

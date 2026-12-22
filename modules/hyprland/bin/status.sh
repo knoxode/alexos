@@ -275,6 +275,28 @@ if [ -r "$log" ]; then
   fi
 fi
 
+# ---- sun -------------------------------------------------------------------
+# The brightness window follows today's sunrise and sunset, looked up in the
+# background and kept in sun.json (aos hypr sun).
+
+sun_file="$state/sun.json"
+sun_today="$(date +%F)"
+sun_date=""
+sun_tried=0
+sun_error=""
+if [ -r "$sun_file" ]; then
+  sun_date="$(jq -r '.date // ""' "$sun_file" 2>/dev/null || true)"
+  sun_tried="$(jq -r '.tried // 0' "$sun_file" 2>/dev/null || echo 0)"
+  sun_error="$(jq -r '.error // ""' "$sun_file" 2>/dev/null || true)"
+fi
+if [ "$sun_date" = "$sun_today" ]; then
+  row sun ok "sunrise $(date -d "@$(jq -r .sunrise "$sun_file")" +%H:%M), sunset $(date -d "@$(jq -r .sunset "$sun_file")" +%H:%M) (aos hypr sun)"
+elif [ -n "$sun_error" ]; then
+  row sun warn "the lookup failed at $(date -d "@$sun_tried" +%H:%M) ($sun_error): the brightness window is the default 06:00-22:00 (aos hypr sun fetch --force)"
+else
+  row sun info "no sun times for today yet: the default 06:00-22:00 window applies until the background lookup answers (aos hypr sun)"
+fi
+
 # ---- automation switches ---------------------------------------------------
 
 # automation.json says which systems are paused (see lib/automation.lua). A

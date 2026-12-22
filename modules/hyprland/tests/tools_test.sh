@@ -158,6 +158,85 @@ aos hypr debug clear >/dev/null
 expect_has "debug clear empties it" "no debug rules" "$(aos hypr debug)"
 
 
+# ---- aos hypr sun ------------------------------------------------------------------
+sun_w="$state/sunworld"; sun_stub="$sun_w/stub"
+sun_reset() { rm -rf "$sun_w"; mkdir -p "$sun_w/st/hypr" "$sun_w/cfg/hypr" "$sun_stub"; : >"$sun_w/curl.log"; }
+cat >"$state/curl-stub" <<'EOF'
+#!/usr/bin/env bash
+# A fake curl: CURL_MODE=ok | v6fail (only -4 works) | down | junk
+echo "$*" >>"$CURL_LOG"
+v4=0; for a in "$@"; do [ "$a" = "-4" ] && v4=1; done
+case "$CURL_MODE" in
+  ok) ;;
+  v6fail) [ "$v4" = 1 ] || { echo "curl: (28) Connection timed out" >&2; exit 28; } ;;
+  down) echo "curl: (7) no route" >&2; exit 7 ;;
+  junk) echo "<html>oops</html>"; exit 0 ;;
+esac
+echo '{"results":{"sunrise":"2026-12-22T07:51:00+00:00","sunset":"2026-12-22T15:53:00+00:00"},"status":"OK"}'
+EOF
+chmod +x "$state/curl-stub"
+sun() { # run aos hypr sun with the fake curl in front
+  XDG_STATE_HOME="$sun_w/st" XDG_CONFIG_HOME="$sun_w/cfg" CURL_LOG="$sun_w/curl.log" AOS_HYPR_CURL="$state/curl-stub" TZ=UTC aos hypr sun "$@" 2>&1
+}
+
+sun_reset
+expect_has "sun show: nothing yet says the default window" "default, 06:00 to 22:00" "$(sun)"
+expect_has "sun show: and that nothing was tried" "no lookup has been tried yet" "$(sun show)"
+
+CURL_MODE=ok sun fetch 51.75 -1.25 >/dev/null; rc=$?
+expect "sun fetch: success exits 0" "0" "$rc"
+expect "sun fetch: saves today's date" "$(date +%F)" "$(jq -r .date "$sun_w/st/hypr/sun.json")"
+expect "sun fetch: and the sunrise as epoch seconds" "$(date -u -d 2026-12-22T07:51:00 +%s)" "$(jq -r .sunrise "$sun_w/st/hypr/sun.json")"
+expect "sun fetch: and the sunset" "$(date -u -d 2026-12-22T15:53:00 +%s)" "$(jq -r .sunset "$sun_w/st/hypr/sun.json")"
+expect_has "sun fetch: asks for the coordinates it was given" "lat=51.75&lng=-1.25" "$(cat "$sun_w/curl.log")"
+expect_lacks "sun fetch: no stray temporary file is left" "tmp" "$(ls "$sun_w/st/hypr")"
+out="$(sun show)"
+expect_has "sun show: today's times" "sunrise 07:51, sunset 15:53 today" "$out"
+expect_has "sun show: the lookup worked" "worked" "$out"
+
+# a minute guard stops a second start straight after the first
+sun_reset; CURL_MODE=ok sun fetch 51.75 -1.25 >/dev/null; : >"$sun_w/curl.log"
+CURL_MODE=ok sun fetch 51.75 -1.25 >/dev/null; rc=$?
+expect "sun fetch: a second start within a minute does nothing" "0" "$rc"
+expect "sun fetch: and does not call curl" "0" "$(wc -l <"$sun_w/curl.log" | tr -d ' ')"
+CURL_MODE=ok sun fetch 51.75 -1.25 --force >/dev/null
+expect "sun fetch --force goes ahead" "1" "$(grep -c . "$sun_w/curl.log" | tr -d ' ')"
+
+# IPv6 hangs, IPv4 works: the second try with -4 rescues it
+sun_reset; CURL_MODE=v6fail sun fetch 51.75 -1.25 >/dev/null; rc=$?
+expect "sun fetch: IPv6 failing falls back to IPv4" "0" "$rc"
+expect_has "sun fetch: the retry used -4" "-4 " "$(cat "$sun_w/curl.log")"
+expect "sun fetch: and saved the times" "$(date +%F)" "$(jq -r .date "$sun_w/st/hypr/sun.json")"
+
+# nothing works: no data, the attempt and the reason are saved, exit 1
+sun_reset; CURL_MODE=down sun fetch 51.75 -1.25 >/dev/null; rc=$?
+expect "sun fetch: no network exits 1" "1" "$rc"
+expect "sun fetch: no times saved" "null" "$(jq -r '.sunrise // "null"' "$sun_w/st/hypr/sun.json")"
+expect_has "sun fetch: the reason is saved" "no answer" "$(jq -r .error "$sun_w/st/hypr/sun.json")"
+expect_has "sun show: says the lookup failed" "failed: no answer" "$(sun show)"
+sun_reset; CURL_MODE=junk sun fetch 51.75 -1.25 >/dev/null; rc=$?
+expect "sun fetch: an answer that is not JSON exits 1" "1" "$rc"
+expect_has "sun fetch: and says it was not understood" "not understood" "$(jq -r .error "$sun_w/st/hypr/sun.json")"
+out="$(CURL_MODE=down sun fetch 51.75 -1.25 --force)"
+expect_has "sun fetch --force says what went wrong" "no answer from" "$out"
+
+# an earlier good result is kept when a later attempt fails
+sun_reset; CURL_MODE=ok sun fetch 51.75 -1.25 >/dev/null; CURL_MODE=down sun fetch 51.75 -1.25 --force >/dev/null 2>&1
+expect "sun fetch: a failed attempt keeps today's times" "$(date +%F)" "$(jq -r .date "$sun_w/st/hypr/sun.json")"
+
+# coordinates from host.lua, and bad input
+sun_reset; printf 'return {\n  latitude = 12.5,\n  longitude = -3.25,\n}\n' >"$sun_w/cfg/hypr/host.lua"
+CURL_MODE=ok sun fetch >/dev/null
+expect_has "sun fetch: without arguments the coordinates come from host.lua" "lat=12.5&lng=-3.25" "$(cat "$sun_w/curl.log")"
+sun_reset; out="$(sun fetch)"; rc=$?
+expect "sun fetch: no coordinates anywhere exits 2" "2" "$rc"
+sun fetch banana 1 >/dev/null; expect "sun fetch: a bad coordinate exits 2" "2" "$?"
+sun nope >/dev/null; expect "sun: an unknown command exits 2" "2" "$?"
+printf 'not json' >"$sun_w/st/hypr/sun.json"
+expect_has "sun show: a damaged file is treated as empty" "nothing for today" "$(sun show)"
+CURL_MODE=ok sun fetch 51.75 -1.25 >/dev/null
+expect "sun fetch: and is replaced by a good one" "$(date +%F)" "$(jq -r .date "$sun_w/st/hypr/sun.json")"
+
 # ---- logs --since-last ------------------------------------------------------------
 sl="$state/sincelast"; mkdir -p "$sl/hypr"
 lg() { XDG_STATE_HOME="$sl" aos hypr logs --color never "$@"; }
@@ -676,6 +755,19 @@ sleep 1; printf '{"ts":"%s","level":"error","path":"x","msg":"again"}\n' "$(now_
 expect_has "status: a record after the marker is unseen" "1 error(s), 0 warning(s) not seen yet" "$(status)"
 echo "garbage" >"$w/st/hypr/logs-seen"
 expect_has "status: a broken marker is ignored (last hour)" "in the last hour" "$(status)"
+
+st_world
+expect_has "status: no sun times yet is info, not a warning" "no sun times for today yet" "$(status)"
+expect_lacks "status: and not a warning" "warning(s)" "$(status)"
+printf '{"date":"%s","sunrise":%s,"sunset":%s,"tried":1}\n' "$(date +%F)" "$(date -d 07:51 +%s)" "$(date -d 15:53 +%s)" >"$w/st/hypr/sun.json"
+expect_has "status: today's sun times are shown" "sunrise 07:51, sunset 15:53" "$(status)"
+printf '{"tried":%s,"error":"no answer from api.sunrise-sunset.org"}\n' "$(date +%s)" >"$w/st/hypr/sun.json"
+out="$(status)"
+expect_has "status: a failing lookup is a warning that says what window applies" "default 06:00-22:00" "$out"
+expect_has "status: and how to see why" "aos hypr sun fetch --force" "$out"
+printf '{"date":"2000-01-01","sunrise":1,"sunset":2,"tried":1}\n' >"$w/st/hypr/sun.json"
+expect_has "status: yesterday's times do not count" "no sun times for today yet" "$(status)"
+rm -f "$w/st/hypr/sun.json"
 
 st_world
 expect_has "status: an inactive prune timer is a warning" "timer is inactive" "$(ST_TIMER=inactive status)"

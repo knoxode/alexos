@@ -72,6 +72,7 @@ local -a subcommands
 subcommands=(
   'status:is the config healthy right now'
   'monitor:where monitors sit, their mode and scale'
+  'sun:sunrise and sunset, which the brightness window follows'
   'logs:read and follow the operation log'
   'debug:choose what the config logs, or dry-runs'
   'explain:show the last plan an operation made'
@@ -95,6 +96,24 @@ case "$sub" in
     _arguments -s \
       '--color[when to use colour]:when:(auto always never)' \
       '(- *)'{-h,--help}'[show help]'
+    ;;
+  sun)
+    local -a sun_commands
+    sun_commands=(
+      'show:what is known now'
+      'fetch:look the times up and save them'
+    )
+    if (( CURRENT == 2 )); then
+      _describe -t commands 'sun command' sun_commands
+      return
+    fi
+    case "$words[2]" in
+      fetch)
+        words=("aos-hypr-sun-fetch" "${(@)words[3,-1]}")
+        (( CURRENT -= 1 ))
+        _arguments -s '--force[ignore the tried a minute ago guard, and say what went wrong]'
+        ;;
+    esac
     ;;
   monitor)
     local -a monitor_commands

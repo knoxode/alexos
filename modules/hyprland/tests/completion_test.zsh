@@ -158,6 +158,8 @@ complete 'aos hypr de'                             '[hypr][debug]'              
 complete 'aos hypr logs --le'                      '[hypr][logs][--level]'                     "logs completes an option"
 complete 'aos hypr logs --level w'                 '[hypr][logs][--level][warn]'               "logs completes a level"
 complete 'aos hypr logs --since-' '[hypr][logs][--since-last]' "logs completes --since-last"
+complete 'aos hypr sun f'                            '[hypr][sun][fetch]'                        "sun completes its commands"
+complete 'aos hypr sun fetch --f'                   '[hypr][sun][fetch][--force]'               "sun fetch completes --force"
 complete 'aos hypr logs -p disp'                   '[hypr][logs][-p][display.configure]'       "logs --path completes operation names from the log"
 complete 'aos hypr logs -p workspaces.l'           '[hypr][logs][-p][workspaces.layout]'       "logs --path offers every segment, not only the last"
 complete 'aos hypr logs -s 6'                      '[hypr][logs][-s][6h]'                      "logs --since suggests durations"
@@ -188,7 +190,7 @@ complete 'aos hypr debug u'                        '[hypr][debug][unset]'       
 complete 'aos hypr debug unset work'               '[hypr][debug][unset][workspaces.apply]'    "debug unset completes the globs in the debug file"
 complete 'aos hypr debug set workspaces.apply dr'  '[hypr][debug][set][workspaces.apply][dryrun]' "debug set completes the words after the glob"
 
-lists 'aos hypr ' "aos hypr offers its commands"            "" status monitor logs debug explain ipc
+lists 'aos hypr ' "aos hypr offers its commands"            "" status monitor sun logs debug explain ipc
 not_offered 'aos hypr ' "aos hypr does not offer dev unless installed" "" "development tools"
 
 # A stub aos-hypr-dev on PATH stands in for the installed dev package.
