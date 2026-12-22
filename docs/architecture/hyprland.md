@@ -61,7 +61,7 @@ packages and the polkit agent; Home Manager no longer touches Hyprland.
 
 | File | Source |
 |------|--------|
-| `host.lua` | `hosts/<host>/default.nix` (`alexos.host.hyprland`): hostname, coordinates, host policy, autostart |
+| `host.lua` | `hosts/<host>/default.nix` (`alexos.hyprland`): hostname, coordinates, host policy, autostart |
 | `devices.lua` | the same: keyboard layout per device |
 | `.luarc.json` | the Hyprland package's Lua stubs, for editors |
 
@@ -82,7 +82,7 @@ After either, `hyprctl reload` loads the change.
 
 ## Host policy
 
-`alexos.host.hyprland.policy` in `hosts/<host>/default.nix`:
+`alexos.hyprland.policy` in `hosts/<host>/default.nix`:
 
 | Option | Meaning |
 |--------|---------|
@@ -93,7 +93,7 @@ After either, `hyprctl reload` loads the change.
 | `automaticBrightness` | Follow AC/battery and the sun |
 | `monitorRules` | Declarative `hl.monitor()` rules, applied while the config loads |
 
-`alexos.host.hyprland.autostart` is a set of named entries (`enable`, `command`,
+`alexos.hyprland.autostart` is a set of named entries (`enable`, `command`,
 `workspace`, `prefix`, `suffix`, `order`). The final command is
 `prefix command suffix`. Defaults live in `modules/hyprland/default.nix`; a host
 adds, changes or switches one off:

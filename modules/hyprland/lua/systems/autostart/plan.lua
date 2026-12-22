@@ -4,7 +4,7 @@
 ---   { kind = "shell",  command = "..." }
 ---   { kind = "launch", command = "DiscordCanary", workspace = "special:apps silent" }
 ---
---- The app list comes from the host policy (alexos.host.hyprland.autostart),
+--- The app list comes from the host policy (alexos.hyprland.autostart),
 --- so what starts differs per host without touching this file.
 
 local M = {}

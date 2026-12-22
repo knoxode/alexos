@@ -19,19 +19,19 @@
         vendor = "0x8086";
       };
     };
+  };
 
-    hyprland = {
-      latitude = 51.75;
-      longitude = -1.25;
-      policy.primary = "internal";
-      keyboards = {
-        us = [];
-        gb = [
-          "razer-razer-blade"
-          "razer-razer-blade-1"
-          "razer-razer-blade-3"
-        ];
-      };
+  alexos.hyprland = {
+    latitude = 51.75;
+    longitude = -1.25;
+    policy.primary = "internal";
+    keyboards = {
+      us = [];
+      gb = [
+        "razer-razer-blade"
+        "razer-razer-blade-1"
+        "razer-razer-blade-3"
+      ];
     };
   };
 }

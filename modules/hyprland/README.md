@@ -6,5 +6,5 @@ live-editing workflow are in
 
 The Lua is in [`lua/`](lua/); [`default.nix`](default.nix) places it into
 `~/.config/hypr/` through Hjem. Host data (policy, autostart, keyboards) is
-generated from `hosts/<host>/default.nix` (`alexos.host.hyprland`). Run the
+generated from `hosts/<host>/default.nix` (`alexos.hyprland`). Run the
 tests with `bash modules/hyprland/tests/run.sh`.

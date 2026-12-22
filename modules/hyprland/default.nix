@@ -7,7 +7,7 @@
   username,
   ...
 }: let
-  host = config.alexos.host.hyprland;
+  host = config.alexos.hyprland;
 
   # Hyprland itself is installed by programs.hyprland (modules/core/programs.nix).
   # This module only places its configuration: every user gets the Lua files
@@ -94,12 +94,15 @@
   # users.users, so deriving this from it would recurse.
   users = [username "kuchikopi"];
 in {
-  imports = [inputs.hjem.nixosModules.default];
+  imports = [
+    inputs.hjem.nixosModules.default
+    ./options.nix
+  ];
 
   # What starts with the session by default. Hosts add to this or switch
-  # entries off (see alexos.host.hyprland.autostart); values are defaults so a
+  # entries off (see alexos.hyprland.autostart); values are defaults so a
   # host can also change an entry.
-  alexos.host.hyprland.autostart = let
+  alexos.hyprland.autostart = let
     scratch = "special:apps silent";
   in {
     noctalia = {
