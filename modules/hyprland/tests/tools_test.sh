@@ -158,6 +158,66 @@ aos hypr debug clear >/dev/null
 expect_has "debug clear empties it" "no debug rules" "$(aos hypr debug)"
 
 
+# ---- logs --since-last ------------------------------------------------------------
+sl="$state/sincelast"; mkdir -p "$sl/hypr"
+lg() { XDG_STATE_HOME="$sl" aos hypr logs --color never "$@"; }
+rec() { printf '{"ts":"%s","level":"%s","path":"%s","msg":"%s"}\n' "$1" "$2" "$3" "$4" >>"$sl/hypr/alexos.jsonl"; }
+sl_reset() { rm -rf "$sl/hypr"; mkdir -p "$sl/hypr"; }
+
+sl_reset
+rec 2020-01-01T10:00:00 warn a old-one
+out="$(lg --since-last 2>&1)"; rc=$?
+expect "since-last: nothing in the last hour is still success" "0" "$rc"
+expect_has "since-last: no marker yet says so" "no marker yet" "$out"
+expect_lacks "since-last: old records are not shown" "old-one" "$out"
+expect "since-last: looking leaves a marker at the newest record" "2020-01-01T10:00:00" "$(cat "$sl/hypr/logs-seen")"
+
+sl_reset
+rec 2026-12-22T10:00:00 info a before-marker
+rec 2026-12-22T10:00:05 warn a at-marker
+rec 2026-12-22T10:00:09 error b after-marker
+echo 2026-12-22T10:00:05 >"$sl/hypr/logs-seen"
+out="$(lg --since-last 2>/dev/null)"
+expect_has "since-last: a record newer than the marker is shown" "after-marker" "$out"
+expect_lacks "since-last: one at the marker is not (strictly newer)" "at-marker" "$out"
+expect_lacks "since-last: nor an older one" "before-marker" "$out"
+expect "since-last: the marker moves to the newest record" "2026-12-22T10:00:09" "$(cat "$sl/hypr/logs-seen")"
+out="$(lg --since-last 2>&1)"
+expect_has "since-last: a second look shows nothing new" "nothing new since 10:00:09" "$out"
+expect_lacks "since-last: and no records" "after-marker" "$out"
+rec 2026-12-22T10:05:00 warn c later-one
+expect_has "since-last: a record written after the look shows next time" "later-one" "$(lg --since-last 2>/dev/null)"
+
+# only a run that showed everything that matters moves the marker
+sl_reset
+rec 2026-12-22T10:00:00 warn a one
+rec 2026-12-22T10:00:01 error b two
+rec 2026-12-22T10:00:02 info c three
+echo 2026-12-21T00:00:00 >"$sl/hypr/logs-seen"
+out="$(lg --since-last -p 'a' 2>&1)"
+expect_has "since-last: --path says the marker stayed" "marker not moved: --path" "$out"
+expect "since-last: and it stayed" "2026-12-21T00:00:00" "$(cat "$sl/hypr/logs-seen")"
+out="$(lg --since-last -n 1 2>&1)"
+expect_has "since-last: --last says the marker stayed" "marker not moved: --last" "$out"
+expect "since-last: --last left it" "2026-12-21T00:00:00" "$(cat "$sl/hypr/logs-seen")"
+out="$(lg --since-last -l error 2>&1)"
+expect_has "since-last: --level error says the warnings were not shown" "warnings were not shown" "$out"
+expect "since-last: --level error left it" "2026-12-21T00:00:00" "$(cat "$sl/hypr/logs-seen")"
+out="$(lg --since-last -l warn 2>&1)"
+expect_lacks "since-last: --level warn shows the warnings" "three" "$out"
+expect "since-last: --level warn moves it (everything that matters was shown)" "2026-12-22T10:00:02" "$(cat "$sl/hypr/logs-seen")"
+
+# misuse and a broken marker
+lg --since-last --since 1h >/dev/null 2>&1; expect "since-last with --since is refused" "2" "$?"
+lg --since-last -f >/dev/null 2>&1; expect "since-last with --follow is refused" "2" "$?"
+out="$(lg --since-last --since 1h 2>&1)"
+expect_has "since-last: the refusal says why" "use one" "$out"
+echo "not a time" >"$sl/hypr/logs-seen"
+expect_has "since-last: a broken marker counts as none" "no marker yet" "$(lg --since-last 2>&1)"
+sl_reset; : >"$sl/hypr/alexos.jsonl"
+lg --since-last >/dev/null 2>&1; expect "since-last: an empty log is fine" "0" "$?"
+expect "since-last: and leaves no marker" "no" "$([ -e "$sl/hypr/logs-seen" ] && echo yes || echo no)"
+
 # ---- logs: summary, path, JSON colour, width --------------------------------
 esc=$'\033'
 
@@ -601,6 +661,21 @@ expect_has "status: recent errors in the log are a warning" "1 error(s), 0 warni
 expect "status: and not a failure" "0" "$rc"
 st_world; printf '{"ts":"2020-01-01T00:00:00","level":"error","path":"x","msg":"old"}\nnot json\n' >>"$w/st/hypr/alexos.jsonl"
 expect_has "status: old errors and junk lines do not count" "no errors or warnings in the last hour" "$(status)"
+
+# the marker `logs --since-last` leaves: status counts only what is newer
+st_world
+printf '{"ts":"%s","level":"error","path":"x","msg":"boom"}\n{"ts":"%s","level":"warn","path":"x","msg":"hmm"}\n' "$(now_ts)" "$(now_ts)" >>"$w/st/hypr/alexos.jsonl"
+expect_has "status: unseen errors and warnings are counted (no marker: last hour)" "1 error(s), 1 warning(s) in the last hour" "$(status)"
+XDG_STATE_HOME="$w/st" aos hypr logs --since-last --color never >/dev/null 2>&1
+out="$(status)"
+expect_has "status: after looking with --since-last, nothing is unseen" "no unseen errors or warnings" "$out"
+expect_lacks "status: and no warning for the log" "1 error(s)" "$out"
+before="$(cat "$w/st/hypr/logs-seen")"; status >/dev/null
+expect "status never moves the marker" "$before" "$(cat "$w/st/hypr/logs-seen")"
+sleep 1; printf '{"ts":"%s","level":"error","path":"x","msg":"again"}\n' "$(now_ts)" >>"$w/st/hypr/alexos.jsonl"
+expect_has "status: a record after the marker is unseen" "1 error(s), 0 warning(s) not seen yet" "$(status)"
+echo "garbage" >"$w/st/hypr/logs-seen"
+expect_has "status: a broken marker is ignored (last hour)" "in the last hour" "$(status)"
 
 st_world
 expect_has "status: an inactive prune timer is a warning" "timer is inactive" "$(ST_TIMER=inactive status)"

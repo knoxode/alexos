@@ -13,6 +13,10 @@ data is shown as coloured JSON. Use --verbose for everything, --raw for JSON lin
                       (matches any operation in the record's call path)
   -l, --level LEVEL   this level and anything more severe: error warn info debug trace
   -s, --since DUR     only records newer than DUR: 90s, 30m, 2h, 3d
+      --since-last    only records you have not seen: newer than the marker left by the
+                      last run of this option. Looking moves the marker, so the next
+                      run shows only what came after (see below). `aos hypr status`
+                      counts unseen errors and warnings the same way.
   -n, --last N        only the last N matching records
   -v, --verbose       the full call path and every field of the data, not the summary
   -r, --raw           print the JSON lines instead of the readable form
@@ -21,8 +25,15 @@ data is shown as coloured JSON. Use --verbose for everything, --raw for JSON lin
                       terminal's width, 0 never cuts (ignored with --verbose and --raw)
       --files         list the log files and their sizes
 
+The marker (~/.local/state/hypr/logs-seen) moves only when a --since-last run
+showed everything that matters: no --path, no --last, and a level of warn or
+less severe. A run that showed only part of the log leaves it where it was and
+says so, so a warning is never marked seen without being shown. With no marker
+yet, --since-last shows the last hour.
+
 Examples:
   aos hypr logs -f -p 'events.monitor*'
+  aos hypr logs --since-last -l warn
   aos hypr logs --since 1h --level warn
   aos hypr logs -n 20 -p workspaces.apply
 EOF
@@ -37,6 +48,7 @@ width=
 glob=""
 level=""
 since=""
+since_last=0
 last=""
 list_files=0
 color=auto
@@ -53,6 +65,7 @@ while [ $# -gt 0 ]; do
     -p | --path) glob="${2:?--path needs a glob}"; shift ;;
     -l | --level) level="${2:?--level needs a level}"; shift ;;
     -s | --since) since="${2:?--since needs a duration}"; shift ;;
+    --since-last) since_last=1 ;;
     -n | --last) last="${2:?--last needs a number}"; shift ;;
     *) echo "aos hypr logs: unknown option '$1'" >&2; usage >&2; exit 2 ;;
   esac
@@ -145,6 +158,34 @@ if [ -n "$since" ]; then
   fi
 fi
 
+# --since-last: the cutoff is the marker, and a record must be newer than it.
+# The marker is the timestamp of the newest record at the time of the last look
+# (a record's own clock, so nothing depends on the time now), taken before the
+# log is read: a record written meanwhile is newer than it and shows next time.
+marker_file="$state/logs-seen"
+strict=false
+newest=""
+no_marker=0
+if [ "$since_last" = 1 ]; then
+  if [ -n "$since" ]; then
+    echo "aos hypr logs: --since-last and --since both set a start: use one" >&2
+    exit 2
+  fi
+  if [ "$follow" = 1 ]; then
+    echo "aos hypr logs: --since-last cannot be combined with --follow" >&2
+    exit 2
+  fi
+  newest="$(tail -n 50 "$state/alexos.jsonl" 2>/dev/null | jq -R -r 'fromjson? | .ts // empty' 2>/dev/null | tail -n 1 || true)"
+  mark="$(cat "$marker_file" 2>/dev/null || true)"
+  if [[ "$mark" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}$ ]]; then
+    cutoff="$mark"
+    strict=true
+  else
+    no_marker=1
+    cutoff="$(date -d '1 hour ago' +%Y-%m-%dT%H:%M:%S)"
+  fi
+fi
+
 if [ -n "$last" ] && ! [[ "$last" =~ ^[0-9]+$ ]]; then
   echo "aos hypr logs: --last needs a number" >&2
   exit 2
@@ -163,7 +204,7 @@ select_program='
   fromjson?
   | select(type == "object")
   | select((.level | rank) <= $rank)
-  | select($cutoff == "" or (.ts // "") >= $cutoff)
+  | select($cutoff == "" or (if $strict then (.ts // "") > $cutoff else (.ts // "") >= $cutoff end))
   | select($re == "" or (where | split(">") | any(.[]; test($re))))
 '
 
@@ -262,7 +303,7 @@ pathw_program="$pretty_defs"'
 '
 
 filter() {
-  jq -R -c --unbuffered --argjson rank "$rank" --arg cutoff "$cutoff" --arg re "$re" "$select_program"
+  jq -R -c --unbuffered --argjson rank "$rank" --argjson strict "$strict" --arg cutoff "$cutoff" --arg re "$re" "$select_program"
 }
 
 verbose_json="$([ "$verbose" = 1 ] && echo true || echo false)"
@@ -299,6 +340,21 @@ if [ "$verbose" = 1 ] || [ "$raw" = 1 ]; then
   pathw=0
 fi
 
+# After a --since-last run: move the marker if everything that matters was
+# shown, else say why it stayed. Called once the records are out.
+finish_marker() {
+  [ "$since_last" = 1 ] || return 0
+  local partial=""
+  if [ -n "$glob" ]; then partial="--path"; fi
+  if [ -n "$last" ]; then partial="--last"; fi
+  if [ "$rank" -lt 2 ]; then partial="--level error (warnings were not shown)"; fi
+  if [ -n "$partial" ]; then
+    echo "(marker not moved: $partial showed only part of the log)" >&2
+  elif [ -n "$newest" ]; then
+    printf '%s\n' "$newest" >"$marker_file.tmp" && mv -f "$marker_file.tmp" "$marker_file"
+  fi
+}
+
 if [ "$follow" = 1 ]; then
   # Records arrive one at a time, so there is nothing to measure: a fixed gap.
   if [ "$verbose" != 1 ] && [ "$raw" != 1 ]; then
@@ -317,10 +373,22 @@ if [ "$follow" = 1 ]; then
 else
   records="$(history)"
   if [ -z "$records" ]; then
+    if [ "$since_last" = 1 ]; then
+      if [ "$no_marker" = 1 ]; then
+        echo "nothing in the last hour (no marker yet)" >&2
+      else
+        echo "nothing new since ${cutoff#*T}" >&2
+      fi
+      finish_marker
+    fi
     exit 0
+  fi
+  if [ "$since_last" = 1 ] && [ "$no_marker" = 1 ]; then
+    echo "(no marker yet: showing the last hour)" >&2
   fi
   if [ "$verbose" != 1 ] && [ "$raw" != 1 ]; then
     pathw="$(printf '%s\n' "$records" | measure_paths)"
   fi
   printf '%s\n' "$records" | render
+  finish_marker
 fi

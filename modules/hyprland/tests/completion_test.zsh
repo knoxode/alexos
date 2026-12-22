@@ -157,6 +157,7 @@ complete 'aos hypr l'                              '[hypr][logs]'               
 complete 'aos hypr de'                             '[hypr][debug]'                             "dev is not offered where it is not installed"
 complete 'aos hypr logs --le'                      '[hypr][logs][--level]'                     "logs completes an option"
 complete 'aos hypr logs --level w'                 '[hypr][logs][--level][warn]'               "logs completes a level"
+complete 'aos hypr logs --since-' '[hypr][logs][--since-last]' "logs completes --since-last"
 complete 'aos hypr logs -p disp'                   '[hypr][logs][-p][display.configure]'       "logs --path completes operation names from the log"
 complete 'aos hypr logs -p workspaces.l'           '[hypr][logs][-p][workspaces.layout]'       "logs --path offers every segment, not only the last"
 complete 'aos hypr logs -s 6'                      '[hypr][logs][-s][6h]'                      "logs --since suggests durations"

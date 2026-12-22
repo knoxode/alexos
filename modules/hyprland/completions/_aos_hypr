@@ -146,6 +146,7 @@ case "$sub" in
       '(-p --path)'{-p,--path}'[only operations matching a glob]:glob:_aos_hypr_ops' \
       '(-l --level)'{-l,--level}'[this level and more severe]:level:(error warn info debug trace)' \
       '(-s --since)'{-s,--since}'[only records newer than a duration]:duration:(30s 10m 1h 6h 1d 3d)' \
+      '--since-last[only records not seen yet; looking moves the marker]' \
       '(-n --last)'{-n,--last}'[only the last N records]:count:' \
       '(-v --verbose -r --raw)'{-v,--verbose}'[full call path and all data, not the summary]' \
       '(-r --raw -v --verbose)'{-r,--raw}'[print JSON lines]' \

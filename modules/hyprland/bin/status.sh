@@ -203,14 +203,27 @@ if [ -r "$log" ]; then
   archives="$(find "$state" -maxdepth 1 -name 'alexos-*.jsonl' | wc -l)"
   last="$(tail -n 50 "$log" | jq -R -r 'fromjson? | .ts' 2>/dev/null | sed '/^$/d' | tail -n 1 || true)"
   last_time="${last#*T}"
-  since="$(date -d '1 hour ago' +%Y-%m-%dT%H:%M:%S)"
-  errs="$(jq -R -r --arg s "$since" 'fromjson? | select(.ts >= $s and .level == "error") | 1' "$log" 2>/dev/null | wc -l || true)"
-  warns="$(jq -R -r --arg s "$since" 'fromjson? | select(.ts >= $s and .level == "warn") | 1' "$log" 2>/dev/null | wc -l || true)"
+  # Unseen errors and warnings: newer than the marker `aos hypr logs --since-last`
+  # leaves; the last hour when no one has looked yet. Reading, never moving it.
+  mark="$(cat "$state/logs-seen" 2>/dev/null || true)"
+  if [[ "$mark" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}$ ]]; then
+    since="$mark"
+    window="not seen yet"
+    quiet="no unseen errors or warnings"
+    hint="aos hypr logs --since-last -l warn"
+  else
+    since="$(date -d '1 hour ago' +%Y-%m-%dT%H:%M:%S)"
+    window="in the last hour"
+    quiet="no errors or warnings in the last hour"
+    hint="aos hypr logs --since-last -l warn"
+  fi
+  errs="$(jq -R -r --arg s "$since" 'fromjson? | select(.ts > $s and .level == "error") | 1' "$log" 2>/dev/null | wc -l || true)"
+  warns="$(jq -R -r --arg s "$since" 'fromjson? | select(.ts > $s and .level == "warn") | 1' "$log" 2>/dev/null | wc -l || true)"
   text="$size today, $archives archive(s); last record ${last_time:-none}"
   if [ "$errs" -gt 0 ] || [ "$warns" -gt 0 ]; then
-    row log warn "$text; in the last hour: $errs error(s), $warns warning(s) (aos hypr logs -l warn -s 1h)"
+    row log warn "$text; $errs error(s), $warns warning(s) $window ($hint)"
   else
-    row log ok "$text; no errors or warnings in the last hour"
+    row log ok "$text; $quiet"
   fi
 else
   row log info "no log yet at $log"
