@@ -14,6 +14,8 @@
 ---                        out-of-range workspace back on its own range
 ---   dynamic_monitors     choose modes and positions from the monitors present
 ---   automatic_brightness follow AC/battery and the sun
+---   brightness_command   the command that sets the brightness, with {percent}
+---                        for the number (default in systems/brightness/plan.lua)
 ---   monitor_rules        declarative hl.monitor() tables, applied at config load
 ---   autostart            what to launch with the session: { command, workspace? }
 ---                        entries, already ordered and with wrappers applied

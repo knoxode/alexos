@@ -97,6 +97,7 @@ After either, `hyprctl reload` loads the change.
 | `repairStale` | Put a monitor that comes up on an empty out-of-range workspace back on its own range |
 | `dynamicMonitors` | Choose modes and positions from the monitors present |
 | `automaticBrightness` | Follow AC/battery and the sun |
+| `brightnessCommand` | The command that sets the brightness; `{percent}` is replaced by the number. Default `noctalia msg brightness-set '*' {percent}`. Change this, not the Lua, if the tool changes; it must contain `{percent}` |
 | `monitorRules` | Declarative `hl.monitor()` rules, applied while the config loads |
 
 `alexos.hyprland.autostart` is a set of named entries (`enable`, `command`,
@@ -127,8 +128,8 @@ Three more options are not sent to Lua:
 | System | Plans | Pipeline |
 |--------|-------|----------|
 | `workspaces` | `rule` and `bind` (layout), `focus` (repair, restore) | rules and binds are state: identical ones are skipped; focus always runs |
-| `display` | `monitor` (mode, position, scale per monitor) | applied every time |
-| `brightness` | `brightness` (percent from the sun curve) | applied every time |
+| `display` | `monitor` (mode, position, scale per monitor) | the plan leaves out a monitor already in that mode, scale and place (compared with the live monitor, not the last apply) |
+| `brightness` | `brightness` (percent from the sun curve, and the command to set it) | remembered for 60 s: the same percent and command inside that minute is skipped, after it the value is sent again (the 30-minute refresh) |
 | `power` | `powerprofile` | applied every time |
 | `appearance` | `decoration` (blur/shadow profile) | the same profile is skipped |
 | `autostart` | `shell` and `launch` | once per session |
@@ -307,8 +308,8 @@ aos hypr dev test headless              # headless-monitor test in a running ses
 | `core_test` | ops, debug-file filtering, error handling, the log encoder, daily rotation |
 | `ipc_test` | the IPC registry (validation, logging, publishing) and the real entry points through the events module |
 | `workspaces_plan_test` | workspaces plans; differential against the old implementation when available |
-| `pipeline_test` | log, skip, dedupe, dry run, invalidation, the workspaces system |
-| `systems_test` | display, brightness, power, appearance, sun times, policy |
+| `pipeline_test` | log, skip, dedupe (and kinds that expire), dry run, invalidation, the workspaces system |
+| `systems_test` | display (including skipping a monitor already in place), brightness (command, resend window), power, appearance, sun times, policy |
 | `rules_test` | trait composition, layer order, tag consistency |
 | `autostart_test` | autostart plans and commands, shutdown |
 | `events_policy_test` | what host policy and battery state gate in the events |

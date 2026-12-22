@@ -59,6 +59,7 @@
     repair_stale = host.policy.repairStale;
     dynamic_monitors = host.policy.dynamicMonitors;
     automatic_brightness = host.policy.automaticBrightness;
+    brightness_command = host.policy.brightnessCommand;
     monitor_rules = host.policy.monitorRules;
     autostart = luaAutostart;
   });
@@ -175,6 +176,10 @@ in {
 
   # `aos hypr ...`: log reading, debug rules, plan explanations.
   assertions = [
+    {
+      assertion = lib.hasInfix "{percent}" host.policy.brightnessCommand;
+      message = "alexos.hyprland.policy.brightnessCommand must contain {percent}, where the brightness number goes.";
+    }
     {
       assertion = host.tools.dev.users == [] || host.tools.enable;
       message = "alexos.hyprland.tools.dev.users needs alexos.hyprland.tools.enable: `aos hypr dev` is reached through `aos hypr`.";

@@ -136,6 +136,16 @@
                 default = true;
                 description = "Follow AC/battery and the sun.";
               };
+              brightnessCommand = lib.mkOption {
+                type = lib.types.str;
+                default = "noctalia msg brightness-set '*' {percent}";
+                example = "brightnessctl set {percent}%";
+                description = ''
+                  The command that sets the screen brightness. {percent} is
+                  replaced by the number (1-100). Change this, and nothing in
+                  the Lua, if the tool that sets brightness changes.
+                '';
+              };
               monitorRules = lib.mkOption {
                 type = lib.types.listOf (lib.types.attrsOf (lib.types.oneOf [
                   lib.types.bool

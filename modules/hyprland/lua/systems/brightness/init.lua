@@ -11,9 +11,14 @@ local sun = require("lib.sun")
 
 local M = {}
 
--- Brightness is set on every call, as it always was (a periodic refresh is
--- meant to re-apply it), so nothing is deduplicated here.
-local submit = pipeline.submitter("brightness", applier.apply)
+-- The brightness command is not read back (it may be a tool outside Hyprland),
+-- so the pipeline remembers what was last sent. The same value, with the same
+-- command, within this many seconds counts as unchanged and is not re-sent: it
+-- drops the repeats one power event causes. After that it is sent again, so
+-- the periodic refresh still corrects a brightness changed by hand.
+local RESEND_AFTER = 60
+
+local submit = pipeline.submitter("brightness", applier.apply, { stateful = { brightness = RESEND_AFTER } })
 
 ---@param ctx ctx.Context
 M.update = ops.op("brightness.update", function(ctx)

@@ -6,7 +6,8 @@
 ---   1. log     the whole plan, at debug level (state over time, in the log)
 ---   2. skip    action kinds the debug file excludes (`skip=bind,focus`)
 ---   3. dedupe  state kinds identical to what was last applied (rules,
----              binds); events like `focus` are never deduped
+---              binds); events like `focus` are never deduped. A kind can
+---              also be remembered for a limited time only (see `stateful`)
 ---   4. dryrun  if the debug file says so, stop here: log, apply nothing
 ---   5. apply   hand what is left to the system's apply function
 ---
@@ -25,14 +26,22 @@ local M = {}
 -- system -> kind -> encoded group, as last applied
 local last = {}
 
+-- system -> kind -> when it was last applied (seconds), for kinds that expire
+local last_at = {}
+
+--- The clock, in seconds. A field so tests can move time.
+M.clock = os.time
+
 --- Forget what was last applied, for one system or for all.
 ---
 ---@param system? string
 function M.invalidate(system)
   if system then
     last[system] = nil
+    last_at[system] = nil
   else
     last = {}
+    last_at = {}
   end
 end
 
@@ -48,7 +57,10 @@ end
 ---@param system string  name used to remember the last apply, e.g. "workspaces"
 ---@param actions { kind: string }[]
 ---@param apply fun(actions: table[])  applies what remains; may raise
----@param opts? { stateful?: table<string, boolean> }  kinds that are state, not events
+---@param opts? { stateful?: table<string, boolean|number> }  kinds that are state, not events.
+---   `true` remembers what was applied until invalidated; a number is how many
+---   seconds the memory lasts, after which the same value is applied again (for
+---   state that should be re-asserted now and then, like brightness).
 ---@return pipeline.Result
 function M.run(system, actions, apply, opts)
   local stateful = opts and opts.stateful or {}
@@ -73,13 +85,17 @@ function M.run(system, actions, apply, opts)
 
   local keep, encoded = {}, {}
   local seen = last[system] or {}
+  local seen_at = last_at[system] or {}
+  local now = M.clock()
 
   for _, kind in ipairs(order) do
     if mods.skip[kind] then
       result.skipped = result.skipped + counts[kind]
     elseif stateful[kind] then
       encoded[kind] = json.encode(groups[kind])
-      if seen[kind] == encoded[kind] then
+      local max_age = stateful[kind]
+      local fresh = type(max_age) ~= "number" or now - (seen_at[kind] or 0) < max_age
+      if seen[kind] == encoded[kind] and fresh then
         result.unchanged = result.unchanged + counts[kind]
       else
         keep[kind] = true
@@ -109,8 +125,14 @@ function M.run(system, actions, apply, opts)
     -- Only kinds that were not skipped are in `encoded`, and unchanged ones
     -- already hold this value, so this records exactly what just applied.
     last[system] = last[system] or {}
+    last_at[system] = last_at[system] or {}
     for kind, text in pairs(encoded) do
       last[system][kind] = text
+      -- Only what was just sent starts a new window: an unchanged repeat must
+      -- not extend it, or the value would never be re-asserted.
+      if keep[kind] then
+        last_at[system][kind] = now
+      end
     end
   end
 
@@ -124,7 +146,7 @@ end
 ---
 ---@param system string
 ---@param apply fun(actions: table[])
----@param opts? { stateful?: table<string, boolean> }
+---@param opts? { stateful?: table<string, boolean|number> }
 ---@return fun(actions: table[]): pipeline.Result
 function M.submitter(system, apply, opts)
   return ops.op(system .. ".apply", function(actions)

@@ -5,9 +5,16 @@
 --- 100% on AC or 25% on battery.
 ---
 --- Actions:
----   { kind = "brightness", percent = 63 }
+---   { kind = "brightness", percent = 63, command = "noctalia msg brightness-set '*' {percent}" }
+---
+--- The command is the host's choice (policy.brightness_command), so the tool
+--- that sets the brightness can change without touching this code. {percent}
+--- is replaced by the number.
 
 local M = {}
+
+--- What sets the brightness unless the host says otherwise.
+M.DEFAULT_COMMAND = "noctalia msg brightness-set '*' {percent}"
 
 local MAX_AC = 100
 local MAX_BATTERY = 25
@@ -39,9 +46,15 @@ end
 ---@param now integer
 ---@param start_time integer|nil
 ---@param end_time integer|nil
----@return { kind: string, percent: integer }[]
+---@return { kind: string, percent: integer, command: string }[]
 function M.plan(ctx, now, start_time, end_time)
-  return { { kind = "brightness", percent = M.calculate(ctx.on_AC, now, start_time, end_time) } }
+  return {
+    {
+      kind = "brightness",
+      percent = M.calculate(ctx.on_AC, now, start_time, end_time),
+      command = (ctx.policy or {}).brightness_command or M.DEFAULT_COMMAND,
+    },
+  }
 end
 
 return M

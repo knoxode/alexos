@@ -436,20 +436,88 @@ test("power system: sets the profile on every call", function()
   eq(log[1], "exec powerprofilesctl set performance")
 end)
 
-test("brightness system: uses the sun window and sets it every call", function()
+local function brightness_system(clock)
+  local pipeline = require("core.pipeline")
+  pipeline.invalidate()
+  pipeline.clock = clock or function() return 1000 end
   local log = stub_hl()
   package.loaded["lib.sun"] = {
     times = function() return { sunrise = 0, sunset = 0 } end,
     effective = function() return nil, nil end,
   }
   package.loaded["systems.brightness"] = nil
-  local brightness = require("systems.brightness")
-  brightness.update(ctx_for({}, true))
-  brightness.update(ctx_for({}, true))
-  eq(#log, 2)
-  eq(log[1], "exec noctalia msg brightness-set '*' 1", "unknown window means minimum")
+  return require("systems.brightness"), log, pipeline
+end
+
+local function brightness_done(pipeline)
+  pipeline.clock = os.time
+  pipeline.invalidate()
   package.loaded["lib.sun"] = nil
   package.loaded["systems.brightness"] = nil
+end
+
+test("brightness system: uses the sun window; a repeat within a minute is not re-sent", function()
+  local now = 1000
+  local brightness, log, pipeline = brightness_system(function() return now end)
+  brightness.update(ctx_for({}, true))
+  eq(#log, 1)
+  eq(log[1], "exec noctalia msg brightness-set '*' 1", "unknown window means minimum")
+  now = 1030
+  brightness.update(ctx_for({}, true))
+  eq(#log, 1, "the same value 30 s later is not sent again")
+  now = 1059
+  brightness.update(ctx_for({}, true))
+  eq(#log, 1, "nor at 59 s: the repeats did not extend the window")
+  now = 1061
+  brightness.update(ctx_for({}, true))
+  eq(#log, 2, "after a minute it is sent again, as the periodic refresh intends")
+  brightness_done(pipeline)
+end)
+
+test("brightness system: a different value is sent at once", function()
+  local brightness, log, pipeline = brightness_system()
+  brightness.update(ctx_for({}, true))
+  -- inside the window, with a window that makes it brighter
+  package.loaded["lib.sun"] = {
+    times = function() return { sunrise = 0, sunset = 0 } end,
+    effective = function(_, now) return now - 3600, now + 3600 end,
+  }
+  package.loaded["systems.brightness"] = nil
+  brightness = require("systems.brightness")
+  brightness.update(ctx_for({}, true))
+  eq(#log, 2, "a new percent is not held back by the window")
+  brightness_done(pipeline)
+end)
+
+test("brightness system: the host's command is used, and changing it re-sends", function()
+  local brightness, log, pipeline = brightness_system()
+  local function with(command)
+    return ctx_mod.read({ policy = { brightness_command = command }, monitors = {}, on_AC = true })
+  end
+  brightness.update(with("brightnessctl set {percent}%"))
+  eq(log[1], "exec brightnessctl set 1%")
+  brightness.update(with("brightnessctl set {percent}%"))
+  eq(#log, 1, "same command and value: not re-sent")
+  brightness.update(with("light -S {percent}"))
+  eq(#log, 2, "another command is a different action, sent at once")
+  eq(log[2], "exec light -S 1")
+  brightness_done(pipeline)
+end)
+
+test("brightness plan and apply: the command carries {percent}, with a default", function()
+  local plan = require("systems.brightness.plan")
+  local actions = plan.plan(ctx_for({}, true), 0, nil, nil)
+  eq(actions[1].command, "noctalia msg brightness-set '*' {percent}", "default command")
+  local custom = plan.plan(ctx_mod.read({ policy = { brightness_command = "x {percent}" }, monitors = {}, on_AC = true }), 0, nil, nil)
+  eq(custom[1].command, "x {percent}")
+
+  local ran = {}
+  local host = { exec_cmd = function(c) ran[#ran + 1] = c end }
+  local apply = require("systems.brightness.apply").apply
+  apply({ { kind = "brightness", percent = 42, command = "set {percent} and {percent}%" } }, host)
+  eq(ran[1], "set 42 and 42%", "every placeholder is replaced")
+  apply({ { kind = "brightness", percent = 7 } }, host)
+  eq(ran[2], "noctalia msg brightness-set '*' 7", "no command in the action: the default")
 end)
 
 test("dryrun on a system: appearance logs the plan and changes nothing", function()

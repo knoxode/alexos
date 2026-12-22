@@ -62,6 +62,53 @@ end
 
 -- debug file parsing of the new words ---------------------------------------
 
+test("pipeline: a stateful kind with a time limit is re-applied once the limit has passed", function()
+  setup()
+  local now = 0
+  pipeline.clock = function() return now end
+  local applied = {}
+  local function run(actions)
+    return pipeline.run("timed", actions, function(a) applied[#applied + 1] = #a end, { stateful = { level = 60, rule = true } })
+  end
+  local level = { { kind = "level", value = 5 } }
+
+  eq(run(level).applied, 1, "first time")
+  now = 30
+  local again = run(level)
+  eq(again.unchanged, 1, "within the limit")
+  eq(again.applied, 0, "within the limit, nothing applied")
+  now = 59
+  eq(run(level).unchanged, 1, "an unchanged repeat does not extend the window")
+  now = 60
+  eq(run(level).applied, 1, "at the limit it is applied again")
+  now = 61
+  eq(run(level).unchanged, 1, "and that starts a new window")
+  now = 62
+  eq(run({ { kind = "level", value = 6 } }).applied, 1, "a different value is applied at once")
+
+  -- An unchanged timed kind must not be refreshed because something else in the
+  -- same plan was applied: that would let the window slide for ever.
+  pipeline.invalidate()
+  now = 1000
+  run(level)
+  now = 1030
+  local mixed = run({ { kind = "level", value = 5 }, { kind = "rule", id = 9 } })
+  eq(mixed.unchanged, 1, "the level is unchanged")
+  eq(mixed.applied, 1, "the rule is applied")
+  now = 1061
+  eq(run(level).applied, 1, "the level window still ends 60 s after it was sent")
+
+  -- a kind marked true never expires
+  local rule = { { kind = "rule", id = 1 } }
+  eq(run(rule).applied, 1)
+  now = 100000
+  eq(run(rule).unchanged, 1, "true means until invalidated")
+
+  pipeline.invalidate()
+  eq(run(level).applied, 1, "invalidate forgets the time limit too")
+  pipeline.clock = os.time
+end)
+
 test("rules: dryrun, live and skip= parse; unknown words are problems", function()
   local parsed, problems = rules.parse("a.* dryrun\nb.* debug live\nc.* skip=bind,focus\nd.* nonsense\ne.* debug debug\nf.*")
   eq(#parsed, 3, "good rules")
