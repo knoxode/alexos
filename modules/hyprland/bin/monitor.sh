@@ -182,6 +182,9 @@ case "$cmd" in
         else ((capture("^(?<side>right-of|left-of|above|below):(?<ref>.*)$")? // null) as $m
               | if $m then $m.side + ":" + ($names[$m.ref] // $m.ref) else . end) end;
       def key: if (.description // "") == "" then "port:" + .name else .description end;
+      # The config writes an empty table as [] (it cannot tell it from an empty
+      # list), so what should be an object may arrive as an array.
+      def obj: if type == "object" then . else {} end;
       . as $mons
       | ($mons | map(key)) as $descs
       | ($mons | map({key: key, value: .name}) | from_entries) as $names
@@ -193,8 +196,8 @@ case "$cmd" in
          else {how: "none"} end) as $pick
       | ($mons[] as $m
          | ($m | key) as $id
-         | ($db.monitors[$id] // {}) as $device
-         | (($pick.setup.layout // {})[$id] // {}) as $place
+         | (($db.monitors | obj)[$id] // {}) as $device
+         | ((($pick.setup.layout // {}) | obj)[$id] // {}) as $place
          | [ ($device | if .mode then "mode=" + .mode else empty end),
              ($device | if .scale then "scale=" + (.scale | tostring) else empty end),
              ($place.position | pos_text($names) | if . then "position=" + . else empty end),

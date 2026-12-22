@@ -694,6 +694,25 @@ cat >"$mw/st/hypr/monitors.json" <<'EOF'
 EOF
 expect_has "monitor list: a setup naming a monitor that is not here is not used" "placed automatically" "$(mon list --color never)"
 
+# The config writes an empty table as [] : list must cope with that shape, which
+# is what a real monitors.json has when nothing is saved per monitor
+cat >"$mw/st/hypr/monitors.json" <<'EOF'
+{"monitors":[],"setups":[{"layout":{"BOE laptop":{"position":"0,0","rank":1},"Dell U2720Q":{"position":"right-of:BOE laptop","rank":2}},"members":["BOE laptop","Dell U2720Q"]}]}
+EOF
+out="$(mon list --color never)"
+expect_lacks "monitor list: an empty monitors table written as [] is not an error" "jq:" "$out"
+expect_has "monitor list: and the setup is still found" "saved for exactly these monitors" "$out"
+cat >"$mw/st/hypr/monitors.json" <<'EOF'
+{"monitors":[],"setups":[{"layout":[],"members":["BOE laptop","Dell U2720Q"]}]}
+EOF
+out="$(mon list --color never)"
+expect_lacks "monitor list: an empty layout written as [] is not an error" "jq:" "$out"
+expect_has "monitor list: it is still a saved setup" "saved for exactly these monitors" "$out"
+cat >"$mw/st/hypr/monitors.json" <<'EOF'
+{"monitors":[],"setups":[]}
+EOF
+expect_has "monitor list: nothing saved at all, in the written shape" "placed automatically" "$(mon list --color never)"
+
 # a monitor that reports no description is shown, and found in the saved data, by its port
 cat >"$MON_JSON" <<'EOF'
 [{"name":"eDP-1","description":"BOE laptop","width":1920,"height":1080,"refreshRate":60.0,"scale":1.0,"x":0,"y":0},
