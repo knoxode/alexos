@@ -1,0 +1,38 @@
+usage() {
+  cat <<'EOF'
+aos hypr: tools for the alexos Hyprland config
+
+  logs      read and follow the operation log
+  debug     choose what the config logs, or dry-runs
+  explain   show the last plan an operation made, and what happened to it
+  dev       development tools (relink, test); installed per user
+
+Run `aos hypr <command> --help` for details.
+EOF
+}
+
+sub="${1:-}"
+
+case "$sub" in
+  "" | -h | --help | help)
+    usage
+    ;;
+  logs | debug | explain)
+    shift
+    exec "aos-hypr-$sub" "$@"
+    ;;
+  dev)
+    shift
+    if ! command -v aos-hypr-dev >/dev/null 2>&1; then
+      echo "aos hypr dev: not installed for this user" >&2
+      echo "  add the user to alexos.hyprland.tools.dev.users" >&2
+      exit 1
+    fi
+    exec aos-hypr-dev "$@"
+    ;;
+  *)
+    echo "aos hypr: unknown command '$sub'" >&2
+    usage >&2
+    exit 2
+    ;;
+esac

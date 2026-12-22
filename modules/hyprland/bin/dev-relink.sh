@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # hypr-relink: point ~/.config/hypr at a worktree's Lua, reversibly.
 #
-#   hypr-relink.sh on [WORKTREE_LUA_DIR]   relink; remember every original target
-#   hypr-relink.sh off                     restore exactly what was there
-#   hypr-relink.sh status
+#   aos hypr dev relink on [WORKTREE_LUA_DIR]   relink; remember every original target
+#   aos hypr dev relink off                     restore exactly what was there
+#   aos hypr dev relink status
 #
 # Only symlinks into /nix/store are replaced, and only files the worktree has.
 # Generated files (host.lua, devices.lua, .luarc.json) are never touched.
@@ -15,7 +15,7 @@ set -euo pipefail
 CONF="$HOME/.config/hypr"
 STATE_DIR="$HOME/.local/state/hypr-relink"
 STATE="$STATE_DIR/state.tsv"
-DEFAULT_SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/modules/hyprland/lua"
+DEFAULT_SRC="${HYPR_LUA_SRC:-$HOME/alexos/modules/hyprland/lua}"
 
 cmd="${1:-status}"
 

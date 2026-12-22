@@ -34,8 +34,13 @@ Per-host differences are data (the host policy), not branches in the code.
 
 ```
 modules/hyprland/
-  default.nix        Hjem wiring; generates host.lua, devices.lua, .luarc.json
-  tests/             Plain-Lua tests (run.sh runs them all)
+  default.nix        Hjem wiring; generates host.lua, devices.lua, .luarc.json;
+                     registers `aos hypr`; the log-pruning timer
+  options.nix        The alexos.hyprland options
+  tools.nix          Builds the bin/ scripts into packages
+  bin/               The `aos hypr` commands, one script each (logs, debug,
+                     explain, dev, and the two dev tools)
+  tests/             Plain-Lua tests (run.sh runs them all) and tools_test.sh
   lua/
     hyprland.lua     Entry point: requires and policy-dependent setup only
     policy.lua       Host policy with defaults (reads the generated host.lua)
@@ -71,8 +76,8 @@ The rest are store links too. For live editing without a rebuild:
 
 - **Main checkout**: `hjem-impure` replaces the links with links into
   `~/alexos/modules/hyprland/lua`. The next rebuild restores the pure links.
-- **Any other worktree**: `bash scripts/hypr-relink.sh on` (and `off`) links the
-  config at that worktree's Lua and puts back exactly what was there. Set
+- **Any other worktree**: `aos hypr dev relink on` (and `off`) links the
+  config at that checkout's Lua and puts back exactly what was there. Set
   `HOST_LUA=<store path of a built host.lua>` when the worktree's host policy is
   newer than the running generation's.
 
@@ -105,6 +110,14 @@ autostart.signal = { command = "signal-desktop"; prefix = "uwsm app --"; order =
 
 The options are serialised into `host.lua` by `lib.generators.toLua`, and
 `policy.lua` fills in defaults for anything missing.
+
+Three more options are not sent to Lua:
+
+| Option | Meaning |
+|--------|---------|
+| `tools.enable` | Install `aos hypr` (default on) |
+| `tools.dev.users` | Users who also get `aos hypr dev` (default none) |
+| `log.retentionDays` | Days of daily log archives to keep (default 7) |
 
 ---
 
@@ -163,16 +176,33 @@ A rule on an operation applies to everything beneath it. Errors always log.
 ### The log
 
 `~/.local/state/hypr/alexos.jsonl`, one JSON object per line (`ts`, `level`,
-`path`, `msg`, `data`):
-
-```bash
-tail -f ~/.local/state/hypr/alexos.jsonl | jq -c '{path, level, msg}'
-jq -c 'select(.level == "error")' ~/.local/state/hypr/alexos.jsonl
-jq -c 'select(.path | startswith("events.monitorChange"))' ~/.local/state/hypr/alexos.jsonl
-```
-
+`path`, `msg`, `data`). Read it with `aos hypr logs` (below), or with `jq`.
 Records carry nested `data` (the plan, the context), so state over time is in
 the log. Notifications are for errors only.
+
+**Retention.** The first record written on a new day renames the previous
+file to `alexos-YYYY-MM-DD.jsonl` (a rename, so nothing runs in the
+compositor). A user timer, `hypr-log-prune.timer`, runs daily and deletes
+archives older than `alexos.hyprland.log.retentionDays` (default 7). There is
+no size cap: a debug level left on for a whole day is not limited.
+
+### The `aos hypr` commands
+
+`aos` is the alexos command (`modules/core/aos.nix`). A module registers
+itself with `alexos.aos.commands.<name>`, and `aos <name> ...` runs it, so the
+Hyprland module's commands are `aos hypr <command>`:
+
+| Command | Does |
+|---------|------|
+| `aos hypr logs` | Read or follow the log, across the daily archives: `-f` follow, `-p 'workspaces.*'` by operation, `-l warn` by level, `-s 30m` by age, `-n 20` last N, `-r` raw JSON |
+| `aos hypr debug` | Edit the debug file safely: `set GLOB WORDS`, `unset GLOB`, `list`, `clear`. Words are checked before they are written |
+| `aos hypr explain OP` | The last plan an operation made and what happened to it (needs debug level on for it) |
+| `aos hypr dev ...` | `relink on/off/status` and `test lua`/`test headless`; only for `tools.dev.users` |
+
+Each is one script in `bin/`, built by `tools.nix` with `writeShellApplication`
+(so shellcheck runs at build time, and `jq` is pinned, not assumed). The debug
+file it writes is the one the config reads: the test round-trips it through the
+config's own parser.
 
 ### Adding to it
 
@@ -214,13 +244,14 @@ anything sets it, stop the config with a message.
 ## Testing
 
 ```bash
-bash modules/hyprland/tests/run.sh      # all suites, plain Lua 5.4, no Hyprland
-bash scripts/hypr-workspace-test.sh     # headless-monitor test in a running session
+bash modules/hyprland/tests/run.sh      # all Lua suites, plain Lua 5.4, no Hyprland
+bash modules/hyprland/tests/tools_test.sh  # `aos hypr`, against a fixture log (builds aos)
+aos hypr dev test headless              # headless-monitor test in a running session
 ```
 
 | Suite | Covers |
 |-------|--------|
-| `core_test` | ops, debug-file filtering, error handling, the log encoder |
+| `core_test` | ops, debug-file filtering, error handling, the log encoder, daily rotation |
 | `workspaces_plan_test` | workspaces plans; differential against the old implementation when available |
 | `pipeline_test` | log, skip, dedupe, dry run, invalidation, the workspaces system |
 | `systems_test` | display, brightness, power, appearance, sun times, policy |
@@ -229,6 +260,7 @@ bash scripts/hypr-workspace-test.sh     # headless-monitor test in a running ses
 | `events_policy_test` | what host policy and battery state gate in the events |
 | `config_smoke_test` | the whole config loads against a fake Hyprland |
 | `hotplug_sim_test` | wonky monitor timing (late listings, lingering removals, flapping) |
+| `tools_test.sh` | `aos`, `logs` (filters, archives, follow), `explain`, `debug` (and its file read back by the config's parser), dev gating |
 
 The headless script creates and removes a headless monitor with
 `hyprctl output create headless` and checks rules, binds and workspaces. A

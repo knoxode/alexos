@@ -14,6 +14,36 @@
           type = lib.types.attrsOf (lib.types.listOf lib.types.str);
           default = {};
         };
+        tools = {
+          enable = lib.mkOption {
+            type = lib.types.bool;
+            default = true;
+            description = ''
+              Install `aos hypr`: commands for reading the operation log, choosing
+              what the config logs, and explaining a plan. Registered with `aos`
+              (modules/core/aos.nix).
+            '';
+          };
+          dev.users = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [];
+            example = ["shaiikura"];
+            description = ''
+              Users who also get `aos hypr dev`: relinking the live config to a
+              checkout and running the test suites. Off for everyone by default;
+              these only make sense where the alexos repository is checked out.
+            '';
+          };
+        };
+        log.retentionDays = lib.mkOption {
+          type = lib.types.ints.positive;
+          default = 7;
+          description = ''
+            The operation log starts a new file each day (alexos-YYYY-MM-DD.jsonl
+            beside alexos.jsonl, in ~/.local/state/hypr). Archives older than this
+            many days are deleted by a daily user timer.
+          '';
+        };
         autostart = lib.mkOption {
           description = ''
             Applications Hyprland launches with the session, by name. A host

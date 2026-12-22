@@ -2,7 +2,7 @@
 # Workspace behaviour test for the Hyprland Lua config, using a headless monitor
 # in place of the HDMI port (no NVIDIA card involved). Runs unattended.
 #
-#   bash scripts/hypr-workspace-test.sh    # exit 0 = all pass; log in $XDG_STATE_HOME/hypr-test
+#   aos hypr dev test headless    # exit 0 = all pass; log in $XDG_STATE_HOME/hypr-test
 #
 # Expectations (nomad policy: primary = internal eDP-1, dynamic_monitors):
 #   1 monitor : workspace rules 1-10 -> eDP-1; SUPER+0..9 each bound once
@@ -10,7 +10,11 @@
 #               twice each (N+5 on the other monitor, then N)
 #   back to 1 : exactly the 1-monitor state again, active workspace valid
 set -u
-export HYPRLAND_INSTANCE_SIGNATURE="${HYPRLAND_INSTANCE_SIGNATURE:-$(ls /run/user/$(id -u)/hypr/ | head -1)}"
+if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+  # The newest instance directory is the running session.
+  HYPRLAND_INSTANCE_SIGNATURE="$(find "/run/user/$(id -u)/hypr" -mindepth 1 -maxdepth 1 -printf '%T@ %f\n' | sort -rn | sed -n 1p | cut -d' ' -f2)"
+fi
+export HYPRLAND_INSTANCE_SIGNATURE
 OUT=headless-test
 dir="${XDG_STATE_HOME:-$HOME/.local/state}/hypr-test"; mkdir -p "$dir"
 log="$dir/$(date +%Y%m%d-%H%M%S).log"

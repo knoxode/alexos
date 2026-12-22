@@ -26,6 +26,7 @@
   };
 
   alexos.hyprland = {
+    tools.dev.users = ["shaiikura"];
     latitude = 51.75;
     longitude = -1.25;
     policy = {

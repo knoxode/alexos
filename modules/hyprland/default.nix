@@ -8,6 +8,7 @@
   ...
 }: let
   host = config.alexos.hyprland;
+  tools = import ./tools.nix {inherit pkgs;};
 
   # Hyprland itself is installed by programs.hyprland (modules/core/programs.nix).
   # This module only places its configuration: every user gets the Lua files
@@ -171,4 +172,40 @@ in {
   # Start the polkit agent with the session (Hyprland ships hyprland-session.target).
   systemd.packages = [pkgs.hyprpolkitagent];
   systemd.user.services.hyprpolkitagent.wantedBy = ["hyprland-session.target"];
+
+  # `aos hypr ...`: log reading, debug rules, plan explanations.
+  assertions = [
+    {
+      assertion = host.tools.dev.users == [] || host.tools.enable;
+      message = "alexos.hyprland.tools.dev.users needs alexos.hyprland.tools.enable: `aos hypr dev` is reached through `aos hypr`.";
+    }
+  ];
+
+  alexos.aos.commands.hypr = lib.mkIf host.tools.enable {
+    package = tools.aos-hypr;
+    description = "Hyprland config: logs, debug rules, explain (and dev)";
+  };
+
+  users.users = lib.genAttrs host.tools.dev.users (_: {
+    packages = [tools.aos-hypr-dev];
+  });
+
+  # The Lua starts a new log file each day (a cheap rename, safe in the
+  # compositor); deleting old ones happens here, outside it.
+  systemd.user.services.hypr-log-prune = {
+    description = "Delete Hyprland operation logs past their retention";
+    serviceConfig = {
+      Type = "oneshot";
+      # %S is the user's state directory. The leading `-` tolerates it not existing yet.
+      ExecStart = "-${pkgs.findutils}/bin/find %S/hypr -maxdepth 1 -name 'alexos-*.jsonl' -mmin +${toString (host.log.retentionDays * 1440)} -delete";
+    };
+  };
+  systemd.user.timers.hypr-log-prune = {
+    description = "Prune Hyprland operation logs daily";
+    wantedBy = ["timers.target"];
+    timerConfig = {
+      OnCalendar = "daily";
+      Persistent = true;
+    };
+  };
 }

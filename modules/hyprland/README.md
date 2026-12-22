@@ -8,3 +8,6 @@ The Lua is in [`lua/`](lua/); [`default.nix`](default.nix) places it into
 `~/.config/hypr/` through Hjem. Host data (policy, autostart, keyboards) is
 generated from `hosts/<host>/default.nix` (`alexos.hyprland`). Run the
 tests with `bash modules/hyprland/tests/run.sh`.
+
+The commands are `aos hypr logs|debug|explain` (and `dev`); see the Diagnostics
+section of the architecture doc. Their tests: `bash modules/hyprland/tests/tools_test.sh`.

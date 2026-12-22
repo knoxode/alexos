@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+# Tests for `aos hypr` (logs, debug, explain, dev gating), against a fixture
+# log in a temporary state directory. Never touches the real state directory.
+#
+#   bash modules/hyprland/tests/tools_test.sh
+#
+# Builds `aos` from the nomad configuration (so the module's registration is
+# part of what is tested), or uses AOS=<store path of the aos package>.
+# Needs a Lua 5.4 for the debug-file round trip: `lua` on PATH, or nix.
+set -u
+cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
+
+passed=0
+failed=0
+
+if [ -z "${AOS:-}" ]; then
+  AOS="$(nix build --no-link --print-out-paths '.#nixosConfigurations.nomad.config.alexos.aos.package' 2>/dev/null | tail -1)"
+fi
+[ -d "$AOS/bin" ] || { echo "could not build aos"; exit 1; }
+export PATH="$AOS/bin:$PATH"
+
+if command -v lua >/dev/null 2>&1; then
+  LUA=(lua)
+else
+  LUA=(nix shell nixpkgs#lua5_4 --command lua)
+fi
+
+state="$(mktemp -d)"
+trap 'rm -rf "$state"' EXIT
+export XDG_STATE_HOME="$state"
+mkdir -p "$state/hypr"
+
+ok() { passed=$((passed + 1)); }
+bad() { failed=$((failed + 1)); printf 'FAIL %s\n     %s\n' "$1" "$2"; }
+
+# expect NAME EXPECTED ACTUAL
+expect() {
+  if [ "$2" = "$3" ]; then ok; else bad "$1" "expected [$2], got [$3]"; fi
+}
+# expect_has NAME NEEDLE HAYSTACK
+expect_has() {
+  if [[ "$3" == *"$2"* ]]; then ok; else bad "$1" "missing [$2] in [$3]"; fi
+}
+expect_lacks() {
+  if [[ "$3" != *"$2"* ]]; then ok; else bad "$1" "unexpected [$2] in [$3]"; fi
+}
+
+cat >"$state/hypr/alexos-2026-12-20.jsonl" <<'EOF'
+{"ts":"2026-12-20T09:00:00","level":"info","path":"events.startup","msg":"started"}
+{"ts":"2026-12-20T09:00:01","level":"debug","path":"events.startup>workspaces.layout>workspaces.apply","msg":"plan","data":{"actions":[{"kind":"rule","workspace":"1"}]}}
+EOF
+cat >"$state/hypr/alexos.jsonl" <<'EOF'
+{"ts":"2026-12-21T10:00:00","level":"error","path":"events.monitorChange>display.configure","msg":"boom"}
+not json at all
+{"ts":"2026-12-21T10:00:05","level":"debug","path":"events.monitorChange>workspaces.layout>workspaces.apply","msg":"plan","data":{"actions":[{"kind":"rule","workspace":"6"},{"kind":"bind","key":"1"}]}}
+{"ts":"2026-12-21T10:00:05","level":"debug","path":"events.monitorChange>workspaces.layout>workspaces.apply","msg":"applied","data":{"applied":2}}
+{"ts":"2026-12-21T10:00:06","level":"warn","op":"legacy.op","msg":"old field name"}
+EOF
+
+# ---- aos itself ------------------------------------------------------------
+
+out="$(aos)"
+expect_has "aos lists the hypr module" "hypr" "$out"
+out="$(aos nope 2>&1)"; rc=$?
+expect "aos rejects an unknown module" "2" "$rc"
+expect_has "aos says why" "unknown module 'nope'" "$out"
+expect_has "aos hypr lists its commands" "explain" "$(aos hypr)"
+
+# ---- logs ------------------------------------------------------------------
+
+all="$(aos hypr logs)"
+expect "logs reads the archive and the live file in order" "6" "$(printf '%s\n' "$all" | wc -l)"
+expect "logs puts the archive first" "09:00:00" "$(printf '%s\n' "$all" | head -1 | cut -c1-8)"
+expect_has "logs reads the legacy op field" "legacy.op" "$all"
+expect_lacks "logs skips a corrupt line" "not json" "$all"
+
+expect "logs --level warn keeps warn and error only" "2" "$(aos hypr logs -l warn | wc -l)"
+expect "logs --path matches any segment of the call path" "3" "$(aos hypr logs -p 'workspaces.*' | wc -l)"
+expect "logs --path with no wildcard is exact" "2" "$(aos hypr logs -p events.startup | wc -l)"
+expect "logs --path does not match inside a name" "0" "$(aos hypr logs -p 'workspaces' | wc -l)"
+expect "logs --last takes the tail" "2" "$(aos hypr logs -n 2 | wc -l)"
+expect_has "logs --raw prints JSON" '{"ts":' "$(aos hypr logs -n 1 -r)"
+expect_has "logs --files lists the archive" "alexos-2026-12-20.jsonl" "$(aos hypr logs --files)"
+
+out="$(aos hypr logs --since 1h 2>&1)"; rc=$?
+expect "logs --since finds nothing in old records (still success)" "0" "$rc"
+expect "logs --since prints nothing for old records" "" "$out"
+out="$(aos hypr logs --since soon 2>&1)"; rc=$?
+expect "logs rejects a bad duration" "2" "$rc"
+aos hypr logs -l loud >/dev/null 2>&1; expect "logs rejects a bad level" "2" "$?"
+
+# a record from this moment is found by --since
+now="$(date +%Y-%m-%dT%H:%M:%S)"
+printf '{"ts":"%s","level":"info","path":"fresh.op","msg":"just now"}\n' "$now" >>"$state/hypr/alexos.jsonl"
+expect_has "logs --since includes a fresh record" "just now" "$(aos hypr logs --since 5m)"
+
+# follow: sees a matching record written afterwards, ignores the others
+followed="$state/followed.txt"
+(timeout 4 aos hypr logs -f -p 'live.*' >"$followed" 2>&1 &)
+sleep 1.5
+printf '{"ts":"%s","level":"info","path":"live.test","msg":"hello follow"}\n' "$now" >>"$state/hypr/alexos.jsonl"
+printf '{"ts":"%s","level":"info","path":"other.op","msg":"not for me"}\n' "$now" >>"$state/hypr/alexos.jsonl"
+sleep 3
+expect_has "logs -f shows a new matching record" "hello follow" "$(cat "$followed")"
+expect_lacks "logs -f filters the rest" "not for me" "$(cat "$followed")"
+
+# ---- explain ---------------------------------------------------------------
+
+out="$(aos hypr explain workspaces.apply)"
+expect_has "explain shows the last plan's actions" '"workspace":"6"' "$out"
+expect_has "explain shows what happened to it" "applied" "$out"
+expect_lacks "explain shows only the last plan" '"workspace":"1"' "$out"
+expect "explain -n 2 shows two plans" "2" "$(aos hypr explain workspaces.apply -n 2 | grep -c '──')"
+out="$(aos hypr explain nothing.here 2>&1)"; rc=$?
+expect "explain with no plan fails" "1" "$rc"
+expect_has "explain says how to get one" "aos hypr debug set" "$out"
+
+# ---- debug: the file it writes must be read correctly by the config --------
+
+aos hypr debug set 'workspaces.*' trace >/dev/null
+aos hypr debug set workspaces.apply debug dryrun skip=bind,focus >/dev/null
+aos hypr debug set 'brightness.*' off >/dev/null
+aos hypr debug set 'workspaces.*' debug >/dev/null   # replaces, does not duplicate
+expect "debug set replaces a rule for the same glob" "1" "$(grep -c '^workspaces\.\* ' "$state/hypr/debug")"
+expect "debug keeps the file private" "600" "$(stat -c %a "$state/hypr/debug")"
+aos hypr debug unset 'brightness.*' >/dev/null
+expect_lacks "debug unset removes a rule" "brightness" "$(aos hypr debug list)"
+aos hypr debug set x frobnicate >/dev/null 2>&1; expect "debug rejects an unknown word" "2" "$?"
+aos hypr debug set onlyglob >/dev/null 2>&1; expect "debug set needs a word" "2" "$?"
+
+cat >"$state/roundtrip.lua" <<EOF
+package.path = "modules/hyprland/lua/?.lua;" .. package.path
+local rules = require("core.rules")
+local file = io.open("$state/hypr/debug")
+local text = file:read("a")
+file:close()
+
+local parsed, problems = rules.parse(text)
+print("problems=" .. #problems)
+print("level_workspaces=" .. tostring(rules.level_for(parsed, "workspaces.layout")))
+print("level_apply=" .. tostring(rules.level_for(parsed, "workspaces.apply")))
+local dryrun, skip = rules.modifiers_for(parsed, "workspaces.apply")
+print("dryrun=" .. tostring(dryrun))
+print("skip_bind=" .. tostring(skip and skip.bind))
+print("skip_focus=" .. tostring(skip and skip.focus))
+local other_dryrun = rules.modifiers_for(parsed, "display.apply")
+print("other_dryrun=" .. tostring(other_dryrun))
+EOF
+round="$("${LUA[@]}" "$state/roundtrip.lua" 2>&1)"
+expect_has "the config's parser accepts what debug wrote" "problems=0" "$round"
+expect_has "level for workspaces.* is debug (4)" "level_workspaces=4" "$round"
+expect_has "dryrun round-trips" "dryrun=true" "$round"
+expect_has "skip round-trips" "skip_bind=true" "$round"
+expect_has "skip round-trips (second kind)" "skip_focus=true" "$round"
+expect_has "a dryrun rule does not leak to other operations" "other_dryrun=nil" "$round"
+
+aos hypr debug clear >/dev/null
+expect_has "debug clear empties it" "no debug rules" "$(aos hypr debug)"
+
+# ---- dev is gated ----------------------------------------------------------
+
+out="$(aos hypr dev 2>&1)"; rc=$?
+expect "dev is refused where it is not installed" "1" "$rc"
+expect_has "dev says how to get it" "tools.dev.users" "$out"
+
+printf '%d passed, %d failed\n' "$passed" "$failed"
+[ "$failed" -eq 0 ]
