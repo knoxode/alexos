@@ -154,7 +154,7 @@ case "$sub" in
         if [[ $words[CURRENT-1] == --color ]]; then
           compadd auto always never
         else
-          compadd -- --color
+          compadd -- --color --json
         fi
         ;;
     esac

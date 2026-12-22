@@ -861,6 +861,25 @@ expect_has "monitor list: the other monitor's saved place" "saved: position=0,0 
 expect_lacks "monitor list: no colour when told not to" "$esc" "$out"
 expect_has "monitor list: colour when asked" "$esc[" "$(mon list --color always)"
 
+# --json is what the Noctalia panel reads: the same facts as the text view
+js="$(XDG_STATE_HOME="$mw/st" PATH="$mstub:$PATH" aos hypr monitor list --json 2>/dev/null)"
+expect "monitor list --json: is one JSON object" "object" "$(jq -r type <<<"$js")"
+expect "monitor list --json: a monitor's port" "eDP-1" "$(jq -r '.monitors[0].name' <<<"$js")"
+expect "monitor list --json: its geometry" "1920x1080 at 0,0" "$(jq -r '.monitors[0] | "\(.width)x\(.height) at \(.x),\(.y)"' <<<"$js")"
+expect "monitor list --json: the refresh is rounded like the text view" "144" "$(jq -r '.monitors[0].refresh' <<<"$js")"
+expect "monitor list --json: the second monitor's scale" "1.25" "$(jq -r '.monitors[1].scale' <<<"$js")"
+expect "monitor list --json: the key the saved data is filed under" "Dell U2720Q" "$(jq -r '.monitors[1].key' <<<"$js")"
+expect "monitor list --json: the modes it lists" "array" "$(jq -r '.monitors[0].modes | type' <<<"$js")"
+empty="$(XDG_STATE_HOME="$mw/nothing" PATH="$mstub:$PATH" aos hypr monitor list --json 2>/dev/null)"
+expect "monitor list --json: nothing saved means an empty saved object and setup none" "{} none" "$(jq -r '"\(.monitors[0].saved) \(.setup.how)"' <<<"$empty")"
+expect "monitor list --json: prints nothing but the JSON" "0" "$(XDG_STATE_HOME="$mw/st" PATH="$mstub:$PATH" aos hypr monitor list --json 2>&1 >/dev/null | wc -c | tr -d ' ')"
+aos hypr monitor list --nonsense >/dev/null 2>&1; expect "monitor list: an unknown option exits 2" "2" "$?"
+
+js="$(XDG_STATE_HOME="$mw/st" PATH="$mstub:$PATH" aos hypr monitor list --json 2>/dev/null)"
+expect "monitor list --json: a saved setup is exact" "exact 2 2" "$(jq -r '"\(.setup.how) \(.setup.have) \(.setup.total)"' <<<"$js")"
+expect "monitor list --json: saved mode, scale, position in ports, and rank" "2560x1440@60 1.25 right-of:eDP-1 2" "$(jq -r '.monitors[1].saved | "\(.mode) \(.scale) \(.position) \(.rank)"' <<<"$js")"
+expect "monitor list --json: the other monitor's saved place" "0,0 1" "$(jq -r '.monitors[0].saved | "\(.position) \(.rank)"' <<<"$js")"
+
 cat >"$mw/st/hypr/monitors.json" <<'EOF'
 {"setups":[{"members":["BOE laptop"],"layout":{"BOE laptop":{"position":"0,0"}}}]}
 EOF

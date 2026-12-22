@@ -7,7 +7,7 @@ you save is kept in ~/.local/state/hypr/monitors.json and used whenever those
 monitors are connected. With nothing saved the config places monitors as it
 always did.
 
-  list [--color WHEN]                what is connected, and what is saved for it
+  list [--color WHEN | --json]       what is connected, and what is saved for it
   set NAME [OPTION...]               save something about a monitor, and apply it
   save                               save the layout as it is now
   reset setup|NAME                   forget the saved setup, or one monitor's mode and scale
@@ -152,9 +152,19 @@ case "$cmd" in
   list)
     shift
     color=auto
-    if [ "${1:-}" = "--color" ]; then
-      color="${2:?--color needs auto, always or never}"
-    fi
+    as_json=false
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --color)
+          [ $# -ge 2 ] || die "--color needs auto, always or never"
+          color="$2"
+          shift
+          ;;
+        --json) as_json=true ;;
+        *) die "list: unknown option '$1' (see: aos hypr monitor --help)" ;;
+      esac
+      shift
+    done
     colour=false
     case "$color" in
       always) colour=true ;;
@@ -176,8 +186,11 @@ case "$cmd" in
       saved="$(cat "$state/monitors.json")"
     fi
 
+    # One jq program works out what is connected and what is saved for it, as
+    # JSON (this is what --json prints, for tools such as the Noctalia panel).
+    # The text view below is drawn from that same JSON.
     # shellcheck disable=SC2016  # jq program, not shell
-    printf '%s' "$live" | jq -r --argjson db "$saved" '
+    info="$(printf '%s' "$live" | jq -c --argjson db "$saved" '
       def pos_text($names): if . == null then null
         else ((capture("^(?<side>right-of|left-of|above|below):(?<ref>.*)$")? // null) as $m
               | if $m then $m.side + ":" + ($names[$m.ref] // $m.ref) else . end) end;
@@ -194,21 +207,52 @@ case "$cmd" in
       | (if ($exact | length) > 0 then {how: "exact", setup: $exact[0]}
          elif ($subs | length) > 0 then {how: "base", setup: $subs[0]}
          else {how: "none"} end) as $pick
-      | ($mons[] as $m
-         | ($m | key) as $id
-         | (($db.monitors | obj)[$id] // {}) as $device
-         | ((($pick.setup.layout // {}) | obj)[$id] // {}) as $place
-         | [ ($device | if .mode then "mode=" + .mode else empty end),
-             ($device | if .scale then "scale=" + (.scale | tostring) else empty end),
-             ($place.position | pos_text($names) | if . then "position=" + . else empty end),
-             ($place | if .rank then "rank=" + (.rank | tostring) else empty end) ] as $bits
+      | {
+          setup: {how: $pick.how, have: ($pick.setup.members // [] | length), total: ($descs | length)},
+          monitors: [ $mons[] as $m
+            | ($m | key) as $id
+            | (($db.monitors | obj)[$id] // {}) as $device
+            | ((($pick.setup.layout // {}) | obj)[$id] // {}) as $place
+            | {
+                name: $m.name,
+                key: $id,
+                description: ($m.description // ""),
+                width: $m.width, height: $m.height,
+                refresh: ($m.refreshRate * 100 | round / 100),
+                scale: ($m.scale * 100 | round / 100),
+                x: $m.x, y: $m.y,
+                focused: ($m.focused // false),
+                modes: ($m.availableModes // []),
+                saved: {
+                  mode: $device.mode, scale: $device.scale,
+                  position: ($place.position | pos_text($names)),
+                  rank: $place.rank
+                } | with_entries(select(.value != null))
+              } ]
+        }
+    ')" || die "could not read the monitors" 1
+
+    if $as_json; then
+      printf '%s\n' "$info"
+      exit 0
+    fi
+
+    # shellcheck disable=SC2016  # jq program, not shell
+    printf '%s' "$info" | jq -r '
+      .setup as $s
+      | (.monitors[]
+         | . as $m
+         | [ ($m.saved | if .mode then "mode=" + .mode else empty end),
+             ($m.saved | if .scale then "scale=" + (.scale | tostring) else empty end),
+             ($m.saved | if .position then "position=" + .position else empty end),
+             ($m.saved | if .rank then "rank=" + (.rank | tostring) else empty end) ] as $bits
          | ["M", $m.name,
-            ("\($m.width)x\($m.height)@\($m.refreshRate * 100 | round / 100)"),
-            ("scale \($m.scale * 100 | round / 100)"),
-            ("at \($m.x),\($m.y)"),
+            "\($m.width)x\($m.height)@\($m.refresh)",
+            "scale \($m.scale)",
+            "at \($m.x),\($m.y)",
             $m.description,
             ($bits | join(" "))] | @tsv),
-        (["S", $pick.how, ($pick.setup.members // [] | length | tostring), ($descs | length | tostring)] | @tsv)
+        (["S", $s.how, ($s.have | tostring), ($s.total | tostring)] | @tsv)
     ' | awk -F'\t' -v colour="$colour" '
       function paint(code, s) { return colour == "true" ? "\033[" code "m" s "\033[0m" : s }
       $1 == "M" { n++; name[n] = $2; mode[n] = $3; scale[n] = $4; at[n] = $5; desc[n] = $6; saved[n] = $7
