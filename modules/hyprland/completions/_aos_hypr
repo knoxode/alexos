@@ -119,15 +119,19 @@ case "$sub" in
       call)
         local registry="$(_aos_hypr_state)/ipc.json"
         [[ -r $registry ]] || return 1
-        if (( CURRENT == 3 )); then
+        # `-v` may come first; everything after it shifts one word along.
+        local shift_by=0
+        [[ $words[3] == (-v|--verbose) ]] && shift_by=1
+        if (( CURRENT == 3 + shift_by )); then
           local -a entries
           entries=(${(f)"$(jq -r 'to_entries[] | "\(.key):\(.value.description | gsub(":"; "\\:"))"' $registry 2>/dev/null)"})
           _describe -t entry-points 'entry point' entries
-        else
+          (( shift_by == 0 )) && compadd -- -v
+        elif (( CURRENT > 3 + shift_by )); then
           # The choices of the argument at this position, from the registry.
           local -a choices
           local expl
-          choices=(${(f)"$(jq -r --arg n "$words[3]" --argjson i $((CURRENT - 4)) '.[$n].args[$i].choices // [] | .[]' $registry 2>/dev/null)"})
+          choices=(${(f)"$(jq -r --arg n "$words[3+shift_by]" --argjson i $((CURRENT - 4 - shift_by)) '.[$n].args[$i].choices // [] | .[]' $registry 2>/dev/null)"})
           (( $#choices )) && _wanted choices expl 'argument' compadd -a choices
         fi
         ;;

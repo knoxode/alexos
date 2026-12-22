@@ -14,7 +14,7 @@
   logs = script "aos-hypr-logs" ./bin/logs.sh [];
   debug = script "aos-hypr-debug" ./bin/debug.sh [];
   explain = script "aos-hypr-explain" ./bin/explain.sh [];
-  ipc = script "aos-hypr-ipc" ./bin/ipc.sh [];
+  ipc = script "aos-hypr-ipc" ./bin/ipc.sh [logs];
 
   # `aos hypr <command>`. The commands are on its PATH, not on the user's.
   aos-hypr-script = script "aos-hypr" ./bin/aos-hypr.sh [logs debug explain ipc];

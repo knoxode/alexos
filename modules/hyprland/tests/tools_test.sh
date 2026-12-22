@@ -320,6 +320,8 @@ mkdir -p "$stub"
 cat >"$stub/hyprctl" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$*" >> "$IPC_STUB_LOG"
+# Like the real config, which logs while it runs.
+[ -n "${IPC_STUB_WRITE:-}" ] && printf '%s\n' "$IPC_STUB_WRITE" >> "$XDG_STATE_HOME/hypr/alexos.jsonl"
 printf '%s\n' "$IPC_STUB_REPLY"
 [ "$IPC_STUB_REPLY" = ok ] && exit 0
 exit 7
@@ -352,6 +354,24 @@ for bad in "a'b" "a b" 'a"b' 'a$(x)' 'a;b' 'a\b'; do
   expect "ipc call rejects the argument [$bad] before calling" "2:" "$rc:$(called)"
 done
 PATH="$stub:$PATH" aos hypr ipc call >/dev/null 2>&1; expect "ipc call needs a name" "2" "$?"
+
+# -v: ok, then the records the call produced (and only those)
+rec='{"ts":"2026-12-22T09:00:00","level":"info","path":"ipc.ping","msg":"pong-from-call"}'
+: >"$IPC_STUB_LOG"
+out="$(IPC_STUB_REPLY=ok IPC_STUB_WRITE="$rec" PATH="$stub:$PATH" aos hypr ipc call -v ping 2>&1)"; rc=$?
+expect "ipc call -v succeeds" "0" "$rc"
+expect "ipc call -v prints ok first" "ok" "$(printf '%s\n' "$out" | head -1)"
+expect_has "ipc call -v shows what the call logged" "pong-from-call" "$out"
+expect_lacks "ipc call -v leaves out records from before" "boom" "$out"
+expect "ipc call -v still calls the entry point" "eval AosIpc('ping')" "$(called)"
+out="$(IPC_STUB_REPLY=ok IPC_STUB_WRITE="$rec" PATH="$stub:$PATH" aos hypr ipc call ping 2>&1)"
+expect "ipc call without -v stays silent" "" "$out"
+out="$(IPC_STUB_REPLY=ok PATH="$stub:$PATH" aos hypr ipc call --verbose ping 2>&1)"
+expect_has "ipc call -v says when nothing was logged" "logged nothing" "$out"
+out="$(IPC_STUB_REPLY='error: ipc: unknown call' IPC_STUB_WRITE="$rec" PATH="$stub:$PATH" aos hypr ipc call -v ping 2>&1)"; rc=$?
+expect "ipc call -v keeps the failure exit" "1" "$rc"
+expect_lacks "ipc call -v prints no ok on failure" "ok" "$out"
+PATH="$stub:$PATH" aos hypr ipc call -v >/dev/null 2>&1; expect "ipc call -v still needs a name" "2" "$?"
 
 out="$(aos hypr ipc list --color never)"
 expect_has "ipc list shows the entry points" "power.source" "$out"
