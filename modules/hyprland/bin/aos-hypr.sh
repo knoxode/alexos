@@ -2,6 +2,7 @@ usage() {
   cat <<'EOF'
 aos hypr: tools for the alexos Hyprland config
 
+  status    is the config healthy right now? (read-only)
   logs      read and follow the operation log
   debug     choose what the config logs, or dry-runs
   explain   show the last plan an operation made, and what happened to it
@@ -18,7 +19,7 @@ case "$sub" in
   "" | -h | --help | help)
     usage
     ;;
-  logs | debug | explain | ipc)
+  status | logs | debug | explain | ipc)
     shift
     exec "aos-hypr-$sub" "$@"
     ;;

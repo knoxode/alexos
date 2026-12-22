@@ -9,11 +9,15 @@
 # Generated files (host.lua, devices.lua, .luarc.json) are never touched.
 # Files the worktree has but ~/.config/hypr lacks are added as links, and
 # removed again by `off`. Does not reload Hyprland; that is the caller's job.
+#
+# `off` only undoes a link that is still the one `on` made. If something else
+# has replaced it since (Hjem relinks everything at a switch or at boot), the
+# link is left alone: writing back the old target would undo the newer build.
 
 set -euo pipefail
 
-CONF="$HOME/.config/hypr"
-STATE_DIR="$HOME/.local/state/hypr-relink"
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/hypr-relink"
 STATE="$STATE_DIR/state.tsv"
 DEFAULT_SRC="${HYPR_LUA_SRC:-$HOME/alexos/modules/hyprland/lua}"
 
@@ -61,7 +65,7 @@ case "$cmd" in
         for m in "${missing[@]}"; do printf 'dir\t%s\t-\n' "${m#"$CONF"/}" >> "$STATE"; done
         mkdir -p "$(dirname "$dest")"
       fi
-      printf '%s\t%s\t%s\n' "$action" "$rel" "$target" >> "$STATE"
+      printf '%s\t%s\t%s\t%s\n' "$action" "$rel" "$target" "$src/$rel" >> "$STATE"
       tmp="$dest.relink-tmp"
       ln -s "$src/$rel" "$tmp"
       mv -T "$tmp" "$dest"
@@ -78,7 +82,7 @@ case "$cmd" in
         /nix/store/*) ;;
         *) echo "refusing: $dest is not a store symlink" >&2; exit 1 ;;
       esac
-      printf 'relink\thost.lua\t%s\n' "$target" >> "$STATE"
+      printf 'relink\thost.lua\t%s\t%s\n' "$target" "$HOST_LUA" >> "$STATE"
       ln -s "$HOST_LUA" "$dest.relink-tmp"
       mv -T "$dest.relink-tmp" "$dest"
     fi
@@ -89,21 +93,44 @@ case "$cmd" in
 
   off)
     [ -e "$STATE" ] || { echo "nothing to undo (no state file)"; exit 0; }
-    while IFS=$'\t' read -r action rel target; do
+    src="$(sed 's/^src=//' "$STATE_DIR/src" 2>/dev/null || true)"
+    restored=0
+    left=0
+    while IFS=$'\t' read -r action rel target ours; do
       dest="$CONF/$rel"
       case "$action" in
-        relink)
-          tmp="$dest.relink-tmp"
-          ln -s "$target" "$tmp"
-          mv -T "$tmp" "$dest"
+        relink | add)
+          # What `on` linked here. Older state files did not record it: then
+          # anything inside the checkout counts (host.lua then cannot be checked).
+          current="$(readlink "$dest" 2>/dev/null || true)"
+          mine=false
+          if [ -n "${ours:-}" ]; then
+            [ "$current" = "$ours" ] && mine=true
+          elif [ -n "$src" ]; then
+            case "$current" in "$src"/*) mine=true ;; esac
+          fi
+          if ! $mine; then
+            left=$((left + 1))
+            continue
+          fi
+          if [ "$action" = relink ]; then
+            tmp="$dest.relink-tmp"
+            ln -s "$target" "$tmp"
+            mv -T "$tmp" "$dest"
+          else
+            rm -f "$dest"
+          fi
+          restored=$((restored + 1))
           ;;
-        add) rm -f "$dest" ;;
       esac
     done < "$STATE"
-    # remove directories we created, deepest first
+    # remove directories we created, deepest first (only if they are empty now)
     grep '^dir' "$STATE" | cut -f2 | sort -r | while read -r d; do rmdir "$CONF/$d" 2>/dev/null || true; done
     rm -f "$STATE" "$STATE_DIR/src"
-    echo "restored."
+    echo "restored: $restored"
+    if [ "$left" -gt 0 ]; then
+      echo "left alone: $left (replaced since, by a switch or Hjem; they are not ours to undo)"
+    fi
     ;;
 
   status)

@@ -32,6 +32,7 @@ _aos_hypr_rules() {
 
 local -a subcommands
 subcommands=(
+  'status:is the config healthy right now'
   'logs:read and follow the operation log'
   'debug:choose what the config logs, or dry-runs'
   'explain:show the last plan an operation made'
@@ -51,6 +52,11 @@ words=("aos-hypr-$sub" "${(@)words[3,-1]}")
 (( CURRENT -= 1 ))
 
 case "$sub" in
+  status)
+    _arguments -s \
+      '--color[when to use colour]:when:(auto always never)' \
+      '(- *)'{-h,--help}'[show help]'
+    ;;
   logs)
     _arguments -s \
       '(-f --follow)'{-f,--follow}'[keep following new records]' \

@@ -82,6 +82,11 @@ The rest are store links too. For live editing without a rebuild:
   `HOST_LUA=<store path of a built host.lua>` when the worktree's host policy is
   newer than the running generation's.
 
+A rebuild or a boot makes Hjem link everything again, which ends a relink
+without telling `aos hypr dev`. `aos hypr status` spots that ("relink is on, but
+nothing points at the checkout any more"). `relink off` is safe then: it only
+undoes links that are still the ones it made, and leaves the newer ones alone.
+
 After either, `hyprctl reload` loads the change.
 
 ---
@@ -196,6 +201,7 @@ Hyprland module's commands are `aos hypr <command>`:
 
 | Command | Does |
 |---------|------|
+| `aos hypr status` | One screen: is the config healthy now? Checks that Hyprland answers (with a time limit, so a frozen compositor shows as a failure), config errors, when the config last loaded, whether `~/.config/hypr` is linked from one place (a relink that a switch or boot undid shows as a warning), leftover debug rules (a dry run is a warning), the log and its prune timer, the power source and profile, the last brightness, and the monitors. Read-only; exits 1 only if something is `FAIL` |
 | `aos hypr logs` | Read or follow the log, across the daily archives: `-f` follow, `-p 'workspaces.*'` by operation, `-l warn` by level, `-s 30m` by age, `-n 20` last N, `-v` verbose (full path and data), `-r` raw JSON, `--width N` |
 
 By default `logs` prints a summary: the last two steps of the call path (a leading `…>` marks the rest), `applied 0 of 20, 20 unchanged` for an apply, `plan  10 rule, 10 bind` for a plan, and coloured JSON for any other data. Lines are cut to the terminal width with a `…` (only on a terminal; `--width 0` turns it off). `-v` gives the full path and every field, and `-r` the JSON lines for `jq`.

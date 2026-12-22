@@ -147,6 +147,8 @@ not_offered() {
 }
 
 complete 'aos h'                                   '[hypr]'                                   "aos completes a module"
+complete 'aos hypr sta'                             '[hypr][status]'                            "aos hypr completes status"
+complete 'aos hypr status --co'                    '[hypr][status][--color]'                   "status completes its option"
 complete 'aos hypr l'                              '[hypr][logs]'                              "aos hypr completes a command"
 complete 'aos hypr de'                             '[hypr][debug]'                             "dev is not offered where it is not installed"
 complete 'aos hypr logs --le'                      '[hypr][logs][--level]'                     "logs completes an option"
@@ -167,12 +169,12 @@ complete 'aos hypr debug u'                        '[hypr][debug][unset]'       
 complete 'aos hypr debug unset work'               '[hypr][debug][unset][workspaces.apply]'    "debug unset completes the globs in the debug file"
 complete 'aos hypr debug set workspaces.apply dr'  '[hypr][debug][set][workspaces.apply][dryrun]' "debug set completes the words after the glob"
 
-lists 'aos hypr ' "aos hypr offers its commands"            "" logs debug explain ipc
+lists 'aos hypr ' "aos hypr offers its commands"            "" status logs debug explain ipc
 not_offered 'aos hypr ' "aos hypr does not offer dev unless installed" "" "development tools"
 
 # A stub aos-hypr-dev on PATH stands in for the installed dev package.
 print -r -- '#!/bin/sh' >$work/bin/aos-hypr-dev; chmod +x $work/bin/aos-hypr-dev
-lists 'aos hypr ' "aos hypr offers dev where it is installed" "$work/bin" logs debug explain dev
+lists 'aos hypr ' "aos hypr offers dev where it is installed" "$work/bin" status logs debug explain dev
 complete 'aos hypr dev rel'                        '[hypr][dev][relink]'                       "dev completes relink"  "$work/bin"
 complete 'aos hypr dev relink st'                  '[hypr][dev][relink][status]'               "dev relink completes status"  "$work/bin"
 complete 'aos hypr dev relink of'                  '[hypr][dev][relink][off]'                  "dev relink completes off"  "$work/bin"
