@@ -111,7 +111,8 @@ local function mention_unsaved_setup(ctx)
   ops.notify(string.format("New monitor setup (%s): placed automatically. Arrange it with `aos hypr monitor set`, then `aos hypr monitor save`.", table.concat(names, ", ")))
 end
 
-local monitor_change = ops.op("events.monitorChange", function()
+---@param opts? { brightness: boolean }  false: leave brightness alone (a reload)
+local monitor_change = ops.op("events.monitorChange", function(opts)
   local ctx = snapshot()
 
   appearance.update(ctx)
@@ -124,7 +125,7 @@ local monitor_change = ops.op("events.monitorChange", function()
     mention_unsaved_setup(ctx)
   end
 
-  if policy.automatic_brightness then
+  if policy.automatic_brightness and not (opts and opts.brightness == false) then
     brightness.update(ctx)
   end
 end)
@@ -265,7 +266,11 @@ local on_reload = ops.op("events.configReloaded", function()
   -- nothing the pipeline remembers as applied is still true.
   pipeline.invalidate()
   watch_automation()
-  monitor_change()
+  -- Brightness is not Hyprland's: Noctalia holds it, and a reload cannot undo
+  -- it. Sending it again would only overwrite a level set by hand, and put a
+  -- subprocess in a callback that has a time limit. It is set at startup, on
+  -- monitor and power changes, by the 30 minute timer, and on resume.
+  monitor_change({ brightness = false })
 end)
 
 local on_shutdown = ops.op("events.shutdown", function()
