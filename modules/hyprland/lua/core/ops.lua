@@ -1,0 +1,330 @@
+--- Operations: the one primitive for events, timers and diagnostics.
+---
+--- An operation is a named function. Wrapping it with op() does three things
+--- at once, so a name is never registered in one place and used in another:
+---
+---   1. registers the name (so ops.names() can list what is filterable),
+---   2. catches errors and reports them once, at the outermost operation,
+---   3. gives every ops.log() call inside it a path ("monitorChange>assign")
+---      to be filtered by.
+---
+--- Filtering reads the runtime debug file (see core/rules.lua). Walking the
+--- operation stack from outermost to innermost, a matching rule sets the
+--- level, so enabling an event shows everything beneath it, enabling one
+--- function shows only that function, and a deeper rule overrides a shallower
+--- one. Errors are always logged.
+---
+--- Records are JSON Lines in $XDG_STATE_HOME/hypr/alexos.jsonl:
+---
+---   tail -f ~/.local/state/hypr/alexos.jsonl | jq -c .
+---   jq -c 'select(.op | startswith("workspaces"))' ~/.local/state/hypr/alexos.jsonl
+
+local json = require("core.json")
+local rules = require("core.rules")
+
+local M = {}
+
+local LEVELS = rules.LEVELS
+local LEVEL_NAMES = { "error", "warn", "info", "debug", "trace" }
+
+local FIELD_ORDER = { "ts", "level", "op", "msg" }
+
+-- Injectable environment, so the module runs in plain Lua for tests.
+local env = {}
+
+local function state_dir()
+  local base = os.getenv("XDG_STATE_HOME")
+  if not base or base == "" then
+    base = (os.getenv("HOME") or ".") .. "/.local/state"
+  end
+  return base .. "/hypr"
+end
+
+local function default_read_rules()
+  local file = io.open(state_dir() .. "/debug", "r")
+  if not file then
+    return ""
+  end
+  local text = file:read("a")
+  file:close()
+  return text
+end
+
+-- nil = not tried yet; false = unavailable, don't retry.
+local log_file = nil
+
+local function default_sink(line)
+  if log_file == nil then
+    log_file = io.open(state_dir() .. "/alexos.jsonl", "a")
+    if not log_file then
+      os.execute("mkdir -p '" .. state_dir() .. "'")
+      log_file = io.open(state_dir() .. "/alexos.jsonl", "a") or false
+    end
+  end
+
+  if log_file then
+    log_file:write(line, "\n")
+    log_file:flush()
+  end
+end
+
+local function default_notify(text)
+  pcall(function()
+    hl.notification.create({ text = text, timeout = 8000, icon = "warn" })
+  end)
+end
+
+local function default_now()
+  return os.date("%Y-%m-%dT%H:%M:%S")
+end
+
+local function get(name)
+  local override = env[name]
+  if override ~= nil then
+    return override
+  end
+  return ({
+    read_rules = default_read_rules,
+    sink = default_sink,
+    notify = default_notify,
+    now = default_now,
+  })[name]
+end
+
+-- Operation state.
+local stack = {} -- names of the operations currently running, outermost first
+local registered = {} -- name -> true
+local op_names = setmetatable({}, { __mode = "k" }) -- wrapped fn -> name
+local cached_text = nil
+local cached_rules = {}
+
+--- Override the environment (tests, or a different log location).
+---
+---@param overrides { read_rules?: fun():string, sink?: fun(line: string), notify?: fun(text: string), now?: fun():string, hl?: table }
+function M.configure(overrides)
+  for key, value in pairs(overrides or {}) do
+    env[key] = value
+  end
+end
+
+--- Forget all state, including overrides. For tests.
+function M.reset()
+  env = {}
+  stack = {}
+  registered = {}
+  op_names = setmetatable({}, { __mode = "k" })
+  cached_text = nil
+  cached_rules = {}
+end
+
+local function current_path()
+  return table.concat(stack, ">")
+end
+
+local function threshold()
+  local level = rules.DEFAULT
+  for _, name in ipairs(stack) do
+    local matched = rules.level_for(cached_rules, name)
+    if matched ~= nil then
+      level = matched
+    end
+  end
+  return level
+end
+
+---@param level integer
+---@param msg string
+---@param data? table
+local function emit(level, msg, data)
+  local record = {
+    ts = get("now")(),
+    level = LEVEL_NAMES[level],
+    op = stack[#stack] or "-",
+    path = current_path(),
+    msg = msg,
+    data = data,
+  }
+  get("sink")(json.encode(record, FIELD_ORDER))
+end
+
+--- Log a record if the current operation's filter allows this level.
+--- Outside any operation the default level applies.
+---
+---@param level_name "error"|"warn"|"info"|"debug"|"trace"
+---@param msg string
+---@param data? table  structured fields, kept nested under `data`
+function M.log(level_name, msg, data)
+  local level = LEVELS[level_name]
+  assert(level and level > 0, "unknown log level: " .. tostring(level_name))
+
+  if level == LEVELS.error or level <= threshold() then
+    emit(level, msg, data)
+  end
+end
+
+for _, level_name in ipairs(LEVEL_NAMES) do
+  M[level_name] = function(msg, data)
+    M.log(level_name, msg, data)
+  end
+end
+
+--- Re-read the debug file when it changed. Called at each outermost operation,
+--- so editing the file takes effect on the next event with no reload.
+local function refresh_rules()
+  local text = get("read_rules")() or ""
+  if text == cached_text then
+    return
+  end
+
+  cached_text = text
+  local parsed, problems = rules.parse(text)
+  cached_rules = parsed
+
+  for _, problem in ipairs(problems) do
+    emit(LEVELS.warn, "debug file: " .. problem)
+  end
+end
+
+-- Errors cross nested operations as this table, so the outermost operation
+-- logs once and with the path of the operation that actually failed.
+local function capture(err)
+  if type(err) == "table" and err.ops_error then
+    return err
+  end
+  return {
+    ops_error = true,
+    message = tostring(err),
+    trace = debug.traceback("", 2),
+    path = current_path(),
+    op = stack[#stack],
+  }
+end
+
+--- Define an operation.
+---
+--- Call the result like the original function. Error behaviour: inside
+--- another operation it propagates to the outermost one, which logs it
+--- (with the path of the failing operation), shows one notification, and
+--- returns nothing instead of raising into Hyprland.
+---
+---@generic F: function
+---@param name string  unique, dotted: "workspaces.plan"
+---@param fn F
+---@return F
+function M.op(name, fn)
+  assert(type(name) == "string" and name ~= "", "operation needs a name")
+  assert(type(fn) == "function", "operation needs a function: " .. name)
+
+  registered[name] = true
+
+  local wrapped = function(...)
+    local root = #stack == 0
+    if root then
+      refresh_rules()
+    end
+
+    stack[#stack + 1] = name
+    local results = table.pack(xpcall(fn, capture, ...))
+    stack[#stack] = nil
+
+    if results[1] then
+      return table.unpack(results, 2, results.n)
+    end
+
+    local err = results[2]
+    if not root then
+      error(err, 0)
+    end
+
+    -- Root: log with the failing operation's own path.
+    local saved = stack
+    stack = {}
+    for part in (err.path or name):gmatch("[^>]+") do
+      stack[#stack + 1] = part
+    end
+    emit(LEVELS.error, err.message, { trace = err.trace })
+    stack = saved
+
+    get("notify")((err.op or name) .. " failed, see alexos.jsonl")
+  end
+
+  op_names[wrapped] = name
+  return wrapped
+end
+
+--- Behaviour switches the debug file sets for the operation running now.
+--- Walking the stack outermost to innermost, a matching rule overrides what
+--- an outer one said, like levels do.
+---
+---@return { dryrun: boolean, skip: table<string, boolean> }
+function M.modifiers()
+  local dryrun, skip = false, {}
+  for _, name in ipairs(stack) do
+    local d, s = rules.modifiers_for(cached_rules, name)
+    if d ~= nil then
+      dryrun = d
+    end
+    if s then
+      skip = s
+    end
+  end
+  return { dryrun = dryrun, skip = skip }
+end
+
+--- All registered operation names, sorted: what the debug file can select.
+---
+---@return string[]
+function M.names()
+  local names = {}
+  for name in pairs(registered) do
+    names[#names + 1] = name
+  end
+  table.sort(names)
+  return names
+end
+
+local function host()
+  return env.hl or hl
+end
+
+local function require_op(fn, what)
+  assert(op_names[fn], what .. " needs an operation made with ops.op()")
+end
+
+--- Run an operation on a Hyprland event. The event's arguments are passed on.
+---
+---@param event string
+---@param fn function  an operation
+function M.on(event, fn)
+  require_op(fn, "ops.on")
+  host().on(event, function(...)
+    return fn(...)
+  end)
+end
+
+--- Run an operation once after a delay. Extra arguments are passed to it,
+--- so a timer can carry what the event knew (the removed monitor's name).
+---
+---@param ms integer
+---@param fn function  an operation
+---@param ... any
+function M.after(ms, fn, ...)
+  require_op(fn, "ops.after")
+  local args = table.pack(...)
+  return host().timer(function()
+    fn(table.unpack(args, 1, args.n))
+  end, { timeout = ms, type = "oneshot" })
+end
+
+--- Run an operation repeatedly.
+---
+---@param ms integer
+---@param fn function  an operation
+function M.every(ms, fn)
+  require_op(fn, "ops.every")
+  return host().timer(function()
+    fn()
+  end, { timeout = ms, type = "repeat" })
+end
+
+return M

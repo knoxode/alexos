@@ -1,0 +1,299 @@
+-- Plain-Lua tests for core/. Run from the repo root:
+--   lua modules/hyprland/tests/core_test.lua
+-- No Hyprland needed: the sink, clock and `hl` API are injected.
+
+package.path = "modules/hyprland/lua/?.lua;" .. package.path
+
+local json = require("core.json")
+local rules = require("core.rules")
+local ops = require("core.ops")
+
+local passed, failed = 0, 0
+
+local function test(name, fn)
+  ops.reset()
+  local ok, err = pcall(fn)
+  if ok then
+    passed = passed + 1
+  else
+    failed = failed + 1
+    print("FAIL " .. name .. "\n     " .. tostring(err))
+  end
+end
+
+local function eq(actual, expected, what)
+  if actual ~= expected then
+    error(string.format("%s: expected %s, got %s", what or "value", tostring(expected), tostring(actual)), 2)
+  end
+end
+
+--- Run with a captured sink and a debug file; returns the captured lines.
+local function harness(debug_file)
+  local lines, notices = {}, {}
+  ops.configure({
+    read_rules = function()
+      return debug_file or ""
+    end,
+    sink = function(line)
+      lines[#lines + 1] = line
+    end,
+    notify = function(text)
+      notices[#notices + 1] = text
+    end,
+    now = function()
+      return "T"
+    end,
+  })
+  return lines, notices
+end
+
+-- json ---------------------------------------------------------------------
+
+test("json: scalars and escaping", function()
+  eq(json.encode("a\"b\n\t\\"), [["a\"b\n\t\\"]])
+  eq(json.encode(3), "3")
+  eq(json.encode(2.5), "2.5")
+  eq(json.encode(true), "true")
+  eq(json.encode(nil), "null")
+  eq(json.encode(0 / 0), "null", "nan")
+  eq(json.encode(math.huge), "null", "inf")
+end)
+
+test("json: arrays, objects, sorted keys, leading keys", function()
+  eq(json.encode({ 1, 2, 3 }), "[1,2,3]")
+  eq(json.encode({}), "[]")
+  eq(json.encode({ b = 1, a = { 2 } }), [[{"a":[2],"b":1}]])
+  eq(json.encode({ b = 1, a = 2, c = 3 }, { "c", "b" }), [[{"c":3,"b":1,"a":2}]])
+end)
+
+test("json: functions, cycles and depth never raise", function()
+  eq(json.encode(print):sub(1, 10), '"function:', "function")
+  local cyc = {}
+  cyc.self = cyc
+  assert(json.encode(cyc):find("max depth"), "cycle")
+end)
+
+-- rules --------------------------------------------------------------------
+
+test("rules: globs, comments, last match wins, problems", function()
+  local parsed, problems = rules.parse([[
+# comment
+workspaces.*   debug
+workspaces.plan trace   # trailing comment
+display.apply  off
+nonsense
+x.y            loud
+]])
+  eq(#parsed, 3, "rule count")
+  eq(#problems, 2, "problem count")
+  eq(rules.level_for(parsed, "workspaces.apply"), rules.LEVELS.debug)
+  eq(rules.level_for(parsed, "workspaces.plan"), rules.LEVELS.trace, "later rule wins")
+  eq(rules.level_for(parsed, "display.apply"), rules.LEVELS.off)
+  eq(rules.level_for(parsed, "power.set"), nil, "no match")
+  eq(rules.level_for(parsed, "workspacesXplan"), nil, "dot is literal")
+end)
+
+-- ops ----------------------------------------------------------------------
+
+test("ops: default level shows info, hides debug", function()
+  local lines = harness("")
+  local run = ops.op("a.run", function()
+    ops.info("shown")
+    ops.debug("hidden")
+  end)
+  run()
+  eq(#lines, 1, "records")
+  assert(lines[1]:find('"msg":"shown"'), lines[1])
+end)
+
+test("ops: enabling a parent shows its children", function()
+  local lines = harness("a.* debug")
+  local child = ops.op("a.child", function()
+    ops.debug("from child")
+  end)
+  local parent = ops.op("b.parent", function()
+    child()
+  end)
+  parent()
+  eq(#lines, 1, "child matched by its own rule")
+
+  lines = harness("b.parent debug")
+  child = ops.op("a.child", function()
+    ops.debug("from child")
+  end)
+  parent = ops.op("b.parent", function()
+    child()
+  end)
+  parent()
+  eq(#lines, 1, "child inherits the parent's level")
+  assert(lines[1]:find('"path":"b.parent>a.child"'), lines[1])
+  assert(lines[1]:find('"op":"a.child"'), lines[1])
+end)
+
+test("ops: a deeper rule overrides a shallower one", function()
+  local lines = harness("b.parent debug\na.child off")
+  local child = ops.op("a.child", function()
+    ops.info("quiet")
+    ops.debug("quiet")
+  end)
+  local parent = ops.op("b.parent", function()
+    ops.debug("loud")
+    child()
+  end)
+  parent()
+  eq(#lines, 1, "only the parent's own record")
+  assert(lines[1]:find("loud"), lines[1])
+end)
+
+test("ops: enabling only a child leaves the parent quiet", function()
+  local lines = harness("a.child debug")
+  local child = ops.op("a.child", function()
+    ops.debug("child")
+  end)
+  local parent = ops.op("b.parent", function()
+    ops.debug("parent")
+    child()
+  end)
+  parent()
+  eq(#lines, 1)
+  assert(lines[1]:find('"msg":"child"'), lines[1])
+end)
+
+test("ops: the debug file is re-read, so edits apply on the next event", function()
+  local lines = harness("")
+  local text = ""
+  ops.configure({
+    read_rules = function()
+      return text
+    end,
+  })
+  local run = ops.op("a.run", function()
+    ops.debug("d")
+  end)
+  run()
+  eq(#lines, 0, "off at first")
+  text = "a.run debug"
+  run()
+  eq(#lines, 1, "on after the file changed")
+end)
+
+test("ops: a bad debug-file line is reported once, not every event", function()
+  local lines = harness("garbage")
+  local run = ops.op("a.run", function() end)
+  run()
+  run()
+  eq(#lines, 1, "records")
+  assert(lines[1]:find("debug file"), lines[1])
+end)
+
+test("ops: root error is logged once with the failing path and notified once", function()
+  local lines, notices = harness("")
+  local inner = ops.op("a.inner", function()
+    error("boom")
+  end)
+  local outer = ops.op("b.outer", function()
+    inner()
+    ops.info("never reached")
+  end)
+  local result = outer()
+  eq(result, nil, "swallowed at the root")
+  eq(#lines, 1, "records")
+  assert(lines[1]:find('"level":"error"'), lines[1])
+  assert(lines[1]:find('"path":"b.outer>a.inner"'), lines[1])
+  assert(lines[1]:find("boom"), lines[1])
+  eq(#notices, 1, "notifications")
+  assert(notices[1]:find("a.inner"), notices[1])
+end)
+
+test("ops: errors are logged even when the operation is switched off", function()
+  local lines = harness("a.run off")
+  ops.op("a.run", function()
+    error("x")
+  end)()
+  eq(#lines, 1)
+end)
+
+test("ops: an explicit ops.error() is logged even when the operation is off", function()
+  local lines = harness("a.run off")
+  ops.op("a.run", function()
+    ops.info("silenced")
+    ops.error("kept")
+  end)()
+  eq(#lines, 1)
+  assert(lines[1]:find('"msg":"kept"'), lines[1])
+end)
+
+test("ops: the stack is clean after an error", function()
+  local lines = harness("")
+  local bad = ops.op("a.bad", function()
+    error("x")
+  end)
+  local good = ops.op("a.good", function()
+    ops.info("ok")
+  end)
+  bad()
+  good()
+  assert(lines[2]:find('"path":"a.good"'), lines[2])
+end)
+
+test("ops: arguments and return values pass through", function()
+  harness("")
+  local add = ops.op("m.add", function(a, b)
+    return a + b, "extra"
+  end)
+  local sum, extra = add(2, 3)
+  eq(sum, 5)
+  eq(extra, "extra")
+end)
+
+test("ops: names() lists what can be filtered", function()
+  ops.op("z.last", function() end)
+  ops.op("a.first", function() end)
+  eq(table.concat(ops.names(), ","), "a.first,z.last")
+end)
+
+test("ops: on/after/every need operations and pass arguments", function()
+  harness("")
+  local seen = {}
+  ops.configure({
+    hl = {
+      on = function(event, fn)
+        seen.event, seen.handler = event, fn
+      end,
+      timer = function(fn, opts)
+        seen[opts.type] = { fn = fn, timeout = opts.timeout }
+      end,
+    },
+  })
+  local got
+  local handler = ops.op("e.handler", function(arg)
+    got = arg
+  end)
+
+  ops.on("monitor.removed", handler)
+  seen.handler("mon")
+  eq(seen.event, "monitor.removed")
+  eq(got, "mon", "event argument")
+
+  ops.after(200, handler)
+  eq(seen.oneshot.timeout, 200)
+  ops.every(1000, handler)
+  eq(seen["repeat"].timeout, 1000)
+
+  local ok = pcall(ops.on, "x", function() end)
+  eq(ok, false, "a plain function is rejected")
+end)
+
+test("ops: every record is a single line of valid structure", function()
+  local lines = harness("a.run trace")
+  ops.op("a.run", function()
+    ops.trace("state", { monitors = { { name = "eDP-1", w = 2560 } }, on_AC = true, note = 'q"uote\n' })
+  end)()
+  eq(#lines, 1)
+  assert(not lines[1]:find("\n"), "multi-line record")
+  eq(lines[1]:sub(1, 1), "{")
+  eq(lines[1]:sub(-1), "}")
+end)
+
+print(string.format("%d passed, %d failed", passed, failed))
+os.exit(failed == 0 and 0 or 1)
