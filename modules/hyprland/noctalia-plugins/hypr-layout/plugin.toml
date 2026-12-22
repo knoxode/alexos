@@ -1,0 +1,14 @@
+id          = "alexos/hypr-layout"
+name        = "Hypr layout"
+version     = "0.2.0"
+plugin_api  = 55
+author      = "alexos"
+description = "Where the monitors sit, and what is saved for them (aos hypr monitor)."
+dependencies = ["aos"]
+
+[[panel]]
+id         = "layout"
+entry      = "panel.luau"
+width      = 760
+height     = "content"
+max_height = 780

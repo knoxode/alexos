@@ -30,4 +30,21 @@ for suite in core_test ipc_test automation_test layouts_test monitors_test works
     status=1
   fi
 done
+# The Noctalia panel is Luau, not Lua: its logic (noctalia-plugins/hypr-layout/lib)
+# is tested on its own, and type-checked strictly.
+if command -v luau >/dev/null 2>&1; then
+  luau_run() { luau "$@"; }
+  luau_check() { luau-analyze "$@"; }
+else
+  luau_run() { nix shell nixpkgs#luau --command luau "$@"; }
+  luau_check() { nix shell nixpkgs#luau --command luau-analyze "$@"; }
+fi
+printf '%-26s' noctalia_layout_test
+if out=$(luau_run modules/hyprland/tests/noctalia_layout_test.luau 2>&1 && luau_check modules/hyprland/noctalia-plugins/hypr-layout/lib/layout.luau 2>&1); then
+  echo "$out" | tail -1
+else
+  echo "FAILED"
+  echo "$out" | sed 's/^/    /'
+  status=1
+fi
 exit $status

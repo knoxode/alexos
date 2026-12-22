@@ -204,7 +204,7 @@ Hyprland module's commands are `aos hypr <command>`:
 
 | Command | Does |
 |---------|------|
-| `aos hypr monitor ...` | Saved monitor arrangements: `list` what is connected and what is saved, `set NAME --position right-of:eDP-1 --mode ... --scale ... --rank N`, `save` the layout as it is now, `reset setup\|NAME`. See "Saved monitor arrangements" |
+| `aos hypr monitor ...` | Saved monitor arrangements: `list [--json]` what is connected and what is saved, `set NAME --position right-of:eDP-1 --mode ... --scale ... --rank N [--confirm SECONDS]`, `keep` / `revert` / `pending` for a change on trial, `save` the layout as it is now, `reset setup\|NAME`. See "Saved monitor arrangements" and "Monitor layout panel" |
 | `aos hypr status` | One screen: is the config healthy now? Checks that Hyprland answers (with a time limit, so a frozen compositor shows as a failure), config errors, when the config last loaded, whether `~/.config/hypr` is linked from one place (a relink that a switch or boot undid shows as a warning), leftover debug rules (a dry run is a warning), the log and its prune timer, the power source and profile, the last brightness, and the monitors. Read-only; exits 1 only if something is `FAIL` |
 | `aos hypr sun` | Today's sunrise and sunset (`show`, the default), or look them up now (`fetch [--force]`). The config starts `fetch` itself in the background; see "Time limits" |
 | `aos hypr logs` | Read or follow the log, across the daily archives: `-f` follow, `-p 'workspaces.*'` by operation, `-l warn` by level, `-s 30m` by age, `--since-last` only what you have not seen (see below), `-n 20` last N, `-v` verbose (full path and data), `-r` raw JSON, `--width N` |
@@ -422,6 +422,48 @@ The marker moves only when the run showed everything that matters: not with
 seen unseen). A run that showed part says so on stderr and leaves it. A record
 must be strictly newer than the marker, so two records in the same second as a
 look may be missed; the log's own clock is used, never the time now.
+
+### Monitor layout panel
+
+`noctalia-plugins/hypr-layout/` is a Noctalia plugin (Luau): a panel that draws
+the monitors from `aos hypr monitor list --json` and applies changes with
+`aos hypr monitor set`. It holds no rules of its own. Whether a place is free,
+which workspaces a monitor owns and what gets saved are decided by the command
+and the Lua config, so the panel and the command line cannot disagree. Open it
+with `noctalia msg panel-open alexos/hypr-layout:layout`.
+
+- **Map and drag.** Each monitor is a rectangle (its logical size: pixels
+  divided by scale), with a drag handle in the middle and a drop zone on each
+  edge. Dropping on the right edge of DP-1 is `--position right-of:DP-1`. A taken
+  place is refused by the command (`conflict:`); the panel offers Replace and
+  Insert. Drops carry no coordinates, only the zone's value, so there is no free
+  pixel placement (`X,Y` stays in the command line).
+- **Cards.** Mode, scale, rank ("workspaces") and a "move to" choice for people
+  who do not drag. A rank is "auto" until saved, because the effective order
+  depends on the policy's primary monitor, which the panel cannot see.
+- **Changes on trial.** `set ... --confirm N` applies a change, remembers the
+  saved state from before it, and schedules `aos hypr monitor revert` with a
+  transient systemd timer, one unit per change (`aos-hypr-monitor-revert-<id>`,
+  recorded in `monitor-pending.json`). `keep` cancels it. The timer is not the
+  panel's: it fires with the panel closed, or with a screen that went black.
+  Two systemd details matter: the timer sets `AccuracySec=1s` (the default lets
+  a timer fire up to a minute late, so "10 seconds" took 16 to 30), and each
+  change has its own unit name (a fixed name is refused while the last undo's
+  service still exists). If no timer can be scheduled the change is undone at
+  once, since a change with no undo is never left applied. A second change while one waits keeps the first change's starting
+  point, so the undo goes back to the last confirmed state. Mode, scale and
+  position are applied on trial; a rank is not. `status` warns while one waits.
+  Undoing restores `monitors.json` and reloads the config, which applies each
+  monitor once.
+- **Tests.** The panel's decisions (geometry, option lists, the command line) are
+  in `lib/layout.luau`, with no Noctalia in it, so `luau` runs them
+  (`tests/noctalia_layout_test.luau`, part of `tests/run.sh`, checked with
+  `luau-analyze --!strict`). The panel file is thin glue and is checked live.
+- **Testing live** without a second monitor: `hyprctl output create headless`;
+  `noctalia msg plugin alexos/hypr-layout:layout all drop 'NAME|right-of:eDP-1'`
+  takes the same path as a drag.
+- **Colours** are palette roles (`primary`, `secondary`, `tertiary` with
+  `_container` fills), so the panel follows the theme. `ui.select` counts from 0.
 
 ### Time limits
 
