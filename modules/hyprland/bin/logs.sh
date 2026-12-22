@@ -4,14 +4,21 @@ aos hypr logs [options]
 
 Read the operation log (~/.local/state/hypr/alexos.jsonl and its daily archives).
 
+By default each line is a summary: the last two steps of the call path, and
+`applied 0 of 1, 1 unchanged` or `plan 20 rule` in place of the data. Other
+data is shown as coloured JSON. Use --verbose for everything, --raw for JSON lines.
+
   -f, --follow        keep following new records
   -p, --path GLOB     only records from an operation matching GLOB, e.g. 'workspaces.*'
                       (matches any operation in the record's call path)
   -l, --level LEVEL   this level and anything more severe: error warn info debug trace
   -s, --since DUR     only records newer than DUR: 90s, 30m, 2h, 3d
   -n, --last N        only the last N matching records
+  -v, --verbose       the full call path and every field of the data, not the summary
   -r, --raw           print the JSON lines instead of the readable form
       --color WHEN    auto (default: only on a terminal, never with NO_COLOR), always, never
+      --width N       cut lines to N columns with a trailing ellipsis; default is the
+                      terminal's width, 0 never cuts (ignored with --verbose and --raw)
       --files         list the log files and their sizes
 
 Examples:
@@ -25,6 +32,8 @@ state="${XDG_STATE_HOME:-$HOME/.local/state}/hypr"
 
 follow=0
 raw=0
+verbose=0
+width=
 glob=""
 level=""
 since=""
@@ -37,6 +46,8 @@ while [ $# -gt 0 ]; do
     -h | --help) usage; exit 0 ;;
     -f | --follow) follow=1 ;;
     -r | --raw) raw=1 ;;
+    -v | --verbose) verbose=1 ;;
+    --width) width="${2:?--width needs a number}"; shift ;;
     --files) list_files=1 ;;
     --color) color="${2:?--color needs auto, always or never}"; shift ;;
     -p | --path) glob="${2:?--path needs a glob}"; shift ;;
@@ -79,6 +90,31 @@ case "$color" in
   auto) if [ -z "${NO_COLOR:-}" ] && [ -t 1 ]; then colour=true; fi ;;
   *) echo "aos hypr logs: --color takes auto, always or never" >&2; exit 2 ;;
 esac
+
+if [ -n "$width" ] && ! [[ "$width" =~ ^[0-9]+$ ]]; then
+  echo "aos hypr logs: --width needs a number" >&2
+  exit 2
+fi
+if [ -z "$width" ]; then
+  width=0
+  if [ -t 1 ]; then
+    # The terminal's width: $COLUMNS if the shell exports it, else ask the
+    # terminal. Either can fail (no controlling terminal), and this script runs
+    # with errexit and pipefail, so a failure must be absorbed here: 0 means
+    # "do not cut".
+    cols="${COLUMNS:-}"
+    if ! [[ "$cols" =~ ^[0-9]+$ ]]; then
+      cols="$(stty size </dev/tty 2>/dev/null || true)"
+      cols="${cols##* }"
+    fi
+    if [[ "$cols" =~ ^[0-9]+$ ]]; then
+      width="$cols"
+    fi
+  fi
+fi
+if [ "$verbose" = 1 ]; then
+  width=0
+fi
 
 rank=5
 case "$level" in
@@ -133,23 +169,70 @@ select_program='
 
 # shellcheck disable=SC2016
 pretty_program='
-  def paint($code; $s): if $colour then "\u001b[\($code)m\($s)\u001b[0m" else $s end;
+  # A line is built as pieces: {c: colour code or "", t: text}. Cutting to the
+  # width counts only the text, so colour codes never get split or counted.
+  def vis: map(.t | length) | add // 0;
+  def cut($n): reduce .[] as $p ({out: [], left: $n};
+      if .left <= 0 then .
+      elif ($p.t | length) <= .left then .out += [$p] | .left -= ($p.t | length)
+      else .out += [{c: $p.c, t: $p.t[0:.left]}] | .left = 0 end) | .out;
+  def fit($max): if $max <= 0 or vis <= $max then . else cut($max - 1) + [{c: "2", t: "…"}] end;
+  def render: map(if $colour and .c != "" then "\u001b[\(.c)m\(.t)\u001b[0m" else .t end) | join("");
+
   def level_code: {"error": "1;31", "warn": "33", "info": "32", "debug": "36", "trace": "2"}[.] // "0";
   def pad5: (. + "     ")[0:5];
   def where: .path // .op // "-";
-  # Outer operations dim, the operation that logged in bold cyan.
-  def painted_path:
-    where | split(">") as $segs
-    | ($segs[:-1] | map(paint("2"; .) + paint("2"; ">")) | join("")) + paint("1;36"; $segs[-1]);
-  def data: if .data == null then ""
-            else (.data | tojson) as $d
-                 | "  " + paint("2"; (if ($d | length) > 240 then $d[0:240] + "…" else $d end))
-            end;
-  paint("2"; .ts[11:19])
-  + " " + paint(.level | level_code; .level | ascii_upcase | pad5)
-  + " " + painted_path
-  + "  " + (if .level == "error" then paint("1;31"; .msg) else .msg end)
-  + data
+
+  # JSON as pieces: keys cyan, strings green, numbers yellow, true/false/null magenta.
+  def joinp($s): . as $a | reduce range(0; length) as $i ([]; . + (if $i > 0 then [$s] else [] end) + $a[$i]);
+  def j:
+    if type == "object" then
+      [{c: "2", t: "{"}]
+      + (to_entries | map([{c: "36", t: (.key | tojson)}, {c: "2", t: ":"}] + (.value | j)) | joinp({c: "2", t: ","}))
+      + [{c: "2", t: "}"}]
+    elif type == "array" then
+      [{c: "2", t: "["}] + (map(j) | joinp({c: "2", t: ","})) + [{c: "2", t: "]"}]
+    elif type == "string" then [{c: "32", t: tojson}]
+    elif type == "number" then [{c: "33", t: tojson}]
+    else [{c: "35", t: tojson}] end;
+
+  # Outer steps dim, the operation that logged in bold cyan. Only the last two
+  # steps unless verbose; a leading dim "…>" says there were more.
+  def path_pieces:
+    (where | split(">")) as $all
+    | (if $verbose or ($all | length) <= 2 then $all else $all[-2:] end) as $shown
+    | (if ($shown | length) < ($all | length) then [{c: "2", t: "…>"}] else [] end)
+      + ($shown[:-1] | map([{c: "2", t: .}, {c: "2", t: ">"}]) | add // [])
+      + [{c: "1;36", t: $shown[-1]}];
+
+  def msg: [{c: (if .level == "error" then "1;31" else "" end), t: .msg}];
+
+  def plan_summary:
+    (.data.actions | reduce .[] as $a ({}; .[$a.kind // "?"] += 1)) as $k
+    | if ($k | length) == 0 then [{c: "2", t: "nothing planned"}]
+      else [{c: "", t: ($k | to_entries | map("\(.value) \(.key)") | join(", "))}] end;
+
+  def applied_summary:
+    .data as $d
+    | [{c: (if $d.applied > 0 then "1;32" else "2" end), t: "applied \($d.applied) of \($d.planned)"}]
+      + (if ($d.unchanged // 0) > 0 then [{c: "2", t: ", \($d.unchanged) unchanged"}] else [] end)
+      + (if ($d.skipped // 0) > 0 then [{c: "33", t: ", \($d.skipped) skipped"}] else [] end)
+      + (if $d.dryrun == true then [{c: "33", t: " (dry run)"}] else [] end);
+
+  def data_pieces: if .data == null then [] else [{c: "", t: "  "}] + (.data | j) end;
+
+  def body:
+    if $verbose then msg + data_pieces
+    elif .msg == "plan" and ((.data.actions // null) | type) == "array"
+      then msg + [{c: "", t: "  "}] + plan_summary
+    elif .msg == "applied" and ((.data.applied // null) | type) == "number" and ((.data.planned // null) | type) == "number"
+      then applied_summary
+    else msg + data_pieces end;
+
+  ([{c: "2", t: .ts[11:19]}, {c: "", t: " "}, {c: (.level | level_code), t: (.level | ascii_upcase | pad5)}, {c: "", t: " "}]
+    + path_pieces + [{c: "", t: "  "}] + body)
+  | fit($width)
+  | render
 '
 
 filter() {
@@ -160,7 +243,7 @@ render() {
   if [ "$raw" = 1 ]; then
     cat
   else
-    jq -r --unbuffered --argjson colour "$colour" "$pretty_program"
+    jq -r --unbuffered --argjson colour "$colour" --argjson verbose "$([ "$verbose" = 1 ] && echo true || echo false)" --argjson width "$width" "$pretty_program"
   fi
 }
 

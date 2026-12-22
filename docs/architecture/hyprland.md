@@ -195,7 +195,9 @@ Hyprland module's commands are `aos hypr <command>`:
 
 | Command | Does |
 |---------|------|
-| `aos hypr logs` | Read or follow the log, across the daily archives: `-f` follow, `-p 'workspaces.*'` by operation, `-l warn` by level, `-s 30m` by age, `-n 20` last N, `-r` raw JSON |
+| `aos hypr logs` | Read or follow the log, across the daily archives: `-f` follow, `-p 'workspaces.*'` by operation, `-l warn` by level, `-s 30m` by age, `-n 20` last N, `-v` verbose (full path and data), `-r` raw JSON, `--width N` |
+
+By default `logs` prints a summary: the last two steps of the call path (a leading `…>` marks the rest), `applied 0 of 20, 20 unchanged` for an apply, `plan  10 rule, 10 bind` for a plan, and coloured JSON for any other data. Lines are cut to the terminal width with a `…` (only on a terminal; `--width 0` turns it off). `-v` gives the full path and every field, and `-r` the JSON lines for `jq`.
 | `aos hypr debug` | Edit the debug file safely: `set GLOB WORDS`, `unset GLOB`, `list`, `clear`. Words are checked before they are written |
 | `aos hypr explain OP` | The last plan an operation made and what happened to it (needs debug level on for it) |
 | `aos hypr ipc call NAME [ARG...]` | Call a named entry point in the running config (see below). `ipc list` shows what is registered |

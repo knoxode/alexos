@@ -158,6 +158,94 @@ aos hypr debug clear >/dev/null
 expect_has "debug clear empties it" "no debug rules" "$(aos hypr debug)"
 
 
+# ---- logs: summary, path, JSON colour, width --------------------------------
+esc=$'\033'
+
+fmt="$(mktemp -d)"; mkdir -p "$fmt/hypr"
+cat >"$fmt/hypr/alexos.jsonl" <<'EOF'
+{"ts":"2026-12-22T03:00:00","level":"debug","path":"ipc.power.source>events.powerChange>events.powerSourceChanged>display.configure>display.apply","msg":"applied","data":{"applied":0,"dryrun":false,"planned":1,"skipped":0,"unchanged":1}}
+{"ts":"2026-12-22T03:00:01","level":"debug","path":"a>b>c","msg":"applied","data":{"applied":2,"dryrun":false,"planned":3,"skipped":1,"unchanged":0}}
+{"ts":"2026-12-22T03:00:02","level":"debug","path":"x>display.apply","msg":"applied","data":{"applied":0,"dryrun":true,"planned":2,"skipped":0,"unchanged":0}}
+{"ts":"2026-12-22T03:00:03","level":"debug","path":"events.a>workspaces.apply","msg":"plan","data":{"actions":[{"kind":"rule"},{"kind":"rule"},{"kind":"bind"}],"system":"workspaces"}}
+{"ts":"2026-12-22T03:00:04","level":"debug","path":"events.a>display.apply","msg":"plan","data":{"actions":[],"system":"display"}}
+{"ts":"2026-12-22T03:00:05","level":"info","path":"ipc.power.source","msg":"called","data":{"args":["ac"],"ok":true,"none":null,"n":1.5}}
+{"ts":"2026-12-22T03:00:06","level":"debug","path":"z","msg":"applied","data":{"applied":2}}
+EOF
+fl() { XDG_STATE_HOME="$fmt" aos hypr logs "$@"; }
+sumout="$(fl --color never)"
+verb="$(fl --color never --verbose)"
+
+expect_has "summary: applied counts and unchanged" "applied 0 of 1, 1 unchanged" "$sumout"
+expect_has "summary: applied with skipped" "applied 2 of 3, 1 skipped" "$sumout"
+expect_has "summary: dry run is flagged" "applied 0 of 2 (dry run)" "$sumout"
+expect_has "summary: plan counts by kind" "plan  2 rule, 1 bind" "$sumout"
+expect_has "summary: an empty plan says so" "plan  nothing planned" "$sumout"
+expect_lacks "summary: the system field is not shown" '"system"' "$sumout"
+expect_has "an applied record without a plan count falls back to its JSON" '{"applied":2}' "$sumout"
+expect_has "other data stays as JSON" '{"args":["ac"],"ok":true,"none":null,"n":1.5}' "$sumout"
+
+expect_has "path: only the last two steps, with a leading ellipsis" "…>display.configure>display.apply" "$sumout"
+expect_lacks "path: the root is not shown by default" "ipc.power.source>events" "$sumout"
+expect_has "path: three steps keep the last two" "DEBUG …>b>c" "$sumout"
+expect_lacks "path: the dropped step is gone" "a>b>c" "$sumout"
+expect_has "path: two steps are shown whole, no ellipsis" "x>display.apply" "$sumout"
+expect_lacks "path: no ellipsis when nothing was cut" "…>x" "$sumout"
+expect_has "verbose: the full path" "ipc.power.source>events.powerChange>events.powerSourceChanged>display.configure>display.apply" "$verb"
+expect_has "verbose: the full data" '{"applied":0,"dryrun":false,"planned":1,"skipped":0,"unchanged":1}' "$verb"
+expect_has "verbose: the whole plan" '"actions":[{"kind":"rule"},{"kind":"rule"},{"kind":"bind"}]' "$verb"
+expect_has "-v is --verbose" "unchanged\":1}" "$(fl --color never -v)"
+
+col="$(fl --color always)"
+expect_has "json: keys are cyan" "$esc[36m\"args\"" "$col"
+expect_has "json: strings are green" "$esc[32m\"ac\"" "$col"
+expect_has "json: numbers are yellow" "$esc[33m1.5" "$col"
+expect_has "json: true and null are magenta" "$esc[35mnull" "$col"
+expect_has "summary: a non-zero applied is bold green" "$esc[1;32mapplied 2 of 3" "$col"
+expect_has "summary: a zero applied is dim" "$esc[2mapplied 0 of 1" "$col"
+expect "summary: colour only adds codes" "$sumout" "$(printf '%s\n' "$col" | sed 's/\x1b\[[0-9;]*m//g')"
+expect "verbose: colour only adds codes" "$verb" "$(fl --color always -v | sed 's/\x1b\[[0-9;]*m//g')"
+
+cutw="$(fl --color never --width 60)"
+over="$(printf '%s\n' "$cutw" | awk '{ if (length($0) > 60) n++ } END { print n + 0 }')"
+expect "width: no line is longer than the width" "0" "$over"
+expect_has "width: a cut line ends in an ellipsis" "…" "$cutw"
+expect "width: a line that fits is not touched" "$(printf '%s\n' "$sumout" | sed -n 2p)" "$(printf '%s\n' "$cutw" | sed -n 2p)"
+cutc="$(fl --color always --width 60)"
+expect "width: counts text, not colour codes" "0" "$(printf '%s\n' "$cutc" | sed 's/\x1b\[[0-9;]*m//g' | awk '{ if (length($0) > 60) n++ } END { print n + 0 }')"
+unbalanced="$(printf '%s\n' "$cutc" | awk '{ o = gsub(/\033\[[1-9][0-9;]*m/, "&"); c = gsub(/\033\[0m/, "&"); if (o != c) n++ } END { print n + 0 }')"
+expect "width: a cut never leaves a colour open" "0" "$unbalanced"
+expect "width 0 never cuts" "$sumout" "$(fl --color never --width 0)"
+expect "verbose ignores the width" "$verb" "$(fl --color never -v --width 40)"
+fl --width wide >/dev/null 2>&1; expect "logs rejects a bad --width" "2" "$?"
+expect_has "raw is still the JSON line" '"applied":0,"dryrun":false' "$(fl -r)"
+rm -rf "$fmt"
+
+# ---- logs on a real terminal ------------------------------------------------
+# Everything above runs piped. A terminal takes different paths (colour on by
+# default, the width read from the terminal), and those once failed silently.
+if command -v script >/dev/null 2>&1; then
+  ptyout() { XDG_STATE_HOME="$fmt" script -qec "$1" /dev/null 2>&1 | tr -d '\r'; }
+  fmt="$(mktemp -d)"; mkdir -p "$fmt/hypr"
+  cat >"$fmt/hypr/alexos.jsonl" <<'EOF'
+{"ts":"2026-12-22T03:00:00","level":"debug","path":"ipc.power.source>events.powerChange>display.configure>display.apply","msg":"applied","data":{"applied":0,"dryrun":false,"planned":1,"skipped":0,"unchanged":1}}
+{"ts":"2026-12-22T03:00:03","level":"info","path":"ipc.power.source","msg":"called","data":{"args":["ac","battery","something-long","more-padding-here"],"ok":true}}
+EOF
+  out="$(ptyout 'aos hypr logs')"
+  expect "a terminal gets output at all" "2" "$(printf '%s\n' "$out" | wc -l)"
+  expect_has "a terminal gets colour by default" "$esc[" "$out"
+  expect_has "a terminal gets the summary" "applied 0 of 1, 1 unchanged" "$(printf '%s\n' "$out" | sed 's/\x1b\[[0-9;]*m//g')"
+  out="$(ptyout 'stty cols 50; aos hypr logs')"
+  stripped="$(printf '%s\n' "$out" | sed 's/\x1b\[[0-9;]*m//g')"
+  expect "a terminal's width is read and respected" "0" "$(printf '%s\n' "$stripped" | awk '{ if (length($0) > 50) n++ } END { print n + 0 }')"
+  expect_has "and a cut line says so" "…" "$stripped"
+  expect "COLUMNS wins when exported" "0" "$(ptyout 'COLUMNS=40 aos hypr logs' | sed 's/\x1b\[[0-9;]*m//g' | awk '{ if (length($0) > 40) n++ } END { print n + 0 }')"
+  expect "no terminal width: nothing is cut" "2" "$(ptyout 'stty cols 0; aos hypr logs' | wc -l)"
+  expect_has "terminal --verbose" "ipc.power.source>events.powerChange>display.configure>display.apply" "$(ptyout 'aos hypr logs -v' | sed 's/\x1b\[[0-9;]*m//g')"
+  rm -rf "$fmt"
+else
+  echo "script(1) not found: skipping the terminal tests"
+fi
+
 # ---- colour ----------------------------------------------------------------
 
 esc=$'\033'

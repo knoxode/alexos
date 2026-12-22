@@ -58,7 +58,9 @@ case "$sub" in
       '(-l --level)'{-l,--level}'[this level and more severe]:level:(error warn info debug trace)' \
       '(-s --since)'{-s,--since}'[only records newer than a duration]:duration:(30s 10m 1h 6h 1d 3d)' \
       '(-n --last)'{-n,--last}'[only the last N records]:count:' \
-      '(-r --raw)'{-r,--raw}'[print JSON lines]' \
+      '(-v --verbose -r --raw)'{-v,--verbose}'[full call path and all data, not the summary]' \
+      '(-r --raw -v --verbose)'{-r,--raw}'[print JSON lines]' \
+      '--width[cut lines to N columns, 0 never cuts]:columns:(0 80 100 120)' \
       '--files[list the log files]' \
       '--color[when to use colour]:when:(auto always never)' \
       '(- *)'{-h,--help}'[show help]'
