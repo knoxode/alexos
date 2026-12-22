@@ -290,29 +290,32 @@ end
 local SLOW_SELF_MS = 20 -- an operation that spent this long itself (not in its children)
 local SLOW_ROOT_MS = 40 -- a whole callback this long is close to the 50 ms event limit
 
-local uptime_file = nil
-
 --- Wall-clock milliseconds from a monotonic source. Lua has only CPU time
---- (os.clock) and whole seconds (os.time); /proc/uptime has hundredths and
---- costs one read of a file kept open.
+--- (os.clock) and whole seconds (os.time); /proc/uptime has hundredths.
+---
+--- The file is opened afresh on every call. Keeping it open and seeking back to
+--- the start looks cheaper, but libc then answers from its buffer, so the value
+--- does not advance until the buffer happens to refill: readings stand still and
+--- then jump. A read of a procfs file is three cheap system calls.
 ---
 ---@return number
 local function wall_ms()
   if env.clock then
     return env.clock()
   end
-  if uptime_file == nil then
-    uptime_file = io.open("/proc/uptime", "r") or false
-  end
-  if uptime_file then
-    uptime_file:seek("set", 0)
-    local seconds = uptime_file:read("n")
+  local file = io.open("/proc/uptime", "r")
+  if file then
+    local seconds = file:read("n")
+    file:close()
     if seconds then
       return seconds * 1000
     end
   end
   return os.clock() * 1000
 end
+
+--- The same clock, for tests that want the real one.
+M.wall_ms = wall_ms
 
 --- Define an operation.
 ---

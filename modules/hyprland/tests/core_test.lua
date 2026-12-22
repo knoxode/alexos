@@ -605,5 +605,13 @@ test("ops: an operation that raises still pops its timing frame", function()
   eq(#lines, 1, "only the error is logged")
 end)
 
+test("ops: the real wall clock advances (a kept-open /proc/uptime would not)", function()
+  ops.configure({ clock = false })
+  local before = ops.wall_ms()
+  os.execute("sleep 0.3")
+  local after = ops.wall_ms()
+  assert(after - before >= 250 and after - before < 2000, string.format("0.3 s sleep measured as %.0f ms", after - before))
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)
