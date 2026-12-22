@@ -10,8 +10,9 @@ local applier = require("systems.display.apply")
 
 local M = {}
 
--- Monitor settings are re-applied on every call, as they always were, so
--- nothing is deduplicated here.
+-- Not deduplicated against the last apply: a hotplug or outside change can
+-- reset a monitor. The plan itself leaves out monitors that already match the
+-- live state (see plan.lua), which is what avoids a pointless modeset flicker.
 local submit = pipeline.submitter("display", applier.apply)
 
 local plan_modes = ops.op("display.plan.modes", plan.modes)

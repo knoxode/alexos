@@ -19,6 +19,10 @@ local M = {}
 ---@field focused boolean
 ---@field width integer|nil
 ---@field height integer|nil
+---@field refresh_rate number|nil  live refresh rate
+---@field scale number|nil         live scale
+---@field x integer|nil            live position
+---@field y integer|nil
 ---@field active_workspace ctx.Workspace|nil
 ---@field available_modes { width: integer, height: integer, refresh_rate: number }[]
 
@@ -55,6 +59,10 @@ function M.snapshot_monitor(monitor)
     focused = monitor.focused == true,
     width = monitor.width,
     height = monitor.height,
+    refresh_rate = monitor.refresh_rate,
+    scale = monitor.scale,
+    x = type(monitor.position) == "table" and monitor.position.x or nil,
+    y = type(monitor.position) == "table" and monitor.position.y or nil,
     active_workspace = snapshot_workspace(monitor.active_workspace),
     available_modes = modes,
   }

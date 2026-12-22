@@ -11,6 +11,10 @@ local M = {}
 --- Refresh rate ceiling on battery, so the panel does not run at its maximum.
 local BATTERY_MAX_REFRESH = 60.01
 
+--- Refresh rates differ by float noise between what Hyprland reports live
+--- (143.99899) and what the mode list says (143.999).
+local REFRESH_TOLERANCE = 0.01
+
 --- Position: the internal panel (or a lone monitor) goes first; others to its right.
 ---
 ---@param monitor ctx.Monitor
@@ -59,6 +63,34 @@ local function best_mode(monitor, max_refresh)
   return best
 end
 
+--- Is the monitor already showing this mode, at this scale, in this place?
+--- Re-sending an identical modeset still makes the panel blank and relight,
+--- so an action for a monitor that already matches is not worth sending.
+---
+--- Compared against the live monitor, not the last apply: a hotplug or an
+--- outside change can reset a monitor, and that must still be corrected.
+--- Anything not known (a field missing) counts as "not matching". Only
+--- position "auto" is checked, as the origin; "auto-right" is always
+--- re-sent, because where it resolves depends on its neighbours.
+---
+---@param monitor ctx.Monitor
+---@param mode { width: integer, height: integer, refresh_rate: number }
+---@param want_scale number
+---@param want_position string
+---@return boolean
+local function in_place(monitor, mode, want_scale, want_position)
+  if monitor.width ~= mode.width or monitor.height ~= mode.height then
+    return false
+  end
+  if not monitor.refresh_rate or math.abs(monitor.refresh_rate - mode.refresh_rate) >= REFRESH_TOLERANCE then
+    return false
+  end
+  if monitor.scale ~= want_scale then
+    return false
+  end
+  return want_position == "auto" and monitor.x == 0 and monitor.y == 0
+end
+
 --- Modes for every monitor. One or two monitors only; with none, or more
 --- than two, nothing is planned and Hyprland keeps its own choices.
 ---
@@ -79,7 +111,7 @@ function M.modes(ctx)
     local mode = best_mode(monitor, max_refresh)
 
     if mode then
-      actions[#actions + 1] = {
+      local action = {
         kind = "monitor",
         output = monitor.name,
         -- Always pass the mode explicitly: omitting it could fall back to
@@ -88,6 +120,11 @@ function M.modes(ctx)
         position = position(monitor, count),
         scale = scale(mode),
       }
+      if in_place(monitor, mode, action.scale, action.position) then
+        ops.debug("monitor already in place, not re-sending", { output = monitor.name, mode = action.mode })
+      else
+        actions[#actions + 1] = action
+      end
     else
       ops.warn("no valid mode, leaving the monitor at Hyprland's defaults", { output = monitor.name })
     end

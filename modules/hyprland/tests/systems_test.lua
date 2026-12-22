@@ -98,6 +98,51 @@ test("display: a monitor with no usable mode is left alone, the other still conf
   eq(actions[1].output, "DP-1")
 end)
 
+local function live(name, modes, w, h, r, scale, x, y)
+  local m = mon(name, modes)
+  m.width, m.height, m.refresh_rate, m.scale = w, h, r, scale
+  if x ~= nil then m.position = { x = x, y = y } end  -- the live shape: position = { x, y }
+  return m
+end
+
+test("display: a monitor already in the planned mode is not re-sent", function()
+  local display_plan = require("systems.display.plan")
+  local modes = { mode(1920, 1080, 143.999), mode(1920, 1080, 59.995) }
+  -- live refresh differs from the mode list by float noise, as on the real panel
+  local ac = display_plan.modes(ctx_for({ live("eDP-1", modes, 1920, 1080, 143.99899, 1, 0, 0) }, true))
+  eq(#ac, 0)
+  -- on battery the target is 60 Hz: a real change, so it is sent
+  local battery = display_plan.modes(ctx_for({ live("eDP-1", modes, 1920, 1080, 143.99899, 1, 0, 0) }, false))
+  eq(#battery, 1)
+  eq(battery[1].mode, "1920x1080@59.995")
+end)
+
+test("display: each way a monitor can differ still sends the action", function()
+  local display_plan = require("systems.display.plan")
+  local modes = { mode(1920, 1080, 143.999) }
+  local function planned(w, h, r, s, x, y)
+    return #display_plan.modes(ctx_for({ live("eDP-1", modes, w, h, r, s, x, y) }, true))
+  end
+  eq(planned(1920, 1080, 143.999, 1, 0, 0), 0)
+  eq(planned(1280, 720, 143.999, 1, 0, 0), 1)   -- another resolution
+  eq(planned(1920, 1080, 60, 1, 0, 0), 1)       -- another refresh rate
+  eq(planned(1920, 1080, 143.999, 2, 0, 0), 1)  -- another scale
+  eq(planned(1920, 1080, 143.999, 1, 1920, 0), 1) -- moved off the origin
+  eq(planned(1920, 1080, 143.999, 1, nil, nil), 1) -- position unknown
+  eq(#display_plan.modes(ctx_for({ mon("eDP-1", modes) }, true)), 1) -- nothing known: send
+end)
+
+test("display: auto-right is always re-sent", function()
+  local display_plan = require("systems.display.plan")
+  local modes = { mode(1920, 1080, 60) }
+  local actions = display_plan.modes(ctx_for({
+    live("eDP-1", modes, 1920, 1080, 60, 1, 0, 0),
+    live("DP-1", modes, 1920, 1080, 60, 1, 1920, 0),
+  }, true))
+  eq(#actions, 1)
+  eq(actions[1].output, "DP-1")
+end)
+
 test("display: differential, same configs as the old helpers.monitors", function()
   if not OLD_AVAILABLE then
     print("      (skipped: old implementation not found)")
