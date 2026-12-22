@@ -13,6 +13,7 @@
 #   preflight.sh wifi-test      Wi-Fi powersave policy test
 #   preflight.sh deadnix        unused Nix bindings
 #   preflight.sh lock           flake.lock matches flake.nix (no rewrite)
+#   preflight.sh pins           pins.toml matches the rev-fixed flake inputs
 #   preflight.sh hyprland       Lua/Luau test suites of modules/hyprland
 #   preflight.sh eval [HOST..]  evaluate host closures (derivation only, no
 #                               build); no HOST means every nixosConfiguration
@@ -64,6 +65,10 @@ check_lock() {
   nix flake metadata --no-update-lock-file >/dev/null
 }
 
+check_pins() {
+  bash scripts/pins.sh check
+}
+
 # The Hyprland module's own suites (plain Lua, Luau, zsh completion). Skipped
 # where the module has no tests yet.
 check_hyprland() {
@@ -97,9 +102,11 @@ case "$cmd" in
   all)
     check_lint
     check_lock
+    check_pins
     check_hyprland
     check_eval
     ;;
+  pins) check_pins ;;
   lint) check_lint ;;
   fmt) check_fmt ;;
   shellcheck) check_shellcheck ;;

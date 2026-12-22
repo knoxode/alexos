@@ -1,12 +1,15 @@
-name: Maintenance — Track Pinned Packages
+name: Maintenance — Track Pinned Inputs
 
-# Opens an issue for each "pin: <pkg> — Revert when ..." commit in the last
-# 30 days, and closes it when a later "unpin: <pkg> ..." commit lands. Runs on
-# every push to main, weekly, and on demand. See docs/operations/ci.md.
+# One GitHub issue per entry in pins.toml, kept current: age and upstream
+# drift in the body, a "still pinned" comment every week (so the issue
+# notifies you again), reopened if closed while the pin remains, closed when
+# the entry is removed. pins.toml is checked against flake.lock by
+# scripts/pins.sh (the Lint job). See docs/operations/ci.md.
 
 on:
   push:
     branches: [main]
+    paths: [pins.toml]
   schedule:
     - cron: "0 9 * * 1"  # Monday 09:00 UTC
   workflow_dispatch:
@@ -21,120 +24,86 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
-        with:
-          fetch-depth: 0  # need history for the commit scan
 
-      - name: Open or update a pin issue
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@v23
+
+      - name: Report pinned inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/pins.sh report --json > pins-report.json
+
+      - name: Open, refresh and close pin issues
         uses: actions/github-script@v7
         with:
           script: |
-            const { execFileSync } = require('child_process');
+            const fs = require('fs');
+            const pins = JSON.parse(fs.readFileSync('pins-report.json', 'utf8'));
+            const { owner, repo } = context.repo;
+            // Only scheduled and manual runs comment; a pins.toml push just syncs.
+            const remind = context.eventName !== 'push';
 
-            // Rescan a rolling window on every run. Idempotent: issues are
-            // matched by title, so periodic lock merges do not duplicate them.
-            const args = [
-              'log',
-              '--format=%H%x09%s',
-              '--since=30 days ago',
-              '--grep=^pin:',
-              '--grep=^unpin:',
-            ];
+            const drift = (p) => p.behind === null
+              ? 'upstream drift unknown'
+              : `${p.behind} commits behind \`${p.track}\``;
 
-            let output = '';
-            try {
-              output = execFileSync('git', args, { encoding: 'utf8' }).trim();
-            } catch {}
+            const body = (p) =>
+              `## Pinned input: \`${p.name}\`\n\n` +
+              `| | |\n|---|---|\n` +
+              `| Pinned since | ${p.since} (${p.age_days} days) |\n` +
+              `| Upstream | [${p.repo}](https://github.com/${p.repo}) at \`${p.rev.slice(0, 8)}\`, ${drift(p)} |\n` +
+              `| Why | ${p.reason} |\n` +
+              `| Revert when | ${p.revert_when} |\n\n` +
+              `Remove the pin by deleting the \`[${p.name}]\` table from ` +
+              `\`pins.toml\` together with the rev in \`flake.nix\`; this issue ` +
+              `then closes by itself.\n\n*Maintained by the pin tracker.*`;
 
-            const events = output
-              .split('\n')
-              .filter(Boolean)
-              .map((line) => {
-                const [sha, ...subject] = line.split('\t');
-                const message = subject.join('\t');
-                const match = message.match(/^(pin|unpin):\s*(.+?)(?:\s+[—-]\s+|$)/i);
-                return match
-                  ? { sha, subject: message, type: match[1].toLowerCase(), pkg: match[2].trim() }
-                  : null;
-              })
-              .filter(Boolean);
-
-            if (events.length === 0) {
-              core.info('No pin/unpin commits to track.');
-              return;
+            const issues = (await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'all', labels: 'automated', per_page: 100,
+            })).filter((i) => !i.pull_request && i.title.startsWith('Pinned: '));
+            // Prefer an open issue over closed duplicates of the same title.
+            const byTitle = new Map();
+            for (const i of issues) {
+              const seen = byTitle.get(i.title);
+              if (!seen || (seen.state !== 'open' && i.state === 'open')) byTitle.set(i.title, i);
             }
 
-            // git log is newest-first: the first event per package wins.
-            const latest = new Map();
-            for (const event of events) {
-              if (!latest.has(event.pkg)) latest.set(event.pkg, event);
-            }
+            const current = new Set();
+            for (const p of pins) {
+              const title = `Pinned: ${p.name}`;
+              current.add(title);
+              const issue = byTitle.get(title);
+              const note = `Still pinned: ${p.age_days} days, ${drift(p)}. ` +
+                `Revert when: ${p.revert_when}`;
 
-            // Existing workflow-created issues, keyed by title.
-            const issues = await github.paginate(github.rest.issues.listForRepo, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              state: 'open',
-              labels: 'automated',
-              per_page: 100,
-            });
-            const byTitle = new Map(
-              issues.filter((i) => !i.pull_request).map((i) => [i.title, i]),
-            );
-
-            for (const event of latest.values()) {
-              const { pkg, type } = event;
-              const title = `Pinned: ${pkg}`;
-              const existing = byTitle.get(title);
-
-              if (type === 'unpin') {
-                if (existing) {
-                  await github.rest.issues.update({
-                    owner: context.repo.owner,
-                    repo: context.repo.repo,
-                    issue_number: existing.number,
-                    state: 'closed',
-                    state_reason: 'completed',
-                  });
-                  byTitle.delete(title);
-                  core.info(`Closed #${existing.number}: ${title}`);
-                } else {
-                  core.info(`No open issue to close for ${pkg}.`);
-                }
+              if (!issue) {
+                const { data } = await github.rest.issues.create({
+                  owner, repo, title, body: body(p), labels: ['automated'],
+                });
+                core.info(`Created #${data.number}: ${title}`);
                 continue;
               }
-
-              const body =
-                `## Pinned package: \`${pkg}\`\n\n` +
-                `Commit: [\`${event.sha.slice(0, 8)}\`](${context.serverUrl}/` +
-                `${context.repo.owner}/${context.repo.repo}/commit/${event.sha}) — ` +
-                `${event.subject}\n\n` +
-                `This package is pinned pending an upstream fix; the commit ` +
-                `records the removal criterion. Remove the pin with an ` +
-                `\`unpin: ${pkg} — ...\` commit to close this issue ` +
-                `automatically.\n\n` +
-                `*Opened automatically by the pin tracker.*`;
-
-              if (existing) {
-                if (existing.body === body) {
-                  core.info(`Up to date: #${existing.number} ${title}`);
-                } else {
-                  await github.rest.issues.update({
-                    owner: context.repo.owner,
-                    repo: context.repo.repo,
-                    issue_number: existing.number,
-                    body,
-                  });
-                  core.info(`Updated #${existing.number}: ${title}`);
-                }
-              } else {
-                const { data: issue } = await github.rest.issues.create({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  title,
-                  body,
-                  labels: ['automated'],
+              const patch = { owner, repo, issue_number: issue.number };
+              if (issue.state !== 'open' || issue.body !== body(p)) {
+                await github.rest.issues.update({
+                  ...patch, body: body(p), state: 'open',
                 });
-                byTitle.set(title, issue);
-                core.info(`Created #${issue.number}: ${title}`);
               }
+              if (issue.state !== 'open' || remind) {
+                await github.rest.issues.createComment({ ...patch, body: note });
+              }
+              core.info(`Refreshed #${issue.number}: ${title}`);
+            }
+
+            for (const [title, issue] of byTitle) {
+              if (issue.state !== 'open' || current.has(title)) continue;
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: issue.number,
+                body: 'No longer in `pins.toml`; closing.',
+              });
+              await github.rest.issues.update({
+                owner, repo, issue_number: issue.number,
+                state: 'closed', state_reason: 'completed',
+              });
+              core.info(`Closed #${issue.number}: ${title}`);
             }
