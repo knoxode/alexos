@@ -366,26 +366,31 @@ aos hypr ipc list >/dev/null 2>&1; expect "ipc list without a registry fails cle
 
 # ---- dev is gated ----------------------------------------------------------
 
-out="$(aos hypr dev 2>&1)"; rc=$?
+# A PATH without any directory that holds a real aos-hypr-dev, so this does
+# not depend on whether the machine running the tests has it installed.
+without_dev() {
+  local IFS=: dir kept=()
+  for dir in $PATH; do
+    [ -x "$dir/aos-hypr-dev" ] || kept+=("$dir")
+  done
+  echo "${kept[*]}"
+}
+out="$(PATH="$(without_dev)" aos hypr dev 2>&1)"; rc=$?
 expect "dev is refused where it is not installed" "1" "$rc"
 expect_has "dev says how to get it" "tools.dev.users" "$out"
 
 # ---- zsh completions, in a real interactive zsh ----------------------------
 
 if [ -z "${SKIP_COMPLETIONS:-}" ] && command -v zsh >/dev/null 2>&1; then
-  if [ -z "${AOS_HYPR:-}" ]; then
-    AOS_HYPR="$(nix build --no-link --print-out-paths '.#nixosConfigurations.nomad.config.alexos.aos.commands.hypr.package' 2>/dev/null | tail -1)"
-  fi
-  if [ -d "${AOS_HYPR:-}/share/zsh/site-functions" ]; then
-    summary="$(zsh modules/hyprland/tests/completion_test.zsh "$AOS" "$AOS_HYPR" 2>&1)"; rc=$?
-    if [ "$rc" -eq 0 ]; then
-      ok
-      echo "completions: $(printf '%s\n' "$summary" | tail -1)"
-    else
-      bad "zsh completions" "$summary"
-    fi
+  # Only the aos package's own directory goes on fpath, as on an installed
+  # system: the hypr completion has to be inside it.
+  expect "the aos package carries the hypr completion" "yes" "$([ -r "$AOS/share/zsh/site-functions/_aos_hypr" ] && echo yes || echo no)"
+  summary="$(zsh modules/hyprland/tests/completion_test.zsh "$AOS" 2>&1)"; rc=$?
+  if [ "$rc" -eq 0 ]; then
+    ok
+    echo "completions: $(printf '%s\n' "$summary" | tail -1)"
   else
-    bad "zsh completions" "could not build the aos-hypr package"
+    bad "zsh completions" "$summary"
   fi
 else
   echo "zsh not found: skipping the completion tests"

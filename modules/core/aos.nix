@@ -42,6 +42,19 @@
     fi
   '';
 
+  # Each module's own completion function (`_aos_<module>`, shipped with its
+  # package) linked into the aos package. The module packages themselves are
+  # only reached by absolute path, so without this their completions are on no
+  # fpath, and Tab stops working after `aos <module>`.
+  moduleCompletions = pkgs.runCommand "aos-module-completions" {} ''
+    mkdir -p $out/share/zsh/site-functions
+    ${lib.concatMapStrings (command: ''
+      if [ -d ${command.package}/share/zsh/site-functions ]; then
+        ln -s ${command.package}/share/zsh/site-functions/* $out/share/zsh/site-functions/
+      fi
+    '') (lib.attrValues cfg.commands)}
+  '';
+
   script = pkgs.writeShellApplication {
     name = "aos";
     text = ''
@@ -75,7 +88,7 @@
 
   aos = pkgs.symlinkJoin {
     name = "aos";
-    paths = [script completion];
+    paths = [script completion moduleCompletions];
   };
 in {
   options.alexos.aos = {

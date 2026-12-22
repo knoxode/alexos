@@ -3,16 +3,19 @@
 # zsh driven through a pseudo-terminal: type, press Tab, press Enter, and look
 # at the arguments a stub `aos` received.
 #
-#   zsh modules/hyprland/tests/completion_test.zsh <aos pkg> <aos-hypr pkg>
+#   zsh modules/hyprland/tests/completion_test.zsh <aos pkg>
 #
-# tools_test.sh runs this with the packages it built.
+# tools_test.sh runs this with the package it built. Only the aos package's
+# own completion directory is put on fpath, as on an installed system: the
+# module's `_aos_hypr` must come with it.
 emulate -L zsh
 zmodload zsh/zpty || { print "zsh/zpty is not available"; exit 1 }
 
 aos_pkg=$1
-hypr_pkg=$2
-[[ -r $aos_pkg/share/zsh/site-functions/_aos && -r $hypr_pkg/share/zsh/site-functions/_aos_hypr ]] \
-  || { print "usage: completion_test.zsh <aos pkg> <aos-hypr pkg>"; exit 1 }
+[[ -r $aos_pkg/share/zsh/site-functions/_aos ]] \
+  || { print "usage: completion_test.zsh <aos pkg>"; exit 1 }
+[[ -r $aos_pkg/share/zsh/site-functions/_aos_hypr ]] \
+  || { print "FAIL the aos package does not carry the hypr completion (_aos_hypr)"; exit 1 }
 
 work=$(mktemp -d)
 trap 'rm -rf $work' EXIT
@@ -40,10 +43,18 @@ read_until() {
 }
 
 start_shell() {
-  # $1: extra directories to put on PATH
+  # $1: a directory to put first on PATH (holds a stub aos-hypr-dev, or is empty)
   rm -f $work/args
-  zpty z env XDG_STATE_HOME=$work/state PATH="$1:$PATH" zsh -f -i
-  zpty -w z "stty cols 400; PS1='> '; setopt nolistbeep; LISTMAX=1000; fpath=($aos_pkg/share/zsh/site-functions $hypr_pkg/share/zsh/site-functions \$fpath); autoload -Uz compinit; compinit -u -d $work/zcompdump; aos() { print -rl -- \"\$@\" > $work/args }; print SETUP-\$((1+1))"
+  # The shell's PATH leaves out any directory that holds a real aos-hypr-dev,
+  # so the "not installed" cases do not depend on what this machine has
+  # installed. zsh is started by absolute path, as it may live in such a directory.
+  local zsh_bin=$(whence -p zsh) dir
+  local -a keep
+  for dir in $path; do
+    [[ -x $dir/aos-hypr-dev ]] || keep+=$dir
+  done
+  zpty z env XDG_STATE_HOME=$work/state PATH="$1:${(j.:.)keep}" $zsh_bin -f -i
+  zpty -w z "stty cols 400; PS1='> '; setopt nolistbeep; LISTMAX=1000; fpath=($aos_pkg/share/zsh/site-functions \$fpath); autoload -Uz compinit; compinit -u -d $work/zcompdump; aos() { print -rl -- \"\$@\" > $work/args }; print SETUP-\$((1+1))"
   read_until "SETUP-2" || { print "shell did not start"; return 1 }
 }
 
