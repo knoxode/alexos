@@ -27,12 +27,15 @@ local M = {}
 local LEVELS = rules.LEVELS
 local LEVEL_NAMES = { "error", "warn", "info", "debug", "trace" }
 
-local FIELD_ORDER = { "ts", "level", "op", "msg" }
+local FIELD_ORDER = { "ts", "level", "path", "msg" }
 
 -- Injectable environment, so the module runs in plain Lua for tests.
 local env = {}
 
 local function state_dir()
+  if env.state_dir then
+    return env.state_dir
+  end
   local base = os.getenv("XDG_STATE_HOME")
   if not base or base == "" then
     base = (os.getenv("HOME") or ".") .. "/.local/state"
@@ -52,14 +55,73 @@ end
 
 -- nil = not tried yet; false = unavailable, don't retry.
 local log_file = nil
+local log_day = nil -- the day the open log file is being written for
+
+local function today()
+  if env.today then
+    return env.today()
+  end
+  return os.date("%Y-%m-%d")
+end
+
+local function exists(path)
+  local file = io.open(path, "r")
+  if file then
+    file:close()
+    return true
+  end
+  return false
+end
+
+--- The day (YYYY-MM-DD) of the first record in a log file, or nil.
+local function first_day(path)
+  local file = io.open(path, "r")
+  if not file then
+    return nil
+  end
+  local line = file:read("l")
+  file:close()
+  return line and line:match('"ts":"(%d%d%d%d%-%d%d%-%d%d)') or nil
+end
+
+--- If the live log holds an earlier day's records, rename it to
+--- alexos-<day>.jsonl so a new day starts a new file. A rename is cheap and
+--- spawns nothing, so it is safe inside the compositor; deleting old files is
+--- done outside it, by a timer (see modules/hyprland/default.nix).
+local function rotate_stale(dir)
+  local live = dir .. "/alexos.jsonl"
+  local day = first_day(live)
+  if not day or day == today() then
+    return
+  end
+
+  local target = dir .. "/alexos-" .. day .. ".jsonl"
+  local n = 0
+  while exists(target) do
+    n = n + 1
+    target = dir .. "/alexos-" .. day .. "-" .. n .. ".jsonl"
+  end
+  os.rename(live, target)
+end
 
 local function default_sink(line)
+  local dir = state_dir()
+  local day = today()
+
+  -- Midnight passed while running: close, so the file is rotated below.
+  if log_file and log_day ~= day then
+    log_file:close()
+    log_file = nil
+  end
+
   if log_file == nil then
-    log_file = io.open(state_dir() .. "/alexos.jsonl", "a")
+    rotate_stale(dir)
+    log_file = io.open(dir .. "/alexos.jsonl", "a")
     if not log_file then
-      os.execute("mkdir -p '" .. state_dir() .. "'")
-      log_file = io.open(state_dir() .. "/alexos.jsonl", "a") or false
+      os.execute("mkdir -p '" .. dir .. "'")
+      log_file = io.open(dir .. "/alexos.jsonl", "a") or false
     end
+    log_day = day
   end
 
   if log_file then
@@ -100,7 +162,7 @@ local cached_rules = {}
 
 --- Override the environment (tests, or a different log location).
 ---
----@param overrides { read_rules?: fun():string, sink?: fun(line: string), notify?: fun(text: string), now?: fun():string, hl?: table }
+---@param overrides { read_rules?: fun():string, sink?: fun(line: string), notify?: fun(text: string), now?: fun():string, today?: fun():string, state_dir?: string, hl?: table }
 function M.configure(overrides)
   for key, value in pairs(overrides or {}) do
     env[key] = value
@@ -109,6 +171,11 @@ end
 
 --- Forget all state, including overrides. For tests.
 function M.reset()
+  if log_file then
+    log_file:close()
+  end
+  log_file = nil
+  log_day = nil
   env = {}
   stack = {}
   registered = {}

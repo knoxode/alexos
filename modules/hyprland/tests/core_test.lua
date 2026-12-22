@@ -295,5 +295,119 @@ test("ops: every record is a single line of valid structure", function()
   eq(lines[1]:sub(-1), "}")
 end)
 
+-- log rotation -----------------------------------------------------------------------
+
+local function tmpdir()
+  local handle = io.popen("mktemp -d")
+  local dir = handle:read("l")
+  handle:close()
+  return dir
+end
+
+local function read(path)
+  local file = io.open(path, "r")
+  if not file then
+    return nil
+  end
+  local text = file:read("a")
+  file:close()
+  return text
+end
+
+local function write(path, text)
+  local file = assert(io.open(path, "w"))
+  file:write(text)
+  file:close()
+end
+
+local function ls(dir)
+  local handle = io.popen("ls -1 '" .. dir .. "'")
+  local out = {}
+  for name in handle:lines() do
+    out[#out + 1] = name
+  end
+  handle:close()
+  return table.concat(out, ",")
+end
+
+local function log_to(dir, day, text)
+  ops.configure({
+    state_dir = dir,
+    today = function()
+      return day
+    end,
+    now = function()
+      return day .. "T12:00:00"
+    end,
+    read_rules = function()
+      return ""
+    end,
+  })
+  local op = ops.op("rot.test", function()
+    ops.info(text)
+  end)
+  op()
+end
+
+test("rotation: a log from an earlier day is renamed to alexos-<day>.jsonl, and a new day starts fresh", function()
+  local dir = tmpdir()
+  write(dir .. "/alexos.jsonl", '{"ts":"2026-12-20T10:00:00","level":"info","msg":"old"}\n')
+
+  log_to(dir, "2026-12-21", "new")
+
+  eq(ls(dir), "alexos-2026-12-20.jsonl,alexos.jsonl")
+  assert(read(dir .. "/alexos-2026-12-20.jsonl"):find('"old"'), "archive keeps the old record")
+  local live = read(dir .. "/alexos.jsonl")
+  assert(live:find('"new"') and not live:find('"old"'), "live file holds only today")
+end)
+
+test("rotation: the same day keeps appending to one file", function()
+  local dir = tmpdir()
+  write(dir .. "/alexos.jsonl", '{"ts":"2026-12-21T10:00:00","level":"info","msg":"first"}\n')
+
+  log_to(dir, "2026-12-21", "second")
+
+  eq(ls(dir), "alexos.jsonl")
+  local live = read(dir .. "/alexos.jsonl")
+  assert(live:find('"first"') and live:find('"second"'), "both records in the live file")
+end)
+
+test("rotation: crossing midnight while running rotates on the next write", function()
+  local dir = tmpdir()
+  log_to(dir, "2026-12-21", "evening")
+  log_to(dir, "2026-12-21", "late evening")
+  eq(ls(dir), "alexos.jsonl", "nothing rotated within the day")
+
+  log_to(dir, "2026-12-22", "morning")
+
+  eq(ls(dir), "alexos-2026-12-21.jsonl,alexos.jsonl")
+  local archived = read(dir .. "/alexos-2026-12-21.jsonl")
+  assert(archived:find("evening") and archived:find("late evening"), "yesterday's records archived")
+  local live = read(dir .. "/alexos.jsonl")
+  assert(live:find("morning") and not live:find("evening"), "live file is today only")
+end)
+
+test("rotation: an archive for that day already exists, so a numbered name is used and nothing is lost", function()
+  local dir = tmpdir()
+  write(dir .. "/alexos-2026-12-20.jsonl", "keep me\n")
+  write(dir .. "/alexos.jsonl", '{"ts":"2026-12-20T10:00:00","msg":"again"}\n')
+
+  log_to(dir, "2026-12-21", "new")
+
+  eq(read(dir .. "/alexos-2026-12-20.jsonl"), "keep me\n")
+  assert(read(dir .. "/alexos-2026-12-20-1.jsonl"):find("again"), "numbered archive")
+end)
+
+test("records name the operation path in a 'path' field", function()
+  local lines = harness("")
+  local op = ops.op("outer", function()
+    ops.info("hello")
+  end)
+  op()
+  assert(lines[1]:find('"path":"outer"'), lines[1])
+  assert(lines[1]:find('"ts"') < lines[1]:find('"path"'), "ts before path")
+  assert(lines[1]:find('"path"') < lines[1]:find('"msg"'), "path before msg")
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)
