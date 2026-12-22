@@ -13,18 +13,12 @@
             signature = {
               enabled = true;
             };
-            # Command line: the first match is highlighted without touching what
-            # was typed, and Enter accepts it into the line (a second Enter runs
-            # it). Tab/Shift-Tab move through the matches; <C-e> closes the menu.
+            # The command line uses the same keys and selection rules as buffers:
+            # nothing preselected, Tab/Shift-Tab choose, Enter accepts a chosen
+            # entry and otherwise runs the line as typed.
             cmdline = {
-              keymap = {
-                preset = "inherit";
-                "<CR>" = ["accept" "fallback"];
-              };
-              completion.list.selection = {
-                preselect = true;
-                auto_insert = false;
-              };
+              keymap.preset = "inherit";
+              completion.list.selection.preselect = false;
             };
           };
 
