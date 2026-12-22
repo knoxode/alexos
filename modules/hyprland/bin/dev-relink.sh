@@ -125,7 +125,7 @@ case "$cmd" in
       esac
     done < "$STATE"
     # remove directories we created, deepest first (only if they are empty now)
-    grep '^dir' "$STATE" | cut -f2 | sort -r | while read -r d; do rmdir "$CONF/$d" 2>/dev/null || true; done
+    { grep '^dir' "$STATE" || true; } | cut -f2 | sort -r | while read -r d; do rmdir "$CONF/$d" 2>/dev/null || true; done
     rm -f "$STATE" "$STATE_DIR/src"
     echo "restored: $restored"
     if [ "$left" -gt 0 ]; then

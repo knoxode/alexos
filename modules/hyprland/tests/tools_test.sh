@@ -464,6 +464,15 @@ out="$(relink on "$rl/wt")"; rc=$?
 expect "relink on refuses a real file" "1" "$rc"
 expect "relink on changes nothing when it refuses" "no" "$([ -e "$rl/st/hypr-relink/state.tsv" ] && echo yes || echo no)"
 
+# `on` created no directory: off must still finish and drop its state (a grep with
+# no match used to end the script under pipefail, leaving the state behind).
+rl_world
+rm -f "$rl/wt/core/ipc.lua"; rmdir "$rl/wt/core"
+relink on "$rl/wt" >/dev/null
+out="$(relink off)"; rc=$?
+expect "relink off with no created directories succeeds" "0" "$rc"
+expect "relink off with no created directories drops the state" "no" "$([ -e "$rl/st/hypr-relink/state.tsv" ] && echo yes || echo no)"
+
 # ---- status, in a fake world -----------------------------------------------------
 
 sstub="$state/statusbin"
