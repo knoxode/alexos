@@ -1,6 +1,6 @@
 # Hyprland Keybindings
 
-**Source**: `modules/home/hyprland/binds.lua`  
+**Source**: `modules/hyprland/lua/binds.lua`  
 **Modifier**: `SUPER` (Win key), `SUPER+SHIFT`, `ALT`, `CTRL+ALT`
 
 ---
@@ -44,7 +44,7 @@
 
 | Key | Action |
 |-----|--------|
-| `SUPER + 1-9,0` | Focus workspace 1-10 (via `helpers/workspaces.bind_focus`) |
+| `SUPER + 1-9,0` | Focus workspace 1-10 (via `systems/workspaces`) |
 | `SUPER + SHIFT + 1-9,0` | Move window to workspace 1-10 |
 | `ALT + V` | Toggle special workspace "apps" |
 | `SUPER + SHIFT + T` | Toggle special workspace "terminal" |

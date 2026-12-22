@@ -1,109 +1,249 @@
 # Hyprland Architecture
 
-**Config format**: Lua (Hyprland 0.55+), deployed as out-of-store symlinks to `~/.config/hypr/`
+**Config format**: Lua (Hyprland 0.55+). Hyprland itself is installed by the
+NixOS module (`programs.hyprland`); this module only places its configuration,
+through [Hjem](https://github.com/feel-co/hjem), into `~/.config/hypr/`.
 
 ---
 
-## Module Layout
+## The idea
+
+An event handler never decides and acts in the same breath. Each event follows
+one path:
 
 ```
-hyprland.lua            Entry point: requires, Notify setup, machine hook, render quirks
-workspaces.lua          Static workspace rules (special workspaces)
-exec.lua                Autostart / shutdown
-appearance.lua          Visual config (borders, gaps, rounding, ...)
-animations.lua          Animation config
-binds.lua               Key bindings
-env.lua                 Environment variables
-gpu.lua                 GPU-related config
-layouts.lua             Tiling layout config
-misc.lua                Misc options
-permissions.lua         Permission rules
-windowrules.lua         Window rules
-shared.lua              Shared constants (mainMod, terminal, ...)
+Hyprland event ──► ctx (snapshot) ──► system.plan(ctx) ──► pipeline ──► system.apply(actions)
+   events/          ctx.lua            pure functions        core/        thin, calls hl.*
+```
 
-events/                 Event operations: startup, monitorChange, powerChange, brightnessRefresh
-systems/                Behavioural subsystems (display, powerManagement)
-helpers/                Reusable functions (monitors, workspaces, brightness, sun, power, system, notify)
-machine_specific/       Per-host overrides and policy table
-diagnostics/            Flat registry of debug options for hyprland.lua
+- **`ctx`** copies everything a decision needs (monitors, power state, host
+  policy) into plain tables once per event. Nothing is read from Hyprland after
+  that, so a decision can be tested without Hyprland and logged as it was.
+- **`plan`** is a pure function: `ctx` in, a list of action records out
+  (`{ kind = "rule", workspace = "3", monitor = "DP-1" }`).
+- **The pipeline** sits between plan and apply. It logs the plan, drops action
+  kinds you excluded, skips state that is already applied, and can stop short
+  of applying (dry run).
+- **`apply`** does what the actions say and nothing else.
+
+Per-host differences are data (the host policy), not branches in the code.
+
+---
+
+## Module layout
+
+```
+modules/hyprland/
+  default.nix        Hjem wiring; generates host.lua, devices.lua, .luarc.json
+  tests/             Plain-Lua tests (run.sh runs them all)
+  lua/
+    hyprland.lua     Entry point: requires and policy-dependent setup only
+    policy.lua       Host policy with defaults (reads the generated host.lua)
+    ctx.lua          Pure snapshot of monitors, power and policy
+    events/          Hyprland events and timers, as operations
+    core/            ops (operations, log, debug filter), pipeline, json, rules
+    systems/         workspaces, display, brightness, power, appearance, autostart
+                     (each: plan.lua pure, apply.lua thin, init.lua wiring)
+    lib/             Edge code: power source (sysfs), sun times (network)
+    rules/           Window rules: compose, tags, apps, dialogs, system, layers
+    appearance.lua animations.lua binds.lua env.lua gpu.lua layouts.lua
+    misc.lua permissions.lua render.lua shared.lua special_terminal.lua
+    workspace_rules.lua
 ```
 
 ---
 
-## Generated Files
+## Deployment and live editing
 
-| File | Source | Notes |
-|------|--------|-------|
-| `host.lua` | `hosts/<host>/default.nix` (`alexos.host.hyprland`) | Hostname, sun coordinates, keyboard layouts |
-| `devices.lua` | `hosts/<host>/default.nix` (`alexos.host.hyprland`) | Input device assignments |
+Hjem links one file per Lua file, listed from the directory at build time, so a
+new module is picked up on the next build with no list to edit. NixOS owns the
+packages and the polkit agent; Home Manager no longer touches Hyprland.
 
-> **Edit the host's `alexos.host.hyprland` and rebuild** to change these — they are store paths, not repo symlinks.
+| File | Source |
+|------|--------|
+| `host.lua` | `hosts/<host>/default.nix` (`alexos.host.hyprland`): hostname, coordinates, host policy, autostart |
+| `devices.lua` | the same: keyboard layout per device |
+| `.luarc.json` | the Hyprland package's Lua stubs, for editors |
+
+These three are store files: change the host's options and rebuild.
+
+The rest are store links too. For live editing without a rebuild:
+
+- **Main checkout**: `hjem-impure` replaces the links with links into
+  `~/alexos/modules/hyprland/lua`. The next rebuild restores the pure links.
+- **Any other worktree**: `bash scripts/hypr-relink.sh on` (and `off`) links the
+  config at that worktree's Lua and puts back exactly what was there. Set
+  `HOST_LUA=<store path of a built host.lua>` when the worktree's host policy is
+  newer than the running generation's.
+
+After either, `hyprctl reload` loads the change.
 
 ---
 
-## Execution Model
+## Host policy
 
-- **Top-level code** in every module runs on each config load **and reload**. Keep it declarative: `hl.config`, `hl.monitor`, rules, `hl.on`.
-- **Event handlers** live in `events/init.lua`, which orchestrates `systems/` and `helpers/` operations. Handlers run inside `Notify.scope()` (captures errors: log + one notification).
-- **Subprocesses** (`io.popen`) block the compositor's config thread. Keep them short; network calls are cached/backed off (see `helpers/sun.lua`).
+`alexos.host.hyprland.policy` in `hosts/<host>/default.nix`:
 
----
-
-## Machine Policy
-
-`machine_specific/init.lua` selects a per-host module by hostname. Policies in `machine_specific/<host>/init.lua`:
-
-| Policy | Meaning |
+| Option | Meaning |
 |--------|---------|
-| `dynamic_monitors` | Recompute monitor modes/positions on events (generic machines) |
-| `automatic_brightness` | Adjust brightness on events and 30-minute timer |
-| `primary_desc` | Description prefix of monitor getting workspaces 1-5 (nil = first non-eDP-1) |
+| `primary` | With two monitors, workspaces 1-5 go on the primary, 6-10 on the other. `"internal"` keeps 1-5 on `eDP-1`; `"external"` (default) moves them to the other monitor |
+| `primaryDesc` | Description prefix of a fixed primary monitor; wins over `primary` |
+| `repairStale` | Put a monitor that comes up on an empty out-of-range workspace back on its own range |
+| `dynamicMonitors` | Choose modes and positions from the monitors present |
+| `automaticBrightness` | Follow AC/battery and the sun |
+| `monitorRules` | Declarative `hl.monitor()` rules, applied while the config loads |
 
-**Node** (2 monitors): Uses static `desc:`-based `hl.monitor` rules. Empty-output fallback covers unexpected states.
+`alexos.host.hyprland.autostart` is a set of named entries (`enable`, `command`,
+`workspace`, `prefix`, `suffix`, `order`). The final command is
+`prefix command suffix`. Defaults live in `modules/hyprland/default.nix`; a host
+adds, changes or switches one off:
 
-**Workspace assignment**: Single source in `helpers/workspaces.lua`, runs on startup and monitor change. `$mainMod+number` focus binds registered there (`bind_focus`): with 2+ monitors, keys 1-5 also switch secondary monitor to paired workspace (N+5).
+```nix
+autostart.spotify.enable = false;
+autostart.signal = { command = "signal-desktop"; prefix = "uwsm app --"; order = 30; };
+```
+
+The options are serialised into `host.lua` by `lib.generators.toLua`, and
+`policy.lua` fills in defaults for anything missing.
+
+---
+
+## Systems
+
+| System | Plans | Pipeline |
+|--------|-------|----------|
+| `workspaces` | `rule` and `bind` (layout), `focus` (repair, restore) | rules and binds are state: identical ones are skipped; focus always runs |
+| `display` | `monitor` (mode, position, scale per monitor) | applied every time |
+| `brightness` | `brightness` (percent from the sun curve) | applied every time |
+| `power` | `powerprofile` | applied every time |
+| `appearance` | `decoration` (blur/shadow profile) | the same profile is skipped |
+| `autostart` | `shell` and `launch` | once per session |
+
+Only machines with a battery get power profiles: `ctx.has_battery` is false
+where no power state is reported, and startup leaves `power` out. A power-source
+change composes two operations, `events.powerSourceChanged` (appearance,
+layout, display, brightness) and `events.powerProfile`, so a monitor change and
+a battery change never touch each other.
+
+### Hotplug
+
+Hyprland can report a monitor change before `hl.get_monitors()` agrees, in
+either direction. So the layout is planned again at 200 ms and 1500 ms after
+every monitor change (a replan of an unchanged layout applies nothing), and a
+monitor reported removed stays out of every snapshot until a `monitor.added`
+for the same name clears it.
 
 ---
 
 ## Diagnostics
 
-### Knobs (in `hyprland.lua`)
+### Operations
 
-```lua
-Notify.configure({
-  debug = { Diagnostics.display_update_brightness },  -- any number of options
-})
+Every function worth naming is an operation, made with `ops.op(name, fn)`. It
+registers the name, catches errors (logged once, with one notification, at the
+outermost operation), and gives every log call inside it a path such as
+`events.monitorChange>workspaces.layout>workspaces.apply`.
+
+### The debug file
+
+`~/.local/state/hypr/debug` is ephemeral state, never declared in Nix. It is
+read at each event, so edits apply on the next one. One rule per line: a glob,
+then words. `#` starts a comment. A deeper rule overrides a shallower one.
+
+```
+workspaces.*       debug                 # log more (off error warn info debug trace)
+brightness.*       off                   # log less
+workspaces.apply   dryrun                # plan and log, never apply
+events.monitorChange live                # cancel a dryrun set higher up
+workspaces.apply   skip=bind,focus       # drop these action kinds before apply
 ```
 
-`diagnostics/init.lua` = single registry of debug options. Keys range from whole events (`monitorChange`) to individual helpers (`brightness.apply`). Debug enabled if any enabled function is on active call stack.
+A rule on an operation applies to everything beneath it. Errors always log.
 
-### Sinks
+### The log
 
-| Channel | Where | When |
-|---------|-------|------|
-| DEBUG | `~/.local/state/hypr/alexos.log` | Only when enabled via `debug` |
-| INFO | Log + notification | Always (meaningful conditions) |
-| ERROR | Log (with traceback) + short "see alexos.log" notification | Always, from `Notify.scope` |
+`~/.local/state/hypr/alexos.jsonl`, one JSON object per line (`ts`, `level`,
+`path`, `msg`, `data`):
 
 ```bash
-# Follow debug log
-tail -f ~/.local/state/hypr/alexos.log
+tail -f ~/.local/state/hypr/alexos.jsonl | jq -c '{path, level, msg}'
+jq -c 'select(.level == "error")' ~/.local/state/hypr/alexos.jsonl
+jq -c 'select(.path | startswith("events.monitorChange"))' ~/.local/state/hypr/alexos.jsonl
 ```
 
-### Adding a Diagnostic Unit
+Records carry nested `data` (the plan, the context), so state over time is in
+the log. Notifications are for errors only.
 
-1. In owning module: `Notify.register({ ["unit.name"] = M.fn })`
-2. Add unique key to `diagnostics/init.lua`
-3. Nothing else — `debug()` finds it via call stack
+### Adding to it
+
+A new behaviour is a system (`plan.lua`, `apply.lua`, `init.lua`) whose entry
+points are `ops.op(...)`, called from an event. Name it `system.thing` so the
+debug file can select `system.*`.
 
 ---
 
-## API Notes
+## Window rules
+
+Rules are built from named pieces (`rules/compose.lua`):
+
+```lua
+rule("Ferdium", { class = "^([Ff]erdium)$" }, t.float, c.size(0.60, 0.70))
+```
+
+Traits are bundles (`float`, `centered`, `pinned`, `no_blur`, `opaque`,
+`panel`); a plain table works as a piece too. Later pieces win on a clash.
+
+Tags put the matcher and the group's look together (`rules/tags.lua`): adding
+an app to a group is one edit.
+
+Hyprland evaluates rules in order and a later rule overrides an earlier one on
+the same property, so the layer order is the precedence (`rules/layers.lua`,
+general first, specific last):
+
+1. `tags`: give windows their tags
+2. `tag effects`: what each group looks like
+3. `apps`: one app's quirks, overriding its group
+4. `dialogs`: dialogs and pickers, overriding the app they belong to
+5. `global`: rules for every window
+
+The order is checked at load: duplicate names, or a rule matching a tag before
+anything sets it, stop the config with a message.
+
+---
+
+## Testing
+
+```bash
+bash modules/hyprland/tests/run.sh      # all suites, plain Lua 5.4, no Hyprland
+bash scripts/hypr-workspace-test.sh     # headless-monitor test in a running session
+```
+
+| Suite | Covers |
+|-------|--------|
+| `core_test` | ops, debug-file filtering, error handling, the log encoder |
+| `workspaces_plan_test` | workspaces plans; differential against the old implementation when available |
+| `pipeline_test` | log, skip, dedupe, dry run, invalidation, the workspaces system |
+| `systems_test` | display, brightness, power, appearance, sun times, policy |
+| `rules_test` | trait composition, layer order, tag consistency |
+| `autostart_test` | autostart plans and commands, shutdown |
+| `events_policy_test` | what host policy and battery state gate in the events |
+| `config_smoke_test` | the whole config loads against a fake Hyprland |
+| `hotplug_sim_test` | wonky monitor timing (late listings, lingering removals, flapping) |
+
+The headless script creates and removes a headless monitor with
+`hyprctl output create headless` and checks rules, binds and workspaces. A
+headless monitor disappears instantly, so the simulation covers the timing a
+real cable pull may have.
+
+---
+
+## API notes
 
 - Monitor rule fields (`mode`, `cm`, `supports_hdr`, `sdrbrightness`, `sdr_min_luminance`, `desc:` output matching, empty-output fallback) → <https://wiki.hypr.land/configuring/core/monitors/>
 - Event names (`monitor.added`, `monitor.removed`, `config.reloaded`, `hyprland.start`, `hyprland.shutdown`, ...) → <https://wiki.hypr.land/configuring/core/advanced-configuration/events/>
 - **Lua API reference** (not fully documented on wiki): <https://alejandrominaya.github.io/hyprland-lua-docs/>
 - **Not fully documented upstream** (verify at runtime):
   - Exact `HL.Monitor` fields from `hl.get_monitors()` and ordering
+  - Whether `monitor.removed` fires before or after `hl.get_monitors()` drops the monitor on a real cable pull (the config handles both)
   - Whether `hl.monitor` resets omitted fields to defaults (we always pass explicit modes)
   - `hl.exec_cmd` failure reporting
