@@ -6,7 +6,6 @@
   alexos.host = {
     # Not migrated yet: moving the loader needs someone at the machine.
     bootloader = "grub";
-    hotplugMonitor = true;
 
     gpuDevices = {
       "intel-igpu" = {

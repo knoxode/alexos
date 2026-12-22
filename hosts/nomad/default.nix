@@ -8,7 +8,6 @@
     gaming = true;
     eacGaming = true;
     razer = true;
-    hotplugMonitor = true;
 
     gpuBusIds = {
       intel = "PCI:0:2:0";
@@ -24,6 +23,7 @@
     hyprland = {
       latitude = 51.75;
       longitude = -1.25;
+      policy.primary = "internal";
       keyboards = {
         us = [];
         gb = [

@@ -1,7 +1,5 @@
 {...}: {
   imports = [
-    ./displayHotplugMonitor
-    ./hyprland
     ./noctalia
     ./nvf
     ./opencode
@@ -19,7 +17,6 @@
     ./homelab.nix
     ./shellAliases.nix
     ./stylix.nix
-    ./systemd.nix
     ./userData.nix
   ];
 

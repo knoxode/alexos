@@ -6,7 +6,6 @@
     direnv.settings.global.log_filter = "^direnv: (loading|export|unloading)";
     hyprland = {
       enable = true;
-      withUWSM = true;
     };
   };
 }

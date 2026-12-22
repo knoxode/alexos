@@ -99,7 +99,7 @@ in {
                 runtime.version = "Lua 5.4";
                 workspace.library = [
                   "${pkgs.hyprland}/share/hypr/stubs"
-                  "${repoRoot}/modules/home/hyprland"
+                  "${repoRoot}/modules/hyprland/lua"
                   # Neovim `vim.*` API stubs, for the Lua in modules/home/nvf/lua.
                   "${pkgs.neovim-unwrapped}/share/nvim/runtime/lua"
                   "${repoRoot}/modules/home/nvf/lua"
