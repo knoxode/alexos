@@ -20,8 +20,8 @@ EOF
 
 state="${XDG_STATE_HOME:-$HOME/.local/state}/hypr"
 file="$state/sun.json"
-host_lua="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/host.lua"
-# Tests put a fake in its place.
+# Tests put fakes in place of these two.
+host_lua="${AOS_HYPR_HOST_DATA:-/etc/alexos/hypr}/host.lua"
 curl_bin="${AOS_HYPR_CURL:-curl}"
 
 sub="${1:-show}"

@@ -8,15 +8,15 @@ Read-only: it changes nothing, so it is safe to run at any time.
 
   ok     as expected
   info   something to know, not a problem
-  warn   works, but probably not what you meant (a leftover dry run, links
-         from two places, errors in the log)
+  warn   works, but probably not what you meant (a leftover dry run, files that
+         hide the system config, errors in the log)
   FAIL   broken (no session, config errors, broken links, config not loaded)
 
 Exits 1 if anything is FAIL, otherwise 0. WHEN is auto, always or never.
 
-Checked: the session answers, the config loaded without errors, the files in
-~/.config/hypr are linked from one place, the debug rules, the log and its
-prune timer, the power source and profile, the last brightness, the monitors.
+Checked: the session answers, the config loaded without errors, where it is
+loaded from (the system or a checkout), the debug rules, the log and its prune
+timer, the power source and profile, the last brightness, the monitors.
 EOF
 }
 
@@ -41,7 +41,8 @@ esac
 # Where things live. The environment variables are what the tests redirect.
 state="${XDG_STATE_HOME:-$HOME/.local/state}/hypr"
 conf="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
-relink_state="${XDG_STATE_HOME:-$HOME/.local/state}/hypr-relink"
+system_conf="${AOS_HYPR_SYSTEM_CONF:-/etc/xdg/hypr}"
+host_data="${AOS_HYPR_HOST_DATA:-/etc/alexos/hypr}"
 runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hypr"
 power_supply="${AOS_HYPR_POWER_SUPPLY:-/sys/class/power_supply}"
 
@@ -129,53 +130,25 @@ else
   row loaded FAIL "no registry at $registry: has Hyprland loaded this config?"
 fi
 
-# ---- links -----------------------------------------------------------------
+# ---- source ----------------------------------------------------------------
 
-if [ -d "$conf" ]; then
-  total=0
-  from_store=0
-  from_elsewhere=0
-  broken=0
-  list=()
-  # Generated files stay store links even while the rest is relinked.
-  while IFS=$'\t' read -r rel target; do
-    total=$((total + 1))
-    if [ ! -e "$conf/$rel" ]; then
-      broken=$((broken + 1))
-      list+=("$rel")
-    fi
-    case "$rel" in
-      host.lua | devices.lua | .luarc.json) continue ;;
-    esac
-    case "$target" in
-      /nix/store/*) from_store=$((from_store + 1)) ;;
-      *) from_elsewhere=$((from_elsewhere + 1)) ;;
-    esac
-  done < <(find "$conf" -type l -printf '%P\t%l\n' | sort)
-
-  plain="$(find "$conf" -type f -name '*.lua' | wc -l)"
-  relinked=false
-  [ -e "$relink_state/state.tsv" ] && relinked=true
-
-  if [ "$broken" -gt 0 ]; then
-    row links FAIL "$broken broken link(s): ${list[*]:0:3}$([ "$broken" -gt 3 ] && echo ' ...')"
-  elif $relinked && [ "$from_elsewhere" -eq 0 ] && [ "$from_store" -gt 0 ]; then
-    row links warn "relink is on, but nothing points at the checkout any more: a switch or boot relinked it. aos hypr dev relink off is safe (it only drops the state)"
-  elif $relinked && [ "$from_store" -gt 0 ]; then
-    row links warn "relink is on, but $from_store file(s) went back to the store ($from_elsewhere still at the checkout): aos hypr dev relink off, then on"
-  elif $relinked; then
-    row links info "relinked by aos hypr dev: $from_elsewhere file(s) from the checkout"
-  elif [ "$from_elsewhere" -gt 0 ]; then
-    row links warn "$from_elsewhere link(s) point outside the store with no relink state: a hand link?"
+# Hyprland takes ~/.config/hypr/hyprland.lua if there is one, else the system's.
+if [ -L "$conf" ]; then
+  if [ -e "$conf/hyprland.lua" ]; then
+    row source info "live from $(readlink "$conf") (aos hypr dev relink off to go back)"
   else
-    row links ok "$total file(s) linked, all from the store"
+    row source FAIL "$conf points at $(readlink "$conf"), which has no hyprland.lua: aos hypr dev relink off"
   fi
-  if [ "$plain" -gt 0 ]; then
-    row "" warn "$plain .lua file(s) in $conf are real files, not links: not managed"
-  fi
+elif [ -e "$conf/hyprland.lua" ] || [ -L "$conf/hyprland.lua" ]; then
+  row source warn "$conf/hyprland.lua hides the system config: remove it, or use aos hypr dev relink"
+elif [ -e "$system_conf/hyprland.lua" ]; then
+  row source ok "the system config ($system_conf)"
 else
-  row links FAIL "$conf does not exist"
+  row source FAIL "no hyprland.lua in $conf or $system_conf"
 fi
+for name in host.lua devices.lua; do
+  [ -e "$host_data/$name" ] || row "" FAIL "$host_data/$name is missing: the config cannot load"
+done
 
 # ---- debug rules -----------------------------------------------------------
 

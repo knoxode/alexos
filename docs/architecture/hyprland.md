@@ -1,8 +1,8 @@
 # Hyprland Architecture
 
 **Config format**: Lua (Hyprland 0.55+). Hyprland itself is installed by the
-NixOS module (`programs.hyprland`); this module only places its configuration,
-through [Hjem](https://github.com/feel-co/hjem), into `~/.config/hypr/`.
+NixOS module (`programs.hyprland`); this module only places its configuration, in
+`/etc/xdg/hypr/`. Neither Home Manager nor any other home directory tool is involved.
 
 ---
 
@@ -34,7 +34,7 @@ Per-host differences are data (the host policy), not branches in the code.
 
 ```
 modules/hyprland/
-  default.nix        Hjem wiring; generates host.lua, devices.lua, .luarc.json;
+  default.nix        Places the Lua, host.lua and devices.lua in /etc; checks the config;
                      registers `aos hypr`; the log-pruning timer
   options.nix        The alexos.hyprland options
   _tools.nix         Builds the bin/ scripts into packages
@@ -61,33 +61,32 @@ modules/hyprland/
 
 ## Deployment and live editing
 
-Hjem links one file per Lua file, listed from the directory at build time, so a
-new module is picked up on the next build with no list to edit. NixOS owns the
-packages and the polkit agent; Home Manager no longer touches Hyprland.
+| Where | What |
+|-------|------|
+| `/etc/xdg/hypr` | The Lua tree. Hyprland falls back to it when a user has no `~/.config/hypr/hyprland.lua` |
+| `/etc/alexos/hypr/host.lua` | From `alexos.hyprland` in `modules/hosts/<host>/default.nix`: hostname, coordinates, host policy, autostart |
+| `/etc/alexos/hypr/devices.lua` | The same: keyboard layout per device |
 
-| File | Source |
-|------|--------|
-| `host.lua` | `modules/hosts/<host>/default.nix` (`alexos.hyprland`): hostname, coordinates, host policy, autostart |
-| `devices.lua` | the same: keyboard layout per device |
-| `.luarc.json` | the Hyprland package's Lua stubs, for editors |
+`hyprland.lua` adds `/etc/alexos/hypr` to `package.path`, so the host data is found
+wherever the tree itself is loaded from.
 
-These three are store files: change the host's options and rebuild.
+**At build time** the whole config is loaded with this host's data by the Hyprland
+this host runs (`system.checks`): a config that does not load fails the build.
 
-The rest are store links too. For live editing without a rebuild:
+**At a switch** `bin/activate.sh` runs for each logged-in user (and at login). It
+reloads a running session if the config changed, because Hyprland gets no file
+event when the `/etc` links are swapped.
 
-- **Main checkout**: `hjem-impure` replaces the links with links into
-  `~/alexos/modules/hyprland/lua`. The next rebuild restores the pure links.
-- **Any other worktree**: `aos hypr dev relink on` (and `off`) links the
-  config at that checkout's Lua and puts back exactly what was there. Set
-  `HOST_LUA=<store path of a built host.lua>` when the worktree's host policy is
-  newer than the running generation's.
+**Live editing**: `aos hypr dev relink on [LUA_DIR]` makes `~/.config/hypr` a link
+to the checkout's Lua (any worktree). Saving a file reloads Hyprland, and a new
+file needs no rebuild. `aos hypr dev relink off` goes back.
 
-A rebuild or a boot makes Hjem link everything again, which ends a relink
-without telling `aos hypr dev`. `aos hypr status` spots that ("relink is on, but
-nothing points at the checkout any more"). `relink off` is safe then: it only
-undoes links that are still the ones it made, and leaves the newer ones alone.
-
-After either, `hyprctl reload` loads the change.
+- The link lasts through rebuilds and reboots, and a NixOS rollback does not roll
+  back the Lua behind it. `aos hypr status` shows where the config comes from.
+- The host data still comes from the running system: rebuild to change it.
+- `on` refuses if `~/.config/hypr` has files of its own (`xdph.conf`, say).
+- After changing which file is used by hand, run `hyprctl reload full-reset`. A
+  plain `reload` keeps the path found at start.
 
 ---
 
@@ -205,7 +204,7 @@ Hyprland module's commands are `aos hypr <command>`:
 | Command | Does |
 |---------|------|
 | `aos hypr monitor ...` | Saved monitor arrangements: `list [--json]` what is connected and what is saved, `set NAME --position right-of:eDP-1 --mode ... --scale ... --rank N [--confirm SECONDS]`, `keep` / `revert` / `pending` for a change on trial, `save` the layout as it is now, `reset setup\|NAME`. See "Saved monitor arrangements" and "Monitor layout panel" |
-| `aos hypr status` | One screen: is the config healthy now? Checks that Hyprland answers (with a time limit, so a frozen compositor shows as a failure), config errors, when the config last loaded, whether `~/.config/hypr` is linked from one place (a relink that a switch or boot undid shows as a warning), leftover debug rules (a dry run is a warning), the log and its prune timer, the power source and profile, the last brightness, and the monitors. Read-only; exits 1 only if something is `FAIL` |
+| `aos hypr status` | One screen: is the config healthy now? Checks that Hyprland answers (with a time limit, so a frozen compositor shows as a failure), config errors, when the config last loaded, where it is loaded from (the system or a checkout; a file that hides the system config is a warning), leftover debug rules (a dry run is a warning), the log and its prune timer, the power source and profile, the last brightness, and the monitors. Read-only; exits 1 only if something is `FAIL` |
 | `aos hypr sun` | Today's sunrise and sunset (`show`, the default), or look them up now (`fetch [--force]`). The config starts `fetch` itself in the background; see "Time limits" |
 | `aos hypr logs` | Read or follow the log, across the daily archives: `-f` follow, `-p 'workspaces.*'` by operation, `-l warn` by level, `-s 30m` by age, `--since-last` only what you have not seen (see below), `-n 20` last N, `-v` verbose (full path and data), `-r` raw JSON, `--width N` |
 

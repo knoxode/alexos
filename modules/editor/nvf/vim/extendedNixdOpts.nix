@@ -32,7 +32,7 @@
       nixpkgs.expr = "import ${flake}.inputs.nixpkgs { system = builtins.currentSystem; }";
 
       options = {
-        # NixOS and hjem options, including everything under alexos.*.
+        # NixOS options, including everything under alexos.*.
         nixos.expr = "${flake}.nixosConfigurations.${host}.options";
 
         # Home Manager options as the integrated module sees them. The bare

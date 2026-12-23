@@ -176,7 +176,7 @@ echo '{"results":{"sunrise":"2026-12-22T07:51:00+00:00","sunset":"2026-12-22T15:
 EOF
 chmod +x "$state/curl-stub"
 sun() { # run aos hypr sun with the fake curl in front
-  XDG_STATE_HOME="$sun_w/st" XDG_CONFIG_HOME="$sun_w/cfg" CURL_LOG="$sun_w/curl.log" AOS_HYPR_CURL="$state/curl-stub" TZ=UTC aos hypr sun "$@" 2>&1
+  XDG_STATE_HOME="$sun_w/st" AOS_HYPR_HOST_DATA="$sun_w/cfg/hypr" CURL_LOG="$sun_w/curl.log" AOS_HYPR_CURL="$state/curl-stub" TZ=UTC aos hypr sun "$@" 2>&1
 }
 
 sun_reset
@@ -536,82 +536,62 @@ aos hypr ipc list >/dev/null 2>&1; expect "ipc list without a registry fails cle
 
 relink_script="modules/hyprland/bin/dev-relink.sh"
 rl="$state/relink"
-rl_world() {
-  rm -rf "$rl"
-  mkdir -p "$rl/cfg/hypr/events" "$rl/st" "$rl/wt/events" "$rl/wt/core"
-  : >"$rl/wt/binds.lua"; : >"$rl/wt/events/init.lua"; : >"$rl/wt/core/ipc.lua"
-  ln -s /nix/store/old-lua/binds.lua "$rl/cfg/hypr/binds.lua"
-  ln -s /nix/store/old-lua/events/init.lua "$rl/cfg/hypr/events/init.lua"
-  ln -s /nix/store/old-host/host.lua "$rl/cfg/hypr/host.lua"
+rl_world() { rm -rf "$rl"; mkdir -p "$rl/cfg" "$rl/wt" "$rl/wt2"; : >"$rl/wt/hyprland.lua"; : >"$rl/wt2/hyprland.lua"; }
+relink() { env -u HYPRLAND_INSTANCE_SIGNATURE XDG_CONFIG_HOME="$rl/cfg" bash "$relink_script" "$@" 2>&1; }
+conf_link() { readlink "$rl/cfg/hypr" 2>/dev/null || echo "(none)"; }
+
+rl_world
+relink on "$rl/wt" >/dev/null; expect "relink on succeeds" "0" "$?"
+expect "relink on links the whole directory" "$rl/wt" "$(conf_link)"
+expect_has "relink status names the checkout" "RELINKED to $rl/wt" "$(relink status)"
+relink on "$rl/wt2" >/dev/null
+expect "relink on again moves to another checkout" "$rl/wt2" "$(conf_link)"
+relink off >/dev/null
+expect "relink off removes the link" "(none)" "$(conf_link)"
+expect "relink off leaves the checkout alone" "yes" "$([ -e "$rl/wt2/hyprland.lua" ] && echo yes || echo no)"
+expect_has "relink off when not relinked says so" "nothing to undo" "$(relink off)"
+relink on "$rl/nowhere" >/dev/null; expect "relink on refuses a missing directory" "1" "$?"
+relink on "$rl/cfg" >/dev/null; expect "relink on refuses a directory with no hyprland.lua" "1" "$?"
+mkdir "$rl/cfg/hypr"; relink on "$rl/wt" >/dev/null
+expect "relink on replaces an empty directory" "$rl/wt" "$(conf_link)"
+rl_world; mkdir "$rl/cfg/hypr"; echo mine >"$rl/cfg/hypr/xdph.conf"
+out="$(relink on "$rl/wt")"; rc=$?
+expect "relink on refuses a directory with files" "1" "$rc"
+expect_has "relink on names the files in the way" "xdph.conf" "$out"
+expect "relink on leaves them alone" "mine" "$(cat "$rl/cfg/hypr/xdph.conf")"
+
+# ---- activation: old links cleaned up, a running session reloaded ---------------
+
+ac="$state/activate"
+ac_world() {
+  rm -rf "$ac"
+  mkdir -p "$ac/cfg/hypr/events" "$ac/st" "$ac/run/hypr/sig1" "$ac/run/hypr/dead" "$ac/sys" "$ac/host" "$ac/bin"
+  : >"$ac/host/host.lua"; : >"$ac/host/devices.lua"
+  printf '#!/bin/sh\necho "$*" >>"%s/calls"\n' "$ac" >"$ac/bin/hyprctl"; chmod +x "$ac/bin/hyprctl"
+  : >"$ac/calls"
+  nix shell nixpkgs#python3 --command python3 -c 'import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$ac/run/hypr/sig1/.socket.sock"
 }
-relink() { XDG_CONFIG_HOME="$rl/cfg" XDG_STATE_HOME="$rl/st" bash "$relink_script" "$@" 2>&1; }
-at() { readlink "$rl/cfg/hypr/$1" 2>/dev/null || echo "(none)"; }
+activate() {
+  XDG_CONFIG_HOME="$ac/cfg" XDG_STATE_HOME="$ac/st" XDG_RUNTIME_DIR="$ac/run" AOS_HYPR_SYSTEM_CONF="$ac/sys" \
+    AOS_HYPR_HOST_DATA="$ac/host" PATH="$ac/bin:$PATH" bash -euo pipefail modules/hyprland/bin/activate.sh 2>&1
+}
+calls() { cat "$ac/calls"; }
 
-rl_world
-out="$(relink on "$rl/wt")"; rc=$?
-expect "relink on succeeds" "0" "$rc"
-expect "relink on links a file into the checkout" "$rl/wt/binds.lua" "$(at binds.lua)"
-expect "relink on adds a file the checkout has and the config lacks" "$rl/wt/core/ipc.lua" "$(at core/ipc.lua)"
-expect "relink on leaves host.lua alone without HOST_LUA" "/nix/store/old-host/host.lua" "$(at host.lua)"
-relink on "$rl/wt" >/dev/null; expect "relink on twice is refused" "1" "$?"
-
-out="$(relink off)"
-expect "relink off puts back the store link" "/nix/store/old-lua/binds.lua" "$(at binds.lua)"
-expect "relink off removes what it added" "(none)" "$(at core/ipc.lua)"
-expect "relink off removes the directory it created" "no" "$([ -d "$rl/cfg/hypr/core" ] && echo yes || echo no)"
-expect_has "relink off says what it restored" "restored: 3" "$out"
-expect "relink off removes the state" "no" "$([ -e "$rl/st/hypr-relink/state.tsv" ] && echo yes || echo no)"
-expect_has "relink off with no state says so" "nothing to undo" "$(relink off)"
-
-# After a switch or a boot Hjem has replaced the links: off must not undo the newer ones.
-rl_world
-relink on "$rl/wt" >/dev/null
-ln -sfn /nix/store/new-lua/binds.lua "$rl/cfg/hypr/binds.lua"
-rm -f "$rl/cfg/hypr/core/ipc.lua"; ln -s /nix/store/new-lua/core/ipc.lua "$rl/cfg/hypr/core/ipc.lua"
-out="$(relink off)"
-expect "relink off leaves a link that was replaced since" "/nix/store/new-lua/binds.lua" "$(at binds.lua)"
-expect "relink off does not remove an added file that was replaced" "/nix/store/new-lua/core/ipc.lua" "$(at core/ipc.lua)"
-expect "relink off still undoes the ones that are still ours" "/nix/store/old-lua/events/init.lua" "$(at events/init.lua)" 
-expect_has "relink off says what it left" "left alone: 2" "$out"
-
-# host.lua through HOST_LUA, and a replaced one
-rl_world
-: >"$rl/built-host.lua"
-HOST_LUA="$rl/built-host.lua" relink on "$rl/wt" >/dev/null
-expect "relink on points host.lua at HOST_LUA" "$rl/built-host.lua" "$(at host.lua)"
-relink off >/dev/null
-expect "relink off restores host.lua" "/nix/store/old-host/host.lua" "$(at host.lua)"
-rl_world
-HOST_LUA="$rl/built-host.lua" relink on "$rl/wt" >/dev/null
-ln -sfn /nix/store/new-host/host.lua "$rl/cfg/hypr/host.lua"
-relink off >/dev/null
-expect "relink off leaves a host.lua that was replaced since" "/nix/store/new-host/host.lua" "$(at host.lua)"
-
-# a state file from before the fourth column existed
-rl_world
-mkdir -p "$rl/st/hypr-relink"
-printf 'src=%s\n' "$rl/wt" >"$rl/st/hypr-relink/src"
-printf 'relink\tbinds.lua\t/nix/store/old-lua/binds.lua\nrelink\tevents/init.lua\t/nix/store/old-lua/events/init.lua\n' >"$rl/st/hypr-relink/state.tsv"
-ln -sfn "$rl/wt/binds.lua" "$rl/cfg/hypr/binds.lua"
-ln -sfn /nix/store/new-lua/events/init.lua "$rl/cfg/hypr/events/init.lua"
-relink off >/dev/null
-expect "old state file: a link still in the checkout is restored" "/nix/store/old-lua/binds.lua" "$(at binds.lua)"
-expect "old state file: a replaced link is left" "/nix/store/new-lua/events/init.lua" "$(at events/init.lua)"
-
-rl_world
-rm "$rl/cfg/hypr/binds.lua"; echo local >"$rl/cfg/hypr/binds.lua"
-out="$(relink on "$rl/wt")"; rc=$?
-expect "relink on refuses a real file" "1" "$rc"
-expect "relink on changes nothing when it refuses" "no" "$([ -e "$rl/st/hypr-relink/state.tsv" ] && echo yes || echo no)"
-
-# `on` created no directory: off must still finish and drop its state (a grep with
-# no match used to end the script under pipefail, leaving the state behind).
-rl_world
-rm -f "$rl/wt/core/ipc.lua"; rmdir "$rl/wt/core"
-relink on "$rl/wt" >/dev/null
-out="$(relink off)"; rc=$?
-expect "relink off with no created directories succeeds" "0" "$rc"
-expect "relink off with no created directories drops the state" "no" "$([ -e "$rl/st/hypr-relink/state.tsv" ] && echo yes || echo no)"
+ac_world
+ln -s /nix/store/old-lua/hyprland.lua "$ac/cfg/hypr/hyprland.lua"
+ln -s /home/x/alexos/modules/hyprland/lua/events/init.lua "$ac/cfg/hypr/events/init.lua"
+echo mine >"$ac/cfg/hypr/xdph.conf"; ln -s /elsewhere/own.lua "$ac/cfg/hypr/own.lua"
+activate; expect "activate succeeds" "0" "$?"
+expect "activate removes old links and keeps the user's own files" "own.lua xdph.conf" "$(cd "$ac/cfg/hypr" && echo *)"
+expect "activate looks the config up again after removing them, live sessions only" "-i sig1 reload full-reset" "$(calls)"
+: >"$ac/calls"; activate
+expect "activate does not reload an unchanged config" "" "$(calls)"
+mkdir "$ac/new"; rm "$ac/host/host.lua"; ln -s "$ac/new/host.lua" "$ac/host/host.lua"; : >"$ac/new/host.lua"
+activate
+expect "activate reloads when the host data changed" "-i sig1 reload" "$(calls)"
+rm -rf "$ac/cfg/hypr"; mkdir "$ac/checkout"; ln -s "$ac/checkout" "$ac/cfg/hypr"
+ln -s /nix/store/x/hyprland.lua "$ac/checkout/hyprland.lua"; activate
+expect "activate never cleans behind a live link" "/nix/store/x/hyprland.lua" "$(readlink "$ac/checkout/hyprland.lua")"
 
 # ---- status, in a fake world -----------------------------------------------------
 
@@ -644,11 +624,8 @@ now_ts() { date +%Y-%m-%dT%H:%M:%S; }
 w="$state/world"
 st_world() {
   rm -rf "$w"
-  mkdir -p "$w/cfg/hypr/events" "$w/st/hypr" "$w/run/hypr/stub" "$w/ps/AC0" "$w/ps/BAT0"
-  # Links into the store must resolve, or status rightly calls them broken.
-  ln -s "$AOS/bin/aos" "$w/cfg/hypr/binds.lua"
-  ln -s "$AOS/bin/aos" "$w/cfg/hypr/events/init.lua"
-  ln -s "$AOS/bin/aos" "$w/cfg/hypr/host.lua"
+  mkdir -p "$w/cfg" "$w/sys" "$w/host" "$w/checkout" "$w/st/hypr" "$w/run/hypr/stub" "$w/ps/AC0" "$w/ps/BAT0"
+  : >"$w/sys/hyprland.lua"; : >"$w/checkout/hyprland.lua"; : >"$w/host/host.lua"; : >"$w/host/devices.lua"
   # the session starts, then the config loads and publishes its registry
   cp "$state/hypr/ipc.json.keep" "$w/st/hypr/ipc.json" 2>/dev/null || echo '{"ping":{"description":"p","args":[]}}' >"$w/st/hypr/ipc.json"
   printf '{"ts":"%s","level":"debug","path":"brightness.update","msg":"brightness","data":{"percent":42,"on_AC":true}}\n' "$(now_ts)" >"$w/st/hypr/alexos.jsonl"
@@ -656,7 +633,7 @@ st_world() {
   echo Battery >"$w/ps/BAT0/type"; echo 80 >"$w/ps/BAT0/capacity"
 }
 status() {
-  XDG_CONFIG_HOME="$w/cfg" XDG_STATE_HOME="$w/st" XDG_RUNTIME_DIR="$w/run" AOS_HYPR_POWER_SUPPLY="$w/ps" \
+  XDG_CONFIG_HOME="$w/cfg" XDG_STATE_HOME="$w/st" XDG_RUNTIME_DIR="$w/run" AOS_HYPR_POWER_SUPPLY="$w/ps" AOS_HYPR_SYSTEM_CONF="$w/sys" AOS_HYPR_HOST_DATA="$w/host" \
     PATH="$sstub:$PATH" aos hypr status --color never "$@" 2>&1
 }
 
@@ -667,7 +644,7 @@ expect_has "status: healthy says all fine" "all fine" "$out"
 expect_has "status: session answers" "Hyprland 0.57.2, answering" "$out"
 expect_has "status: no config errors" "no config errors" "$out"
 expect_has "status: shows when the config loaded" "last loaded at" "$out"
-expect_has "status: links from the store" "3 file(s) linked, all from the store" "$out"
+expect_has "status: loaded from the system" "the system config ($w/sys)" "$out"
 expect_has "status: power source, battery and profile" "on AC, battery 80%, profile performance" "$out"
 expect_has "status: last brightness" "last set to 42%" "$out"
 expect_has "status: the prune timer" "daily timer active" "$out"
@@ -698,32 +675,21 @@ out="$(ST_HANG=1 status)"; rc=$?
 expect "status: a hung compositor is a failure" "1" "$rc"
 expect_has "status: says frozen" "does not answer" "$out"
 
-st_world; ln -s /nix/store/aaa-lua/gone.lua "$w/cfg/hypr/gone.lua"; rm -f "$w/cfg/hypr/gone.lua"; ln -s "$w/nowhere/x.lua" "$w/cfg/hypr/x.lua"
+st_world; ln -s "$w/checkout" "$w/cfg/hypr"
 out="$(status)"; rc=$?
-expect "status: a broken link is a failure" "1" "$rc"
-expect_has "status: names the broken link" "x.lua" "$out"
-
-st_world; ln -sfn "$w/checkout/binds.lua" "$w/cfg/hypr/binds.lua"; mkdir -p "$w/checkout"; : >"$w/checkout/binds.lua"
-out="$(status)"; rc=$?
-expect "status: a hand link is only a warning" "0" "$rc"
-expect_has "status: warns about links outside the store" "outside the store" "$out"
-
-st_world; mkdir -p "$w/st/hypr-relink"; echo "src=$w/checkout" >"$w/st/hypr-relink/src"; : >"$w/st/hypr-relink/state.tsv"
-out="$(status)"
-expect_has "status: stale relink state is spotted" "nothing points at the checkout any more" "$out"
-expect_has "status: and says off is safe" "relink off is safe" "$out"
-mkdir -p "$w/checkout/events"; : >"$w/checkout/binds.lua"; : >"$w/checkout/events/init.lua"
-ln -sfn "$w/checkout/binds.lua" "$w/cfg/hypr/binds.lua"; ln -sfn "$w/checkout/events/init.lua" "$w/cfg/hypr/events/init.lua"
-out="$(status)"
-expect_has "status: a relink that is in place is info, not a warning" "relinked by aos hypr dev" "$out"
+expect "status: a live link is not a failure" "0" "$rc"
+expect_has "status: and is named" "live from $w/checkout" "$out"
 expect_lacks "status: no warning for it" "warning(s)" "$out"
-ln -sfn "$AOS/bin/aos" "$w/cfg/hypr/events/init.lua"
-ln -sfn "$AOS/bin/aos" "$w/cfg/hypr/other.lua"
-out="$(status)"
-expect_has "status: a relink that partly reverted is a warning" "went back to the store" "$out"
+rm "$w/checkout/hyprland.lua"; out="$(status)"; rc=$?
+expect "status: a live link to nothing is a failure" "1" "$rc"
+expect_has "status: says how to undo it" "aos hypr dev relink off" "$out"
 
-st_world; echo "plain.lua text" >"$w/cfg/hypr/plain.lua"
-expect_has "status: real .lua files are noticed" "real files, not links" "$(status)"
+st_world; mkdir "$w/cfg/hypr"; : >"$w/cfg/hypr/hyprland.lua"
+expect_has "status: a file that hides the system config is a warning" "hides the system config" "$(status)"
+st_world; rm "$w/sys/hyprland.lua"; status >/dev/null
+expect "status: no config anywhere is a failure" "1" "$?"
+st_world; rm "$w/host/host.lua"
+expect_has "status: missing host data is noticed" "host.lua is missing" "$(status)"
 
 st_world; printf 'workspaces.*  debug\n' >"$w/st/hypr/debug"
 out="$(status)"
@@ -809,7 +775,7 @@ out="$(ST_MONITORS='[]' status)"; rc=$?
 expect "status: no monitors is a failure" "1" "$rc"
 
 st_world
-out="$(env -u HYPRLAND_INSTANCE_SIGNATURE XDG_CONFIG_HOME="$w/cfg" XDG_STATE_HOME="$w/st" XDG_RUNTIME_DIR="$w/empty" AOS_HYPR_POWER_SUPPLY="$w/ps" PATH="$sstub:$PATH" aos hypr status --color never 2>&1)"; rc=$?
+out="$(env -u HYPRLAND_INSTANCE_SIGNATURE XDG_CONFIG_HOME="$w/cfg" XDG_STATE_HOME="$w/st" XDG_RUNTIME_DIR="$w/empty" AOS_HYPR_POWER_SUPPLY="$w/ps" AOS_HYPR_SYSTEM_CONF="$w/sys" AOS_HYPR_HOST_DATA="$w/host" PATH="$sstub:$PATH" aos hypr status --color never 2>&1)"; rc=$?
 expect "status: no session is a failure" "1" "$rc"
 expect_has "status: says no session" "no running Hyprland session" "$out"
 

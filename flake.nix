@@ -35,18 +35,6 @@
       url = "github:nix-community/home-manager/master";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Manages ~/.config/hypr only (Home Manager no longer touches Hyprland).
-    # hjem-impure swaps the store links for links into the repo on demand.
-    hjem = {
-      url = "github:feel-co/hjem";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    hjem-impure = {
-      url = "github:Rexcrazy804/hjem-impure";
-      # Only needed by its own tests.
-      inputs.nixpkgs.follows = "";
-      inputs.hjem.follows = "";
-    };
     sops-nix = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";

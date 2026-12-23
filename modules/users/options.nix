@@ -17,7 +17,7 @@
               description = ''
                 The account that owns the machine and its checkout: it gets wheel,
                 the repository checkout in its home, the sops secret ownership and
-                the live Hyprland links. Exactly one user must be the owner.
+                the Hyprland development tools. Exactly one user must be the owner.
               '';
             };
             description = lib.mkOption {
