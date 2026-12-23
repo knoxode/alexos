@@ -1,6 +1,6 @@
 # Noctalia Keybindings
 
-**Source**: `modules/desktop/noctalia/main.nix` (keybinds section)
+**Source**: `modules/desktop/noctalia/settings.nix` (keybinds section)
 
 ---
 
