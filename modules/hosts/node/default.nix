@@ -1,6 +1,8 @@
 {
   flake.modules.nixos."host-node" = {inputs, ...}: {
     imports = with inputs.self.modules.nixos; [
+      desktop
+      gated-hardware
       user-shaiikura
       user-kuchikopi
     ];

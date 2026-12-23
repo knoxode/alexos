@@ -1,0 +1,97 @@
+{
+  inputs,
+  lib,
+  ...
+}: let
+  # What a host carries. `common` is added to every host by hosts.nix; hosts
+  # list the others (and any feature of their own) in their imports.
+  # Features not named here would load nowhere, so `common` asserts there are
+  # none. host-* and user-* modules are picked by name, never bundled.
+  bundles = {
+    common = [
+      "aos"
+      "audio"
+      "auto-update"
+      "avahi"
+      "bluetooth"
+      "boot"
+      "homelab"
+      "host"
+      "i2c"
+      "kernel"
+      "memory"
+      "network"
+      "nh"
+      "openssh"
+      "packages"
+      "platform"
+      "power-settings"
+      "printing"
+      "programs"
+      "secure-boot"
+      "security"
+      "sops"
+      "syncthing"
+      "system"
+      "systemd"
+      "timezoned"
+      "upower"
+      "user"
+      "users"
+      "virtualisation"
+      "wireguard"
+      "wireshark"
+      "zsh"
+    ];
+
+    desktop = [
+      "hyprland"
+      "nautilus"
+      "noctalia-greeter"
+      "secret-service"
+      "spicetify"
+      "stylix"
+    ];
+
+    # Features that still switch themselves on from alexos.host flags. Each
+    # leaves this list for the hosts that use it when its flag is removed.
+    gated-hardware = [
+      "amd-drivers"
+      "coolercontrol"
+      "drivers"
+      "eac"
+      "gamemode"
+      "gpu-symlink"
+      "intel-drivers"
+      "nvidia-container-toolkit"
+      "nvidia-drivers"
+      "nvidia-prime-drivers"
+      "rgb"
+      "steam"
+      "vm-guest-services"
+    ];
+  };
+
+  bundled = lib.concatLists (lib.attrValues bundles);
+  isPicked = name: lib.hasPrefix "host-" name || lib.hasPrefix "user-" name;
+in {
+  flake.modules.nixos =
+    lib.mapAttrs (bundle: names: {
+      imports =
+        map (n: inputs.self.modules.nixos.${n}) names
+        ++ lib.optional (bundle == "common") inputs.self.modules.nixos.bundle-coverage;
+    })
+    bundles
+    // {
+      bundle-coverage = {
+        assertions = let
+          orphans = lib.filter (n: !(isPicked n) && !(lib.elem n bundled) && !(lib.hasAttr n bundles) && n != "bundle-coverage") (lib.attrNames inputs.self.modules.nixos);
+        in [
+          {
+            assertion = orphans == [];
+            message = "NixOS features in no bundle (they would load nowhere): ${toString orphans}. Add them to modules/flake/bundles.nix or import them from a host.";
+          }
+        ];
+      };
+    };
+}
