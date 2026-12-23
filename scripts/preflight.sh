@@ -33,13 +33,9 @@ check_fmt() {
 # Every tracked bash script, so new ones are covered without editing a list.
 # Excluded: dotfiles/ (vendored third-party scripts) and zsh (unsupported).
 # A sourced fragment without a shebang needs a shell=bash directive comment.
-#
-# TEMPORARY: displayHotplugMonitor is exempt because hermes/hjem-hyprland
-# deletes it; drop that pathspec once that branch has merged.
 check_shellcheck() {
   local files
-  mapfile -d '' -t files < <(git ls-files -z '*.sh' '*.bash' \
-    ':!:dotfiles/**' ':!:modules/home/displayHotplugMonitor/**')
+  mapfile -d '' -t files < <(git ls-files -z '*.sh' '*.bash' ':!:dotfiles/**')
   nix run nixpkgs#shellcheck -- "${files[@]}"
 }
 
