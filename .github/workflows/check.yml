@@ -284,6 +284,37 @@ jobs:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           skipPush: true
 
+      # `cachix use` (above) writes a plain `substituters = ...` line to
+      # ~/.config/nix/nix.conf, which replaces the extra-substituters set by
+      # the installer. Without this step the hyprland, winapps, noctalia and
+      # lantian caches are silently unused and the CachyOS kernel is rebuilt
+      # from source (~2h per host). `extra-` appends instead of replacing.
+      - name: Re-add the hosts' upstream substituters after cachix use
+        run: |
+          mkdir -p ~/.config/nix
+          cat >> ~/.config/nix/nix.conf <<'EOF'
+          extra-substituters = https://hyprland.cachix.org https://winapps.cachix.org https://noctalia.cachix.org https://cache.lantian.pub/lantian
+          extra-trusted-public-keys = hyprland.cachix.org-1:a7pgxzMz8+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc= winapps.cachix.org-1:HI82jWrXZsQRar/PChgIx1unmuEsiQMQq+zt05CD36g= noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4= lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ=
+          EOF
+          nix config show substituters
+          if ! nix config show substituters | grep -q cache.lantian.pub; then
+            echo "::error::cache.lantian.pub is not an active substituter"
+            exit 1
+          fi
+
+      - name: Warn if the CachyOS kernel would be built from source
+        env:
+          HOST: ${{ matrix.host }}
+        run: |
+          # A dry run lists what would be built. The kernel is normally
+          # substituted from lantian; a source build costs ~2h per host.
+          nix build --dry-run --no-update-lock-file \
+            ".#nixosConfigurations.${HOST}.config.system.build.toplevel" 2>&1 | tee dry-run.log
+          if awk '/will be built/{b=1} /will be fetched/{b=0} b' dry-run.log |
+             grep -Eq 'linux-cachyos[^ ]*\.drv'; then
+            echo "::warning title=Kernel builds from source::linux-cachyos is not substitutable for ${HOST}; expect a ~2h build (see docs/operations/ci.md)."
+          fi
+
       - name: Free runner disk for closure builds
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
