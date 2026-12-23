@@ -3,26 +3,23 @@
     imports = with inputs.self.modules.nixos; [
       desktop
       gated-hardware
+      gpu-nvidia-prime
       user-shaiikura
       user-kuchikopi
     ];
 
     alexos.host = {
-      gpu = "nvidia-prime";
       gaming = true;
       eacGaming = true;
       razer = true;
+    };
 
-      gpuBusIds = {
-        intel = "PCI:0:2:0";
-        nvidia = "PCI:1:0:0";
-      };
+    alexos.gpu.devices."intel-igpu".vendor = "0x8086";
 
-      gpuDevices = {
-        "intel-igpu" = {
-          vendor = "0x8086";
-        };
-      };
+    # Bus IDs of this machine's two GPUs, for PRIME offload.
+    hardware.nvidia.prime = {
+      intelBusId = "PCI:0:2:0";
+      nvidiaBusId = "PCI:1:0:0";
     };
 
     alexos.hyprland = {

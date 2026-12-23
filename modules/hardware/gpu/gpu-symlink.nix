@@ -4,8 +4,6 @@
     lib,
     ...
   }: let
-    inherit (config.alexos.host) gpuDevices;
-
     gpuRules = builtins.concatStringsSep "\n" (
       lib.mapAttrsToList (name: attrs: ''
         KERNEL=="card*", \
@@ -14,9 +12,20 @@
         ATTRS{vendor}=="${attrs.vendor}", \
         SYMLINK+="dri/${name}"
       '')
-      gpuDevices
+      config.alexos.gpu.devices
     );
   in {
-    services.udev.extraRules = gpuRules;
+    options.alexos.gpu.devices = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.submodule {
+        options.vendor = lib.mkOption {
+          type = lib.types.str;
+          description = "PCI vendor ID, for example 0x10de.";
+        };
+      });
+      default = {};
+      description = "GPU devices mapped to stable /dev/dri symlink names.";
+    };
+
+    config.services.udev.extraRules = gpuRules;
   };
 }

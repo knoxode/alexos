@@ -8,4 +8,6 @@ CPU, resume offset) in modules/hosts/<host>/hardware.nix.
 - boot/platform.nix: hardware scan defaults, DHCP
 - boot/secure-boot.nix: alexos-secure-boot tool and kernel-signing hook
 - devices/: audio, bluetooth, printing, RGB, i2c, power and fan control
-- gpu/: driver modules and the host.gpu wiring
+- gpu/: one module per GPU stack (gpu-intel, gpu-nvidia, gpu-nvidia-prime, gpu-amd) and
+  vm-guest, which hosts import by name, plus gpu-symlink (stable /dev/dri names from
+  alexos.gpu.devices) and nvidia-container-toolkit

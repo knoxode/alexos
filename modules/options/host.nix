@@ -7,12 +7,6 @@
         description = "Host form factor; drives power and peripheral defaults.";
       };
 
-      gpu = lib.mkOption {
-        type = lib.types.enum ["intel" "amd" "nvidia" "nvidia-prime" "vm"];
-        default = "intel";
-        description = "Primary GPU stack. The profile still selects the driver modules.";
-      };
-
       gaming = lib.mkOption {
         type = lib.types.bool;
         default = false;
@@ -74,12 +68,6 @@
         description = "Run the nvidia_oc overclocking service.";
       };
 
-      nvidiaContainerToolkit = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = "Enable the NVIDIA container toolkit.";
-      };
-
       suspendOnIdle = lib.mkOption {
         type = lib.types.bool;
         default = true;
@@ -102,34 +90,6 @@
         type = lib.types.bool;
         default = true;
         description = "Apply CI-validated origin/main updates automatically.";
-      };
-
-      gpuDevices = lib.mkOption {
-        type = lib.types.attrsOf (lib.types.submodule {
-          options.vendor = lib.mkOption {
-            type = lib.types.str;
-            description = "PCI vendor ID, for example 0x10de.";
-          };
-        });
-        default = {};
-        description = "GPU devices mapped to stable /dev/dri symlink names.";
-      };
-
-      gpuBusIds = lib.mkOption {
-        type = lib.types.submodule {
-          options = {
-            intel = lib.mkOption {
-              type = lib.types.str;
-              default = "PCI:0:2:0";
-            };
-            nvidia = lib.mkOption {
-              type = lib.types.str;
-              default = "PCI:1:0:0";
-            };
-          };
-        };
-        default = {};
-        description = "PCI bus IDs for NVIDIA PRIME offload.";
       };
     };
   };

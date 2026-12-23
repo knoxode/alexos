@@ -5,8 +5,9 @@
 }: let
   # What a host carries. `common` is added to every host by hosts.nix; hosts
   # list the others (and any feature of their own) in their imports.
-  # Features not named here would load nowhere, so `common` asserts there are
-  # none. host-* and user-* modules are picked by name, never bundled.
+  # Features named in neither a bundle nor `optional` would load nowhere, so
+  # `common` asserts there are none. host-* and user-* modules are picked by
+  # name, never bundled.
   bundles = {
     common = [
       "aos"
@@ -15,6 +16,7 @@
       "avahi"
       "bluetooth"
       "boot"
+      "gpu-symlink"
       "homelab"
       "host"
       "i2c"
@@ -56,23 +58,27 @@
     # Features that still switch themselves on from alexos.host flags. Each
     # leaves this list for the hosts that use it when its flag is removed.
     gated-hardware = [
-      "amd-drivers"
       "coolercontrol"
-      "drivers"
       "eac"
       "gamemode"
-      "gpu-symlink"
-      "intel-drivers"
-      "nvidia-container-toolkit"
-      "nvidia-drivers"
-      "nvidia-prime-drivers"
       "rgb"
       "steam"
-      "vm-guest-services"
     ];
   };
 
-  bundled = lib.concatLists (lib.attrValues bundles);
+  # Opt-in features: a host imports them by name, so they belong to no bundle.
+  # Listed so the coverage check can tell a deliberate opt-in from a forgotten
+  # file; a name here that no host imports is available for a new machine.
+  optional = [
+    "gpu-amd"
+    "gpu-intel"
+    "gpu-nvidia"
+    "gpu-nvidia-prime"
+    "nvidia-container-toolkit"
+    "vm-guest"
+  ];
+
+  bundled = lib.concatLists (lib.attrValues bundles) ++ optional;
   isPicked = name: lib.hasPrefix "host-" name || lib.hasPrefix "user-" name;
 in {
   flake.modules.nixos =

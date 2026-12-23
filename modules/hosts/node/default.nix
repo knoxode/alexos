@@ -3,6 +3,8 @@
     imports = with inputs.self.modules.nixos; [
       desktop
       gated-hardware
+      gpu-nvidia
+      nvidia-container-toolkit
       user-shaiikura
       user-kuchikopi
     ];
@@ -11,7 +13,6 @@
       # Not migrated yet: moving the loader needs someone at the machine.
       bootloader = "grub";
       formFactor = "desktop";
-      gpu = "nvidia";
       gaming = true;
       # Needs systemd-boot: switch this and bootloader together.
       eacGaming = false;
@@ -19,16 +20,11 @@
       openrgb = true;
       coolercontrol = true;
       nvidiaOc = true;
-      nvidiaContainerToolkit = true;
       suspendOnIdle = false;
       wifiPowersave = false;
-
-      gpuDevices = {
-        "nvidia-dgpu" = {
-          vendor = "0x10de";
-        };
-      };
     };
+
+    alexos.gpu.devices."nvidia-dgpu".vendor = "0x10de";
 
     alexos.hyprland = {
       latitude = 51.75;
