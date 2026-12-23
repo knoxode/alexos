@@ -1,5 +1,6 @@
 {
   flake.modules.nixos."sops" = {
+    config,
     host,
     inputs,
     flakeRoot,
@@ -26,7 +27,7 @@
       # PRs, enabling auto-merge). Consumed by reading /run/secrets/github/token
       # directly; not an environment variable.
       "github/token" = {
-        owner = "shaiikura";
+        owner = config.alexos.owner;
         mode = "0400";
       };
       "eduroam/password" = {};

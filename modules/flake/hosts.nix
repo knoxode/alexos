@@ -3,7 +3,6 @@
   lib,
   ...
 }: let
-  username = "shaiikura";
   hosts = ["reuby" "node" "nomad"];
 
   # Features are every module not named host-* or user-*; those are per-machine
@@ -18,8 +17,7 @@ in {
       inputs.nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
         specialArgs = {
-          inherit inputs username host;
-          repoRoot = "/home/${username}/alexos";
+          inherit inputs host;
           flakeRoot = ../../.;
         };
         modules =

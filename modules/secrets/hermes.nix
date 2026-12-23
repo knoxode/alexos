@@ -5,11 +5,11 @@
     ...
   }: {
     # Consumed by the Home Manager hermes module (modules/home/hermes/hermes.nix), whose
-    # activation runs as shaiikura, so the secrets must be readable by that user.
+    # activation runs as the owner, so the secrets must be readable by that user.
     sops.secrets."hermes/auth.json" = {
       sopsFile = flakeRoot + /secrets/hermes.yaml;
       key = "hermes_auth_json";
-      owner = "shaiikura";
+      owner = config.alexos.owner;
       mode = "0400";
     };
 
@@ -23,7 +23,7 @@
 
     # Dotenv file merged into ~/.hermes/.env on activation (environmentFiles).
     sops.templates."hermes-env" = {
-      owner = "shaiikura";
+      owner = config.alexos.owner;
       mode = "0400";
       content = ''
         DISCORD_BOT_TOKEN=${config.sops.placeholder."hermes/discord_bot_token"}

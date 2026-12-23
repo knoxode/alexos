@@ -2,9 +2,10 @@
   flake.modules.homeManager."nvf" = {
     lib,
     pkgs,
-    repoRoot,
+    osConfig,
     ...
   }: let
+    repoRoot = osConfig.alexos.repoRoot;
     nextflowLanguageServer = pkgs.fetchurl {
       url = "https://github.com/nextflow-io/language-server/releases/download/v26.04.5/language-server-all.jar";
       hash = "sha256-fB9Uq7RRMKanyh891dfI+RS0GdNo11kylBJLVkVdzMo=";

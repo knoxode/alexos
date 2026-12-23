@@ -1,9 +1,11 @@
 {
   flake.modules.homeManager."nvf" = {
     host,
-    repoRoot,
+    osConfig,
     ...
-  }: {
+  }: let
+    repoRoot = osConfig.alexos.repoRoot;
+  in {
     programs.nvf.settings.vim.lsp.servers.nixd.settings.nixd = {
       nixpkgs.expr = ''
         let

@@ -9,6 +9,7 @@
 # copied into this file. See homelab-ag docs/unified-access.md.
 {
   flake.modules.nixos."homelab" = {
+    config,
     host,
     flakeRoot,
     ...
@@ -19,23 +20,23 @@
       "homelab/ssh/${host}/id_ed25519" = {
         sopsFile = hostFile;
         key = "homelab/ssh/id_ed25519";
-        owner = "shaiikura";
+        owner = config.alexos.owner;
         mode = "0400";
       };
       "homelab/env/${host}" = {
         sopsFile = hostFile;
         key = "homelab/env";
-        owner = "shaiikura";
+        owner = config.alexos.owner;
         mode = "0400";
       };
       "homelab/cloudflare/api_token" = {
-        owner = "shaiikura";
+        owner = config.alexos.owner;
         mode = "0400";
       };
       "homelab/github/${host}/token" = {
         sopsFile = hostFile;
         key = "homelab/github/token";
-        owner = "shaiikura";
+        owner = config.alexos.owner;
         mode = "0400";
       };
     };

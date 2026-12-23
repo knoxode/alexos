@@ -1,5 +1,9 @@
 {
-  flake.modules.nixos."hyprland" = {lib, ...}: {
+  flake.modules.nixos."hyprland" = {
+    config,
+    lib,
+    ...
+  }: {
     options.alexos.hyprland = lib.mkOption {
       type = lib.types.submodule {
         options = {
@@ -27,11 +31,11 @@
             };
             dev.users = lib.mkOption {
               type = lib.types.listOf lib.types.str;
-              default = [];
+              default = [config.alexos.owner];
               example = ["shaiikura"];
               description = ''
                 Users who also get `aos hypr dev`: relinking the live config to a
-                checkout and running the test suites. Off for everyone by default;
+                checkout and running the test suites. Defaults to the owner;
                 these only make sense where the alexos repository is checked out.
               '';
             };

@@ -79,8 +79,8 @@ vim.terminal.toggleterm = {
 ```
 
 ### `notes.nix` (Obsidian)
-Conditional on `username == "shaiikura"`:
-- Workspace: `/home/shaiikura/Documents/syncthing/obsidian/second_brain/`
+Conditional on `alexos.user.obsidian.enable` (set in `modules/users/shaiikura/default.nix`):
+- Workspace: `~/Documents/syncthing/obsidian/second_brain/`
 - Picker: telescope
 - Completion: blink.cmp
 

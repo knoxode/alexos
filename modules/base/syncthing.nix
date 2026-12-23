@@ -1,10 +1,11 @@
 {
   flake.modules.nixos."syncthing" = {
+    config,
     host,
     lib,
-    username,
     ...
   }: let
+    username = config.alexos.owner;
     allDevices = {
       "sync-home" = {
         id = "PVXSOYM-HYHTATF-LOSJWGS-D56LCFN-6UY5RSV-IF3LXUB-F77RLLL-S4DNDAU";

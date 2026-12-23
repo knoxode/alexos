@@ -1,5 +1,9 @@
 {
-  flake.modules.nixos."sops" = {flakeRoot, ...}: {
+  flake.modules.nixos."sops" = {
+    config,
+    flakeRoot,
+    ...
+  }: {
     # Cachix auth token for pushing to alexos.cachix.org from this machine (the
     # CI token is a separate GitHub secret). Read it at the point of use, not
     # into the environment permanently:
@@ -9,7 +13,7 @@
     sops.secrets."cachix/auth-token" = {
       sopsFile = flakeRoot + /secrets/cachix.yaml;
       key = "auth_token";
-      owner = "shaiikura";
+      owner = config.alexos.owner;
       mode = "0400";
     };
   };

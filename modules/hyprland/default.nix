@@ -4,8 +4,6 @@
     inputs,
     lib,
     pkgs,
-    repoRoot,
-    username,
     ...
   }: let
     host = config.alexos.hyprland;
@@ -20,7 +18,7 @@
     # sources are built from this string (a store copy of ./lua), not from
     # path values.
     dots = "${luaDir}";
-    dotsImpure = "${repoRoot}/modules/hyprland/lua";
+    dotsImpure = "${config.alexos.repoRoot}/modules/hyprland/lua";
 
     # One link per .lua file, listed from the directory, so a new module is
     # picked up on the next build without editing a list here.
@@ -93,9 +91,10 @@
       end
     '';
 
-    # Listed explicitly, as modules/users/accounts.nix does: Hjem contributes to
-    # users.users, so deriving this from it would recurse.
-    users = [username "kuchikopi"];
+    # Derived from alexos.users, not users.users: Hjem contributes to users.users,
+    # so deriving from that would recurse. Owner first.
+    owner = config.alexos.owner;
+    users = [owner] ++ lib.filter (n: n != owner) (lib.attrNames config.alexos.users);
   in {
     imports = [
       inputs.hjem.nixosModules.default
@@ -156,7 +155,7 @@
         };
 
       # Live links need a path the user can read, so only the repo owner gets them.
-      impure = lib.mkIf (name == username) {
+      impure = lib.mkIf (name == owner) {
         enable = true;
         dotsDir = dots;
         dotsDirImpure = dotsImpure;

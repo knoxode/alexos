@@ -2,7 +2,6 @@
   flake.modules.nixos."nh" = {
     config,
     pkgs,
-    repoRoot,
     ...
   }: {
     programs.nh = {
@@ -11,7 +10,7 @@
         enable = true;
         extraArgs = "--keep ${toString config.alexos.host.keepGenerations}";
       };
-      flake = repoRoot;
+      flake = config.alexos.repoRoot;
     };
 
     environment.systemPackages = with pkgs; [

@@ -4,8 +4,6 @@
     lib,
     pkgs,
     host,
-    username,
-    repoRoot,
     ...
   }: let
     # Applies origin/main automatically, but only when all conditions hold:
@@ -28,9 +26,9 @@
         util-linux
       ];
       runtimeEnv = {
-        ALEXOS_REPO = repoRoot;
+        ALEXOS_REPO = config.alexos.repoRoot;
         ALEXOS_HOST = host;
-        ALEXOS_USER = username;
+        ALEXOS_USER = config.alexos.owner;
       };
 
       text = builtins.readFile ./auto-update.sh;
@@ -48,7 +46,7 @@
       wants = ["network-online.target"];
 
       environment = {
-        NH_FLAKE = repoRoot;
+        NH_FLAKE = config.alexos.repoRoot;
         HOME = "/root";
       };
 

@@ -3,10 +3,11 @@
     config,
     host,
     lib,
+    osConfig,
     pkgs,
     ...
   }:
-    lib.mkIf (config.home.username == "shaiikura") {
+    lib.mkIf (config.home.username == osConfig.alexos.owner) {
       programs.ssh = {
         enable = true;
         enableDefaultConfig = false;

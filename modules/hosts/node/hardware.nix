@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."host-node" = {
+  flake.modules.nixos."host-node" = {config, ...}: {
     boot = {
       extraModprobeConfig = ''
         options it87 force_id=0x8622
@@ -48,9 +48,9 @@
       noCheck = true;
     };
 
-    fileSystems."/home/shaiikura/externalUbisoft" = {
+    fileSystems."/home/${config.alexos.owner}/externalUbisoft" = {
       depends = [
-        "/home/shaiikura"
+        "/home/${config.alexos.owner}"
         "/mnt/games"
       ];
       device = "/mnt/games/Ubisoft";

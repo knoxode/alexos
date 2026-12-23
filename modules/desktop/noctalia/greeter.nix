@@ -8,7 +8,7 @@
       enable = true;
       settings = {
         cursor.size = 24;
-        user.default = "shaiikura";
+        user.default = config.alexos.owner;
       };
       cursorTheme = {
         # Reuse stylix's single-variant wrapper: the full bibata-cursors package

@@ -3,11 +3,11 @@
 {
   flake.modules.homeManager."noctalia" = {
     config,
-    hostConfig,
     lib,
+    osConfig,
     ...
   }: let
-    suspendOnIdle = hostConfig.suspendOnIdle;
+    suspendOnIdle = osConfig.alexos.host.suspendOnIdle;
   in {
     programs.noctalia = {
       enable = true;

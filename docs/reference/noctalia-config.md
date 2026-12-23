@@ -119,7 +119,7 @@ idle = {
 
 ```nix
 wallpaper = {
-  directory = "/home/${username}/Pictures/DesktopBackground";
+  directory = "${config.home.homeDirectory}/Pictures/DesktopBackground";
   enabled = true;
   fill_mode = "crop";
   edge_smoothness = 0.3;

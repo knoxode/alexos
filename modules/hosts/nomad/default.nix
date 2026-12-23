@@ -1,5 +1,10 @@
 {
-  flake.modules.nixos."host-nomad" = {...}: {
+  flake.modules.nixos."host-nomad" = {inputs, ...}: {
+    imports = with inputs.self.modules.nixos; [
+      user-shaiikura
+      user-kuchikopi
+    ];
+
     alexos.host = {
       gpu = "nvidia-prime";
       gaming = true;
@@ -19,7 +24,6 @@
     };
 
     alexos.hyprland = {
-      tools.dev.users = ["shaiikura"];
       latitude = 51.75;
       longitude = -1.25;
       policy.primary = "internal";

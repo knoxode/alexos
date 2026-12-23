@@ -2,6 +2,7 @@
   flake.modules.homeManager."shell-aliases" = {
     host,
     lib,
+    osConfig,
     ...
   }: let
     shellAliases = {
@@ -26,9 +27,9 @@
       setup_nix_env = "echo 'use nix' > .envrc && direnv allow";
       arc-login = "ssh -X reub0524@arc-login.arc.ox.ac.uk || ssh -X reub0524@gateway.arc.ox.ac.uk 'ssh -X reub0524@arc-login.arc.ox.ac.uk'";
       arc-htc = "ssh -X reub0524@htc-login.arc.ox.ac.uk || ssh -X reub0524@gateway.arc.ox.ac.uk 'ssh -X reub0524@arc-login.arc.ox.ac.uk'";
-      node-login = "ssh shaiikura@10.8.0.3";
-      nomad-login = "ssh shaiikura@10.8.0.4";
-      reuby-login = "ssh shaiikura@10.8.0.5";
+      node-login = "ssh ${osConfig.alexos.owner}@10.8.0.3";
+      nomad-login = "ssh ${osConfig.alexos.owner}@10.8.0.4";
+      reuby-login = "ssh ${osConfig.alexos.owner}@10.8.0.5";
       ag-login = "ssh ag";
       prox-login = "ssh prox";
       plex-login = "ssh plex";

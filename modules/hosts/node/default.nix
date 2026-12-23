@@ -1,5 +1,10 @@
 {
-  flake.modules.nixos."host-node" = {...}: {
+  flake.modules.nixos."host-node" = {inputs, ...}: {
+    imports = with inputs.self.modules.nixos; [
+      user-shaiikura
+      user-kuchikopi
+    ];
+
     alexos.host = {
       # Not migrated yet: moving the loader needs someone at the machine.
       bootloader = "grub";
@@ -24,7 +29,6 @@
     };
 
     alexos.hyprland = {
-      tools.dev.users = ["shaiikura"];
       latitude = 51.75;
       longitude = -1.25;
       policy = {

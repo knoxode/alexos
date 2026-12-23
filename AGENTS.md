@@ -44,7 +44,11 @@ Home Manager modules picked per account). Files that must not be loaded as
 modules (plain data, `callPackage` files) are `_`-prefixed or live in `packages/`.
 `modules/` is grouped by domain: `base`, `hardware` (`boot/`, `devices/`, `gpu/`), `network`, `desktop`,
 `shell`, `editor`, `gaming`, `homelab`, `secrets`, `users`, `options`, `hosts`,
-`flake`; `hyprland/` and `home/hermes/` keep their paths. A feature that has a
+`flake`; `hyprland/` and `home/hermes/` keep their paths.
+Accounts are `alexos.users.<name>` (options in `modules/users/options.nix`), each defined in
+`modules/users/<name>/` as `nixos.user-<name>` (account data) beside `homeManager.user-<name>`;
+hosts import the accounts they carry, and `alexos.owner` is the one with `owner = true`.
+Do not hard-code user names: use `config.alexos.owner` (`osConfig.alexos.owner` in Home Manager). A feature that has a
 NixOS and a Home Manager half keeps both in one directory (`system.nix`, `home.nix`).
 
 ## Working Principles
