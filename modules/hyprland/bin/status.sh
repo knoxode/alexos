@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 usage() {
   cat <<'EOF'
 aos hypr status [--color WHEN]

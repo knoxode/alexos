@@ -8,7 +8,7 @@
 # part of what is tested), or uses AOS=<store path of the aos package>.
 # Needs a Lua 5.4 for the debug-file round trip: `lua` on PATH, or nix.
 set -u
-cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 1
 
 passed=0
 failed=0
@@ -335,12 +335,12 @@ expect_has "verbose: the whole plan" '"actions":[{"kind":"rule"},{"kind":"rule"}
 expect_has "-v is --verbose" "unchanged\":1}" "$(fl --color never -v)"
 
 col="$(fl --color always)"
-expect_has "json: keys are cyan" "$esc[36m\"args\"" "$col"
-expect_has "json: strings are green" "$esc[32m\"ac\"" "$col"
-expect_has "json: numbers are yellow" "$esc[33m1.5" "$col"
-expect_has "json: true and null are magenta" "$esc[35mnull" "$col"
-expect_has "summary: a non-zero applied is bold green" "$esc[1;32mapplied 2 of 3" "$col"
-expect_has "summary: a zero applied is dim" "$esc[2mapplied 0 of 1" "$col"
+expect_has "json: keys are cyan" "${esc}[36m\"args\"" "$col"
+expect_has "json: strings are green" "${esc}[32m\"ac\"" "$col"
+expect_has "json: numbers are yellow" "${esc}[33m1.5" "$col"
+expect_has "json: true and null are magenta" "${esc}[35mnull" "$col"
+expect_has "summary: a non-zero applied is bold green" "${esc}[1;32mapplied 2 of 3" "$col"
+expect_has "summary: a zero applied is dim" "${esc}[2mapplied 0 of 1" "$col"
 expect "summary: colour only adds codes" "$sumout" "$(printf '%s\n' "$col" | sed 's/\x1b\[[0-9;]*m//g')"
 expect "verbose: colour only adds codes" "$verb" "$(fl --color always -v | sed 's/\x1b\[[0-9;]*m//g')"
 
@@ -402,7 +402,7 @@ if command -v script >/dev/null 2>&1; then
 EOF
   out="$(ptyout 'aos hypr logs')"
   expect "a terminal gets output at all" "2" "$(printf '%s\n' "$out" | wc -l)"
-  expect_has "a terminal gets colour by default" "$esc[" "$out"
+  expect_has "a terminal gets colour by default" "${esc}[" "$out"
   expect_has "a terminal gets the summary" "applied 0 of 1, 1 unchanged" "$(printf '%s\n' "$out" | sed 's/\x1b\[[0-9;]*m//g')"
   out="$(ptyout 'stty cols 50; aos hypr logs')"
   stripped="$(printf '%s\n' "$out" | sed 's/\x1b\[[0-9;]*m//g')"
@@ -422,9 +422,9 @@ esc=$'\033'
 plain="$(aos hypr logs)"
 expect_lacks "piped output has no colour by default" "$esc" "$plain"
 coloured="$(aos hypr logs --color always)"
-expect_has "logs --color always colours output" "$esc[" "$coloured"
-expect_has "an error is bold red" "$esc[1;31m" "$coloured"
-expect_has "a warning is yellow" "$esc[33m" "$coloured"
+expect_has "logs --color always colours output" "${esc}[" "$coloured"
+expect_has "an error is bold red" "${esc}[1;31m" "$coloured"
+expect_has "a warning is yellow" "${esc}[33m" "$coloured"
 stripped="$(printf '%s\n' "$coloured" | sed 's/\x1b\[[0-9;]*m//g')"
 expect "colour only adds codes: stripped output equals plain output" "$plain" "$stripped"
 expect_lacks "NO_COLOR is honoured by auto" "$esc" "$(NO_COLOR=1 aos hypr logs --color auto)"
@@ -434,16 +434,16 @@ aos hypr logs --color sometimes >/dev/null 2>&1; expect "logs rejects a bad --co
 
 plain_explain="$(aos hypr explain workspaces.apply)"
 coloured_explain="$(aos hypr explain workspaces.apply --color always)"
-expect_has "explain colours its messages" "$esc[36m" "$coloured_explain"
-expect_has "explain colours what was applied" "$esc[32m" "$coloured_explain"
+expect_has "explain colours its messages" "${esc}[36m" "$coloured_explain"
+expect_has "explain colours what was applied" "${esc}[32m" "$coloured_explain"
 expect "explain: stripped colour equals plain" "$plain_explain" "$(printf '%s\n' "$coloured_explain" | sed 's/\x1b\[[0-9;]*m//g')"
 
 aos hypr debug set 'workspaces.*' debug >/dev/null
 aos hypr debug set workspaces.apply dryrun skip=bind >/dev/null
 plain_rules="$(aos hypr debug list)"
 coloured_rules="$(aos hypr debug list --color always)"
-expect_has "debug list colours dryrun" "$esc[35m" "$coloured_rules"
-expect_has "debug list colours the level" "$esc[36m" "$coloured_rules"
+expect_has "debug list colours dryrun" "${esc}[35m" "$coloured_rules"
+expect_has "debug list colours the level" "${esc}[36m" "$coloured_rules"
 expect "debug list: stripped colour equals plain" "$plain_rules" "$(printf '%s\n' "$coloured_rules" | sed 's/\x1b\[[0-9;]*m//g')"
 aos hypr debug clear >/dev/null
 
@@ -487,6 +487,7 @@ for bad in "Bad" "has space" "../x" "x;y" ""; do
   PATH="$stub:$PATH" aos hypr ipc call "$bad" >/dev/null 2>&1; rc=$?
   expect "ipc call rejects the name [$bad] before calling" "2:" "$rc:$(called)"
 done
+# shellcheck disable=SC2016  # the dollar sign is the point: unsafe characters
 for bad in "a'b" "a b" 'a"b' 'a$(x)' 'a;b' 'a\b'; do
   : >"$IPC_STUB_LOG"
   PATH="$stub:$PATH" aos hypr ipc call ping "$bad" >/dev/null 2>&1; rc=$?
@@ -526,7 +527,7 @@ expect_has "ipc list shows an optional argument in brackets" "<brightness|power|
 cols="$(printf '%s\n' "$out" | awk '{ print index($0, "Stop the automation") "," index($0, "Plan again now") "," index($0, "Pong") "," index($0, "The power source changed") }')"
 expect "ipc list lines the descriptions up in one column" "1" "$(printf '%s\n' "$cols" | tr ',' '\n' | grep -v '^0$' | sort -u | wc -l)"
 expect "ipc list: stripped colour equals plain" "$out" "$(aos hypr ipc list --color always | sed 's/\x1b\[[0-9;]*m//g')"
-expect_has "ipc list colours when asked" "$esc[1m" "$(aos hypr ipc list --color always)"
+expect_has "ipc list colours when asked" "${esc}[1m" "$(aos hypr ipc list --color always)"
 
 rm "$state/hypr/ipc.json"
 aos hypr ipc list >/dev/null 2>&1; expect "ipc list without a registry fails clearly" "1" "$?"
@@ -672,7 +673,7 @@ expect_has "status: last brightness" "last set to 42%" "$out"
 expect_has "status: the prune timer" "daily timer active" "$out"
 expect_has "status: monitors, rounded" "eDP-1  1920x1080@144  scale 1  at 0,0" "$out"
 expect_lacks "status: no colour when told not to" "$esc" "$out"
-expect_has "status: colour when asked" "$esc[" "$(status --color always)"
+expect_has "status: colour when asked" "${esc}[" "$(status --color always)"
 
 st_world; touch -d '1 hour ago' "$w/st/hypr/ipc.json"; touch -d '3 hours ago' "$w/run/hypr/stub"
 # birth time cannot be set: make the session newer than the registry instead
@@ -868,7 +869,7 @@ expect_has "monitor list: an exact setup" "saved for exactly these monitors" "$o
 expect_has "monitor list: the monitor's saved mode and scale, with its position in ports" "saved: mode=2560x1440@60 scale=1.25 position=right-of:eDP-1 rank=2" "$out"
 expect_has "monitor list: the other monitor's saved place" "saved: position=0,0 rank=1" "$out"
 expect_lacks "monitor list: no colour when told not to" "$esc" "$out"
-expect_has "monitor list: colour when asked" "$esc[" "$(mon list --color always)"
+expect_has "monitor list: colour when asked" "${esc}[" "$(mon list --color always)"
 
 # --json is what the Noctalia panel reads: the same facts as the text view
 js="$(XDG_STATE_HOME="$mw/st" PATH="$mstub:$PATH" aos hypr monitor list --json 2>/dev/null)"

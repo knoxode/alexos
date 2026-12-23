@@ -6,7 +6,7 @@
 # Needs a Lua 5.4 interpreter: `lua` on PATH, or it falls back to
 # `nix shell nixpkgs#lua5_4`. Exit status is non-zero if any suite fails.
 set -u
-cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
+cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 1
 
 if command -v lua >/dev/null 2>&1; then
   run() { lua "$@"; }
@@ -15,7 +15,8 @@ else
 fi
 
 # Keeps the old log-file writer out of the real state directory.
-export XDG_STATE_HOME="$(mktemp -d)"
+XDG_STATE_HOME="$(mktemp -d)"
+export XDG_STATE_HOME
 trap 'rm -rf "$XDG_STATE_HOME"' EXIT
 
 status=0
@@ -26,7 +27,7 @@ for suite in core_test ipc_test automation_test layouts_test monitors_test works
     echo "$out" | tail -1
   else
     echo "FAILED"
-    echo "$out" | sed 's/^/    /'
+    while IFS= read -r line; do printf '    %s\n' "$line"; done <<<"$out"
     status=1
   fi
 done
@@ -44,7 +45,7 @@ if out=$(luau_run modules/hyprland/tests/noctalia_layout_test.luau 2>&1 && luau_
   echo "$out" | tail -1
 else
   echo "FAILED"
-  echo "$out" | sed 's/^/    /'
+  while IFS= read -r line; do printf '    %s\n' "$line"; done <<<"$out"
   status=1
 fi
 exit $status
