@@ -12,7 +12,7 @@ Hyprland is not wrapped. Its Lua has to reload live from the checkout; see
 |---|---|---|
 | zsh, tmux | `modules/shell/zsh/zsh.nix`, `modules/shell/tmux.nix` | every account and root |
 | ghostty | `modules/desktop/ghostty/ghostty.nix` | every account |
-| noctalia | `modules/desktop/noctalia/main.nix` | every account, with its own paths |
+| noctalia | `modules/desktop/noctalia/settings.nix` | every account, with its own paths |
 | btop, fastfetch, opencode, yazi | `modules/shell/`, `modules/editor/opencode/` | accounts that enable it |
 
 ## One definition, three uses
@@ -35,6 +35,20 @@ flake.wrappers.btop = {wlib, ...}: {
 
 Any file can add to a wrapper. `modules/desktop/stylix/programs.nix` gives btop,
 tmux, yazi and zsh their colours that way.
+
+## Completion in Neovim
+
+nixd completes a wrapper's options in two places:
+
+- `alexos.users.<name>.wrappers.<program>.`
+- `flake.wrappers.<program>.`, when written as plain settings. Inside a function
+  (`flake.wrappers.zsh = {pkgs, ...}: { … }`) nixd cannot tell where it is.
+
+Noctalia's options are generated when Nix evaluates them, from the Noctalia in
+`flake.lock`: `modules/desktop/noctalia/options.py` asks it for every setting and
+its default. A setting it misses is still accepted; one that Noctalia itself
+rejects fails the build. Keep only what differs from the defaults in
+`modules/desktop/noctalia/settings.nix`.
 
 ## What to know
 

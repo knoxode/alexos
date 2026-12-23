@@ -431,7 +431,7 @@ which workspaces a monitor owns and what gets saved are decided by the command
 and the Lua config, so the panel and the command line cannot disagree.
 
 - **Open it** with `SUPER + M` (`noctalia msg panel-toggle alexos/hypr-layout:layout`).
-- **Installed** declaratively: `modules/desktop/noctalia/main.nix` has a `path`
+- **Installed** declaratively: `modules/desktop/noctalia/settings.nix` has a `path`
   plugin source (`alexos`, the plugins directory as copied into the store, which
   Noctalia treats as read-only) and `alexos/hypr-layout` in `plugins.enabled`. A
   rebuild installs it; nothing is clicked.

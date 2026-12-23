@@ -146,7 +146,7 @@ See `docs/` for details:
 | Oxford University VPN | `docs/operations/oxford-vpn.md` |
 | CI / GitHub Actions | `docs/operations/ci.md` |
 | Ghostty config dump | `docs/reference/ghostty-config.md` |
-| Noctalia config dump | `docs/reference/noctalia-config.md` |
+| Noctalia settings | `modules/desktop/noctalia/settings.nix` |
 | nvf modules enabled | `docs/reference/nvf-modules.md` |
 
 ### When Modifying Keybindings

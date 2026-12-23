@@ -31,10 +31,12 @@
     programs.nvf.settings.vim.lsp.servers.nixd.settings.nixd = {
       nixpkgs.expr = "import ${flake}.inputs.nixpkgs { system = builtins.currentSystem; }";
 
-      # Everything is a NixOS option, including alexos.*. nvf's setupOpts need no
+      # Everything on a host is a NixOS option, including alexos.*. nvf's setupOpts need no
       # expression of their own: the patched nixd unwraps them (packages/nixd).
       options = {
         nixos.expr = "${flake}.nixosConfigurations.${host}.options";
+        # The options of the wrapped programs, at flake.wrappers.<program>.
+        wrappers.expr = "{ flake.wrappers = builtins.mapAttrs (_: w: w.extendModules.options) ${flake}.wrappers; }";
       };
     };
   };

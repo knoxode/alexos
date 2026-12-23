@@ -2,7 +2,7 @@
 
 **Last updated**: 2026-11-08
 
-**Generated from**: `modules/hyprland/lua/binds.lua`, `modules/desktop/ghostty/ghostty.nix`, `modules/editor/nvf/vim/keymaps.nix`, `modules/shell/tmux.nix`, `modules/shell/yazi/_keymap.nix`, `modules/desktop/noctalia/main.nix`
+**Generated from**: `modules/hyprland/lua/binds.lua`, `modules/desktop/ghostty/ghostty.nix`, `modules/editor/nvf/vim/keymaps.nix`, `modules/shell/tmux.nix`, `modules/shell/yazi/_keymap.nix`, `modules/desktop/noctalia/settings.nix`
 
 ---
 
@@ -95,7 +95,7 @@ When modifying keybindings:
    - `modules/editor/nvf/vim/keymaps.nix`
    - `modules/shell/tmux.nix`
    - `modules/shell/yazi/_keymap.nix`
-   - `modules/desktop/noctalia/main.nix`
+   - `modules/desktop/noctalia/settings.nix`
 3. **Test at runtime**:
    ```bash
    ghostty +list-keybinds
