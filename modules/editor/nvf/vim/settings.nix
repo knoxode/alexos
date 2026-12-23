@@ -129,7 +129,7 @@
           winbar.enabled = true;
           float_opts = {
             border = "rounded";
-            winblend = 3;
+            #winblend = 1;
           };
         };
       };
