@@ -1,6 +1,6 @@
 # Tmux Keybindings
 
-**Source**: `modules/home/tmux/tmux.nix`  
+**Source**: `modules/shell/tmux.nix`  
 **Prefix**: `C-Space` (Ctrl+Space)  
 **Key mode**: vi
 

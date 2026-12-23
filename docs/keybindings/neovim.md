@@ -1,10 +1,10 @@
 # Neovim Keybindings (nvf)
 
-**Source**: `modules/home/nvf/vim/*.nix` (keymaps) and `modules/home/nvf/lua/*.lua` (commands)  
+**Source**: `modules/editor/nvf/vim/*.nix` (keymaps) and `modules/editor/nvf/lua/*.lua` (commands)  
 **Leader**: `<leader> = SPACE` (via which-key preset)
 
 Keymaps declared here are checked against nvf's enabled defaults at eval time by
-`modules/home/nvf/vim/keymapGuard.nix`: reusing a key (or a prefix of one) that
+`modules/editor/nvf/vim/keymapGuard.nix`: reusing a key (or a prefix of one) that
 nvf already maps fails the build with the conflicting pairs listed.
 
 ---
@@ -47,7 +47,7 @@ nvf already maps fails the build with the conflicting pairs listed.
 | `<leader>dl` | `:NixDiagFloat` | Show line diagnostics |
 | `<leader>dt` | — | Toggle diagnostics list (Trouble, right split) |
 
-The `NixDiag*` commands live in `modules/home/nvf/lua/nvim-commands.lua`.
+The `NixDiag*` commands live in `modules/editor/nvf/lua/nvim-commands.lua`.
 All Trouble views open as a right-hand vertical split, 30% of the editor width
 (`setupOpts.win = { type = "split"; position = "right"; size = 0.3; }`),
 including nvf's `<leader>ld`, `<leader>lwd`, `<leader>lr`, `<leader>xq`,
@@ -73,7 +73,7 @@ jump, `o` jump and close, `<c-s>`/`<c-v>` jump into a split, `p` preview.
 
 `:help` (and `<leader>lh`-style help requests) open in a centred floating
 window; `q` closes it. Implemented in
-`modules/home/nvf/lua/floating-help.lua`.
+`modules/editor/nvf/lua/floating-help.lua`.
 
 ---
 
@@ -90,7 +90,7 @@ window; `q` closes it. Implemented in
 | `<leader>ot` | Open today's note |
 | `<leader>opi` | Paste image from clipboard |
 
-`<leader>on` (`:ObsidianNewInFolder`, `modules/home/nvf/lua/obsidian.lua`) lists
+`<leader>on` (`:ObsidianNewInFolder`, `modules/editor/nvf/lua/obsidian.lua`) lists
 the vault's folders, then prompts for a title and creates the note there. The
 last folder used is offered first, so repeated meeting/seminar notes are two
 `<cr>` presses. Notes are still slugged by title (`note_id_func = title_id`).

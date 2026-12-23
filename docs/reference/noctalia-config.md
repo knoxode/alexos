@@ -1,6 +1,6 @@
 # Noctalia Config Reference
 
-**Source of truth**: `modules/home/noctalia/main.nix`
+**Source of truth**: `modules/desktop/noctalia/main.nix`
 
 **Snapshot**: full settings dump, updated manually — for lookup, not daily use.
 

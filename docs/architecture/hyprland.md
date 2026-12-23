@@ -198,7 +198,7 @@ no size cap: a debug level left on for a whole day is not limited.
 
 ### The `aos hypr` commands
 
-`aos` is the alexos command (`modules/core/aos.nix`). A module registers
+`aos` is the alexos command (`modules/base/aos.nix`). A module registers
 itself with `alexos.aos.commands.<name>`, and `aos <name> ...` runs it, so the
 Hyprland module's commands are `aos hypr <command>`:
 
@@ -269,7 +269,7 @@ last ones only), and a spec can have a `validate` function: a bad value is then
 refused to the caller before anything runs, instead of being logged inside. The old
 `OnBatteryHook()`/`OnACHook()` globals are kept as thin callers of the same entry
 point for hook configs not yet switched over; delete them (and their two lines
-in `modules/home/nvf/vim/languages.nix`) once the rebuilt Noctalia config is
+in `modules/editor/nvf/vim/languages.nix`) once the rebuilt Noctalia config is
 live.
 
 ### Pausing the automation
@@ -432,7 +432,7 @@ which workspaces a monitor owns and what gets saved are decided by the command
 and the Lua config, so the panel and the command line cannot disagree.
 
 - **Open it** with `SUPER + M` (`noctalia msg panel-toggle alexos/hypr-layout:layout`).
-- **Installed** declaratively: `modules/home/noctalia/main.nix` has a `path`
+- **Installed** declaratively: `modules/desktop/noctalia/main.nix` has a `path`
   plugin source (`alexos`, the plugins directory as copied into the store, which
   Noctalia treats as read-only) and `alexos/hypr-layout` in `plugins.enabled`. A
   rebuild installs it; nothing is clicked.

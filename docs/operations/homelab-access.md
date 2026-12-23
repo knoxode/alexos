@@ -1,6 +1,6 @@
 # Homelab access
 
-`modules/core/homelab.nix` and `modules/home/homelab.nix` give every alexos host
+`modules/homelab/system.nix` and `modules/homelab/home.nix` give every alexos host
 the same declared path to the homelab:
 
 - per-host SSH key, authorised on `prox`, `ag` and `plex`;

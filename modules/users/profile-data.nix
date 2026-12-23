@@ -1,5 +1,5 @@
 {
-  flake.modules.homeManager."userData" = {lib, ...}: {
+  flake.modules.homeManager."profile-data" = {lib, ...}: {
     options.alexos.user = {
       profilePicture = lib.mkOption {
         type = lib.types.enum ["jpg" "png"];

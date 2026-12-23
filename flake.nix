@@ -64,7 +64,7 @@
     # Nix sandbox (nvf-compile-spellfiles exits 1). The rev below is the
     # last nixpkgs lock whose neovim is 0.12. Revert when nvf or nixpkgs fix
     # that build; then delete this input and `vim.package` in
-    # modules/home/nvf/entry.nix.
+    # modules/editor/nvf/entry.nix.
     nixpkgs-neovim.url = "github:NixOS/nixpkgs/f13cc2263db2091fb4650f8029eb334455cbde33";
     # Dashlane CLI release (not in nixpkgs); bump with scripts/bump-dcli.sh.
     # Held at 6.2642.0: 6.2649.1 crashes at startup.

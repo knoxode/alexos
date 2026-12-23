@@ -22,7 +22,7 @@
               description = ''
                 Install `aos hypr`: commands for reading the operation log, choosing
                 what the config logs, and explaining a plan. Registered with `aos`
-                (modules/core/aos.nix).
+                (modules/base/aos.nix).
               '';
             };
             dev.users = lib.mkOption {

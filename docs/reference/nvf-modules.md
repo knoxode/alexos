@@ -1,6 +1,6 @@
 # nvf Modules Enabled
 
-**Source of truth**: `modules/home/nvf/vim/*.nix`
+**Source of truth**: `modules/editor/nvf/vim/*.nix`
 
 **Snapshot**: module list, updated manually — for lookup, not daily use.
 

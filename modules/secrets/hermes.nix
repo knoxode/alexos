@@ -4,7 +4,7 @@
     flakeRoot,
     ...
   }: {
-    # Consumed by the Home Manager hermes module (modules/home/hermes.nix), whose
+    # Consumed by the Home Manager hermes module (modules/home/hermes/hermes.nix), whose
     # activation runs as shaiikura, so the secrets must be readable by that user.
     sops.secrets."hermes/auth.json" = {
       sopsFile = flakeRoot + /secrets/hermes.yaml;

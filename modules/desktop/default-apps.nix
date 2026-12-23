@@ -1,5 +1,5 @@
 {
-  flake.modules.homeManager."defaultApps" = {
+  flake.modules.homeManager."default-apps" = {
     # Ghostty ships no MimeType declarations, so it never shows up in file
     # manager "Open With" lists. This entry fills that gap: text files open in
     # Neovim inside Ghostty, replacing the kitty-open.desktop defaults.

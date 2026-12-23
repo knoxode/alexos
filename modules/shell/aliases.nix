@@ -1,5 +1,5 @@
 {
-  flake.modules.homeManager."shellAliases" = {
+  flake.modules.homeManager."shell-aliases" = {
     host,
     lib,
     ...
@@ -89,7 +89,7 @@
       default = shellAliases;
       description = ''
         Defines a set of Aliases that can be used across all shells.
-        default is my list in "modules/home/shellAliases.nix"
+        default is my list in "modules/shell/aliases.nix"
         If null, combining this with other options will be a no-op.
       '';
     };

@@ -11,7 +11,7 @@
     host = config.alexos.hyprland;
     tools = import ./_tools.nix {inherit pkgs;};
 
-    # Hyprland itself is installed by programs.hyprland (modules/core/programs.nix).
+    # Hyprland itself is installed by programs.hyprland (modules/base/programs.nix).
     # This module only places its configuration: every user gets the Lua files
     # from ./lua plus the generated host data, through Hjem.
     luaDir = ./lua;
@@ -93,7 +93,7 @@
       end
     '';
 
-    # Listed explicitly, as modules/core/user.nix does: Hjem contributes to
+    # Listed explicitly, as modules/users/accounts.nix does: Hjem contributes to
     # users.users, so deriving this from it would recurse.
     users = [username "kuchikopi"];
   in {

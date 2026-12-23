@@ -78,5 +78,5 @@ a PR, and let the build gate verify it.
 ## Secrets
 
 Managed with sops-nix (`secrets/secrets.yaml`, age key at
-`~/.config/sops/age/keys.txt`). Declared in `modules/core/sops.nix`,
+`~/.config/sops/age/keys.txt`). Declared in `modules/secrets.nix`,
 materialized at `/run/secrets/<name>`.

@@ -50,7 +50,7 @@ firefox.url = "github:nix-community/flake-firefox-nightly/7a44b6c";  # temporari
 ```
  
 **For nixpkgs HEAD failures:** Add a temporary overlay in
-`modules/core/system.nix` (vendor the package under `packages/` if
+`modules/base/system.nix` (vendor the package under `packages/` if
 needed):
 
 ```nix

@@ -23,7 +23,7 @@ name: CI — Evaluate & Build Hosts
 #
 # Required checks: `Evaluate gate` for config changes and merges; `Build gate`
 # only when `flake.lock` changes (it is green when builds are skipped). Keep
-# the job names stable: the docs and modules/core/auto-update.sh refer to
+# the job names stable: the docs and modules/base/auto-update.sh refer to
 # these gate names.
 
 on:
@@ -466,7 +466,7 @@ jobs:
               md += `**Upstream nixpkgs range:** [${oldRev.slice(0,8)}...${newRev.slice(0,8)}](https://github.com/NixOS/nixpkgs/compare/${oldRev}...${newRev})\n\n`;
             }
             
-            md += `**Suggested fix:** Add a temporary overlay in \`modules/core/system.nix\` (vendor the package under \`packages/\` if needed), or pin the offending input in \`flake.nix\`.\n`;
+            md += `**Suggested fix:** Add a temporary overlay in \`modules/base/system.nix\` (vendor the package under \`packages/\` if needed), or pin the offending input in \`flake.nix\`.\n`;
             md += `Record the pin in \`pins.toml\` (reason, revert_when) next to the rev in \`flake.nix\`; Commit with message: \`pin: <pkg> — Revert when nixpkgs#<PR> lands\`\n`;
             
             // PR comments cap at 64 KiB; truncate defensively.

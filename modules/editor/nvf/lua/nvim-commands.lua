@@ -1,4 +1,4 @@
---- User commands backing the keymaps in modules/home/nvf/vim/*.nix.
+--- User commands backing the keymaps in modules/editor/nvf/vim/*.nix.
 ---
 --- Lua lives in files rather than inline strings in Nix so that
 --- lua-language-server can lint and complete it.

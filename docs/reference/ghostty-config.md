@@ -1,6 +1,6 @@
 # Ghostty Config Reference
 
-**Source of truth**: `modules/home/ghostty.nix`
+**Source of truth**: `modules/desktop/ghostty/ghostty.nix`
 
 **Snapshot**: full settings dump, updated manually — for lookup, not daily use.
 

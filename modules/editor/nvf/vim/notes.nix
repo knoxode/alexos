@@ -32,7 +32,7 @@
                 # Readable title-based filenames instead of the default zettel IDs
                 # (e.g. 1770032067-USPT.md). This is a reference to an
                 # obsidian.nvim function, not inline logic: setupOpts only accepts
-                # a Lua value here, so it cannot live in modules/home/nvf/lua.
+                # a Lua value here, so it cannot live in modules/editor/nvf/lua.
                 note_id_func = lib.generators.mkLuaInline ''require("obsidian.builtin").title_id'';
 
                 daily_notes = {

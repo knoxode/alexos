@@ -101,9 +101,9 @@
                   workspace.library = [
                     "${pkgs.hyprland}/share/hypr/stubs"
                     "${repoRoot}/modules/hyprland/lua"
-                    # Neovim `vim.*` API stubs, for the Lua in modules/home/nvf/lua.
+                    # Neovim `vim.*` API stubs, for the Lua in modules/editor/nvf/lua.
                     "${pkgs.neovim-unwrapped}/share/nvim/runtime/lua"
-                    "${repoRoot}/modules/home/nvf/lua"
+                    "${repoRoot}/modules/editor/nvf/lua"
                   ];
                   diagnostics = {
                     globals = [

@@ -1,7 +1,7 @@
 # Neovim Lua
 
 Lua for the Neovim configuration lives here as real `.lua` files, not as inline
-strings inside `modules/home/nvf/vim/*.nix`. Inline Lua is invisible to
+strings inside `modules/editor/nvf/vim/*.nix`. Inline Lua is invisible to
 lua-language-server, so it never gets linted or completed.
 
 Files in this directory are sourced with

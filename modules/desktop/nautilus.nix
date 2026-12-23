@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."nautilus-related" = {
+  flake.modules.nixos."nautilus" = {
     pkgs,
     lib,
     ...

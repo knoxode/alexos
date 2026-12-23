@@ -40,7 +40,7 @@ check_shellcheck() {
 }
 
 check_wifi_test() {
-  bash modules/core/wifi-powersave.test.sh
+  bash modules/network/wifi-powersave.test.sh
 }
 
 check_deadnix() {

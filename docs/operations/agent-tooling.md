@@ -1,6 +1,6 @@
 # Agent tooling
 
-OpenCode is installed by `modules/home/opencode`. MCP servers are **not**
+OpenCode is installed by `modules/editor/opencode`. MCP servers are **not**
 registered globally. Each repository declares the servers it needs in its own
 `.opencode/opencode.json`, so a project that does not need a server never pays
 for its tool definitions.

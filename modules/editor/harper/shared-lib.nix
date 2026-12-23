@@ -1,5 +1,5 @@
 {
-  flake.modules.homeManager."harperSharedLib" = {
+  flake.modules.homeManager."harper-shared-lib" = {
     pkgs,
     lib,
     ...

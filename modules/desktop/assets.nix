@@ -1,5 +1,5 @@
 {
-  flake.modules.homeManager."desktop_assets" = {
+  flake.modules.homeManager."desktop-assets" = {
     config,
     pkgs,
     ...

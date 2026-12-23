@@ -1,6 +1,6 @@
 # Yazi Keybindings
 
-**Source**: `modules/home/yazi/_keymap.nix`
+**Source**: `modules/shell/yazi/_keymap.nix`
 
 ---
 

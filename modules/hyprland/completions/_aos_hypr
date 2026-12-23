@@ -1,5 +1,5 @@
 #autoload
-# Completion for `aos hypr`, delegated from `aos` (see modules/core/aos.nix).
+# Completion for `aos hypr`, delegated from `aos` (see modules/base/aos.nix).
 # The words array arrives rewritten: words[1] is "aos-hypr", words[2] the command.
 
 _aos_hypr_state() {
