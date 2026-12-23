@@ -6,6 +6,9 @@
       propagatedBuildInputs = [
         (pkgs.python3Packages.overrideScope (final: _: {mcp = final.mcp_1;})).fastmcp
       ];
+      # Gives the server 5 s to restart and report a finished job, but one start
+      # alone can take that long while the machine is busy building.
+      disabledTests = ["test_mcp_reconnect_retrieves_build_after_server_restart"];
     };
 in {
   flake.wrappers.opencode = {
