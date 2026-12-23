@@ -1,20 +1,9 @@
-# The lock screen: one layout, repeated on every monitor.
+# The lock screen: one layout, for whichever screens are connected.
 #
-# Noctalia has no "all monitors" setting: each widget names one output and gives the
-# position of its centre in that monitor's pixels. So the layout is written once, for
-# a screen 1440 pixels high, and scaled to each monitor listed here.
-{lib, ...}: let
-  monitors = {
-    HDMI-A-1 = {
-      width = 3440;
-      height = 1440;
-    };
-    eDP-1 = {
-      width = 1920;
-      height = 1080;
-    };
-  };
-
+# Noctalia has no "all monitors" setting: each widget names one output and gives its
+# position in that monitor's pixels. So the layout is written once here, for a screen
+# 2560x1440, and plugins/lockscreen/layout.luau places a copy on every connected screen.
+let
   text = format: color: font_family: {
     inherit format color font_family;
     background = false;
@@ -91,25 +80,6 @@
       settings.background = false;
     };
   };
-
-  place = output: screen: name: widget: let
-    scale = screen.height / 1440.0;
-  in
-    lib.nameValuePair "${name}@${output}" {
-      inherit output;
-      inherit (widget) type settings;
-      cx =
-        if widget ? left
-        then widget.left * scale
-        else screen.width - widget.right * scale;
-      cy = widget.y * scale;
-      box_width = widget.width * scale;
-      box_height = widget.height * scale;
-      # Without these, Noctalia adds them itself by saving the whole layout to
-      # settings.toml, which then hides every later change made here.
-      placement_width = screen.width;
-      placement_height = screen.height;
-    };
 in {
   flake.wrappers.noctalia.settings = {
     lockscreen = {
@@ -117,7 +87,7 @@ in {
       tint_intensity = 0.45;
       transition = ["fade"];
     };
-    # Our own widgets, clock and record.
+    # Our own widgets, clock and record, and the placement of all of them.
     plugins = {
       enabled = ["alexos/lockscreen"];
       source = [
@@ -128,10 +98,6 @@ in {
         }
       ];
     };
-    lockscreen_widgets = {
-      enabled = true;
-      grid.cell_size = 64;
-      widget = lib.concatMapAttrs (output: screen: lib.mapAttrs' (place output screen) widgets) monitors;
-    };
+    plugin_settings."alexos/lockscreen".layout = builtins.toJSON widgets;
   };
 }
