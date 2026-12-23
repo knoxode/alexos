@@ -1,7 +1,7 @@
 # Stylix colours the programs below only through Home Manager. Its templates and
 # colour choices are plain functions, so this applies them to the NixOS options.
 {
-  flake.modules.nixos."stylix" = {
+  flake.modules.nixos.stylix = {
     config,
     inputs,
     lib,

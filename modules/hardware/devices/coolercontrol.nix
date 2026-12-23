@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."coolercontrol" = {
+  flake.modules.nixos.coolercontrol = {
     lib,
     pkgs,
     ...

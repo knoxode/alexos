@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."power-settings" = {
+  flake.modules.nixos.power-settings = {
     config,
     lib,
     ...

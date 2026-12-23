@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."default-apps" = {pkgs, ...}: {
+  flake.modules.nixos.default-apps = {pkgs, ...}: {
     # Ghostty ships no MimeType declarations, so it never shows up in file
     # manager "Open With" lists. This entry fills that gap: text files open in
     # Neovim inside Ghostty, replacing the kitty-open.desktop defaults.

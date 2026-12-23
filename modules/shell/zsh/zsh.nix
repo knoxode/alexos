@@ -1,7 +1,7 @@
 # The shell of every account and root, with its prompt, completion and tools.
 # There are no per-user rc files; a hand-written ~/.zshrc is still read, last.
 {
-  flake.modules.nixos."zsh" = {
+  flake.modules.nixos.zsh = {
     config,
     lib,
     pkgs,

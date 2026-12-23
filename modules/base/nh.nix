@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."nh" = {
+  flake.modules.nixos.nh = {
     config,
     lib,
     pkgs,

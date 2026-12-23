@@ -1,7 +1,7 @@
 # Settings dump exported from Noctalia. The runtime source of truth is this
 # attrset; docs/reference/noctalia-config.md is a manual snapshot.
 {
-  flake.modules.nixos."noctalia" = {
+  flake.modules.nixos.noctalia = {
     config,
     lib,
     pkgs,

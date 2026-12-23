@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."avahi" = {lib, ...}: {
+  flake.modules.nixos.avahi = {lib, ...}: {
     services.avahi = {
       enable = true;
       nssmdns4 = true;

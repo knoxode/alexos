@@ -1,7 +1,7 @@
 # The owner's way in to the homelab: SSH hosts, secrets where `hl` looks for
 # them, and two commands that read a token per call. Other accounts get none.
 {
-  flake.modules.nixos."homelab" = {
+  flake.modules.nixos.homelab = {
     config,
     host,
     lib,

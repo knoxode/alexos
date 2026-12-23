@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."nvidia-oc" = {pkgs, ...}: {
+  flake.modules.nixos.nvidia-oc = {pkgs, ...}: {
     environment.systemPackages = [pkgs.nvidia_oc];
 
     systemd.services.nvidia_oc = {

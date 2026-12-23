@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."system" = {
+  flake.modules.nixos.system = {
     config,
     host,
     lib,

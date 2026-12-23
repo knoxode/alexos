@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."shell-aliases" = {
+  flake.modules.nixos.shell-aliases = {
     config,
     host,
     ...

@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."tmux" = {pkgs, ...}: {
+  flake.modules.nixos.tmux = {pkgs, ...}: {
     programs.tmux = {
       enable = true;
       keyMode = "vi";

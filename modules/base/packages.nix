@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."packages" = {
+  flake.modules.nixos.packages = {
     lib,
     pkgs,
     inputs,

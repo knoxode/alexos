@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."sops" = {
+  flake.modules.nixos.sops = {
     config,
     flakeRoot,
     ...

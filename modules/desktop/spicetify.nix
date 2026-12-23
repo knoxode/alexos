@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."spicetify" = {
+  flake.modules.nixos.spicetify = {
     lib,
     pkgs,
     inputs,

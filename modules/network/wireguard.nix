@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."wireguard" = {
+  flake.modules.nixos.wireguard = {
     host,
     lib,
     config,

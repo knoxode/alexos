@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."harper-shared-lib" = {
+  flake.modules.nixos.harper-shared-lib = {
     pkgs,
     lib,
     ...

@@ -5,7 +5,7 @@
 # - After every bootloader install it signs the copied BORE kernels. It does
 #   nothing until `alexos-secure-boot enroll` has created the host's own keys.
 {
-  flake.modules.nixos."secure-boot" = {
+  flake.modules.nixos.secure-boot = {
     lib,
     pkgs,
     ...

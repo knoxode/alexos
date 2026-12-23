@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."nvf" = {
+  flake.modules.nixos.nvf = {
     lib,
     pkgs,
     config,

@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."btop" = {
+  flake.modules.nixos.btop = {
     lib,
     pkgs,
     ...

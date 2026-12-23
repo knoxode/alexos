@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."nvf" = {pkgs, ...}: {
+  flake.modules.nixos.nvf = {pkgs, ...}: {
     programs.nvf.settings.vim = {
       # deadnix/statix are wired into nvim-lint by nvf, which only publishes
       # diagnostics and cannot offer code actions. Make the binaries available on

@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."nvf" = {lib, ...}: {
+  flake.modules.nixos.nvf = {lib, ...}: {
     config.programs.nvf.settings.vim.notes = {
       neorg.enable = false;
       orgmode.enable = false;

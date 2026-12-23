@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."host-reuby" = {lib, ...}: {
+  flake.modules.nixos.host-reuby = {lib, ...}: {
     boot = {
       initrd = {
         availableKernelModules = [

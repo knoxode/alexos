@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."stylix" = {
+  flake.modules.nixos.stylix = {
     inputs,
     pkgs,
     ...

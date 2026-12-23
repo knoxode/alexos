@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."yazi" = {
+  flake.modules.nixos.yazi = {
     lib,
     options,
     pkgs,

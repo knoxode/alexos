@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."hyprland" = {
+  flake.modules.nixos.hyprland = {
     config,
     lib,
     ...

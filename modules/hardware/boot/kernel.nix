@@ -5,7 +5,7 @@
 # - lz4 initrd compression: decompresses about twice as fast as zstd. The
 #   archive grows about 30% but only lives briefly in RAM.
 {
-  flake.modules.nixos."kernel" = {
+  flake.modules.nixos.kernel = {
     lib,
     pkgs,
     ...

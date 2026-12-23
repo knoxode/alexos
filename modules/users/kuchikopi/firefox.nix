@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."user-kuchikopi" = {pkgs, ...}: {
+  flake.modules.nixos.user-kuchikopi = {pkgs, ...}: {
     alexos.users.kuchikopi.firefox = {
       enable = true;
       profiles.kuchikopi = {

@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."nvf" = {
+  flake.modules.nixos.nvf = {
     inputs,
     lib,
     options,

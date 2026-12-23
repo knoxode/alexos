@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."razer" = {
+  flake.modules.nixos.razer = {
     config,
     pkgs,
     ...

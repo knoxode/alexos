@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."user-shaiikura" = {lib, ...}: {
+  flake.modules.nixos.user-shaiikura = {lib, ...}: {
     alexos.users.shaiikura.firefox = {
       enable = true;
       # The main profile is named after the account.

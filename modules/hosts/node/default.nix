@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."host-node" = {inputs, ...}: {
+  flake.modules.nixos.host-node = {inputs, ...}: {
     imports = with inputs.self.modules.nixos; [
       desktop
       coolercontrol

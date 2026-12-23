@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."ghostty" = {
+  flake.modules.nixos.ghostty = {
     lib,
     pkgs,
     ...

@@ -1,7 +1,7 @@
 let
   keys = import ../_keys.nix;
 in {
-  flake.modules.nixos."user-shaiikura" = {
+  flake.modules.nixos.user-shaiikura = {
     alexos.users.shaiikura = {
       owner = true;
       description = "Alex Ryder";

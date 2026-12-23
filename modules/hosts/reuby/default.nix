@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."host-reuby" = {inputs, ...}: {
+  flake.modules.nixos.host-reuby = {inputs, ...}: {
     imports = with inputs.self.modules.nixos; [
       desktop
       gpu-intel

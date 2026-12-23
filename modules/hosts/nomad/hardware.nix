@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."host-nomad" = {
+  flake.modules.nixos.host-nomad = {
     boot = {
       initrd = {
         availableKernelModules = ["xhci_pci" "ahci" "nvme" "usbhid" "usb_storage" "sd_mod"];

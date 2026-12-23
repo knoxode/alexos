@@ -2,7 +2,7 @@
 # sets only through Home Manager. System-wide, so every account and root get
 # them; only what a toolkit reads from the home directory alone is linked there.
 {
-  flake.modules.nixos."stylix" = {
+  flake.modules.nixos.stylix = {
     config,
     inputs,
     lib,

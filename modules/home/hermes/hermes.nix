@@ -5,7 +5,7 @@
 # takes upstream's shared options and state script, and runs them the way its
 # Home Manager module did.
 {
-  flake.modules.nixos."hermes" = {
+  flake.modules.nixos.hermes = {
     config,
     inputs,
     lib,
