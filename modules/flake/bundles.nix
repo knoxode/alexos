@@ -53,7 +53,7 @@
     desktop = [
       "hyprland"
       "nautilus"
-      "noctalia-greeter"
+      "noctalia"
       "secret-service"
       "spicetify"
       "stylix"
@@ -80,7 +80,6 @@
       "desktop-assets"
       "ghostty"
       "grim"
-      "noctalia"
     ];
   };
 
