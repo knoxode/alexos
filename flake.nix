@@ -39,6 +39,11 @@
     # current alexos nixpkgs marks fastmcp-slim broken.
     nix-agent.url = "github:JEFF7712/nix-agent";
     import-tree.url = "github:denful/import-tree";
+    # Programs with their config built in; see docs/architecture/wrappers.md.
+    nix-wrapper-modules = {
+      url = "github:nix-community/nix-wrapper-modules";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     flake-parts = {
       url = "github:hercules-ci/flake-parts";
       inputs.nixpkgs-lib.follows = "nixpkgs";

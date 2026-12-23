@@ -44,7 +44,6 @@
       fastfetch
       (pkgs.callPackage ../../packages/fiji.nix {})
       gh
-      ghostty
       gimp3
       git
       grim

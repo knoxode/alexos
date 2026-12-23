@@ -76,6 +76,7 @@
 ## Verification
 
 ```bash
-# Noctalia config is in TOML at ~/.config/noctalia/config.toml
+# The config is built into the package
+noctalia config export
 # Or check via noctalia settings (SUPER+Z)
 ```

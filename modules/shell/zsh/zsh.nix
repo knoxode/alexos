@@ -1,65 +1,76 @@
 # The shell of every account and root, with its prompt, completion and tools.
-# There are no per-user rc files; a hand-written ~/.zshrc is still read, last.
+# Its config is built in: ~/.zshrc is not read.
 {
-  flake.modules.nixos.zsh = {
-    config,
-    lib,
+  config,
+  lib,
+  ...
+}: let
+  inherit (config.flake) wrappers;
+in {
+  flake.wrappers.zsh = {
     pkgs,
+    wlib,
     ...
   }: {
-    environment.etc."oh-my-posh.toml".source = ./oh-my-posh.toml;
-    environment.systemPackages = [pkgs.oh-my-posh];
+    imports = [wlib.wrapperModules.zsh];
+    hmSessionVariables = null;
+    # What completion and the shell functions call.
+    runtimePkgs = with pkgs; [fzf oh-my-posh zoxide];
 
-    programs = {
-      zsh = {
-        enable = true;
-        autosuggestions.enable = true;
-        syntaxHighlighting.enable = true;
-        histSize = 5000;
-        histFile = "$HOME/.local/share/zsh/history";
-        setOptions = [
-          "APPEND_HISTORY"
-          "HIST_FCNTL_LOCK"
-          "HIST_FIND_NO_DUPS"
-          "HIST_IGNORE_ALL_DUPS"
-          "HIST_IGNORE_DUPS"
-          "HIST_IGNORE_SPACE"
-          "HIST_SAVE_NO_DUPS"
-          "SHARE_HISTORY"
-        ];
-        # Emacs keys, although EDITOR is a vi, which zsh would take as a wish for
-        # vi keys. Before /etc/zshrc, whose key bindings go to the active keymap.
-        shellInit = ''
-          if [[ -o interactive ]]; then bindkey -e; fi
-        '';
-        # First, because fzf and autosuggestions wrap the widgets fzf-tab
-        # installs.
-        interactiveShellInit = lib.mkBefore ''
-          [[ -d ''${HISTFILE:h} ]] || mkdir -p "''${HISTFILE:h}"
+    zshrc.content = ''
+      # Emacs keys, although EDITOR is a vi, which zsh would take as a wish for
+      # vi keys. First, because the key bindings below go to the active keymap.
+      bindkey -e
+      source ${pkgs.path + "/nixos/modules/programs/zsh/zinputrc"}
 
-          # Without a ~/.zshrc, zsh would greet each new shell with its setup
-          # wizard.
-          zsh-newuser-install() { :; }
+      setopt APPEND_HISTORY HIST_FCNTL_LOCK HIST_FIND_NO_DUPS HIST_IGNORE_ALL_DUPS \
+        HIST_IGNORE_DUPS HIST_IGNORE_SPACE HIST_SAVE_NO_DUPS SHARE_HISTORY
+      SAVEHIST=5000
+      HISTSIZE=5000
+      HISTFILE=$HOME/.local/share/zsh/history
+      [[ -d ''${HISTFILE:h} ]] || mkdir -p "''${HISTFILE:h}"
 
-          zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
-          zstyle ':completion:*' list-colors "$${s(.:.)LS_COLORS}"
-          zstyle ':completion:*' menu no
-          zstyle ':fzf-tab:complete:cd:*' fzf-preview 'ls --color $realpath'
-          zstyle ':fzf-tab:complete:__zoxide_z:*' fzf-preview 'ls --color $realpath'
-          source ${pkgs.zsh-fzf-tab}/share/fzf-tab/fzf-tab.plugin.zsh
-        '';
-        promptInit = ''
-          eval "$(${lib.getExe pkgs.oh-my-posh} init zsh --config ${config.environment.etc."oh-my-posh.toml".source})"
-        '';
-      };
-      fzf = {
-        keybindings = true;
-        fuzzyCompletion = true;
-      };
-      zoxide = {
-        enable = true;
-        flags = ["--cmd cd"];
-      };
+      # Not in ZDOTDIR, which is in the store.
+      ZSH_COMPDUMP="''${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump-$ZSH_VERSION"
+      [[ -d ''${ZSH_COMPDUMP:h} ]] || mkdir -p "''${ZSH_COMPDUMP:h}"
+      autoload -U compinit && compinit -d "$ZSH_COMPDUMP"
+
+      eval "$(${pkgs.coreutils}/bin/dircolors -b)"
+      zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
+      zstyle ':completion:*' list-colors "''${(s.:.)LS_COLORS}"
+      zstyle ':completion:*' menu no
+      zstyle ':fzf-tab:complete:cd:*' fzf-preview 'ls --color $realpath'
+      zstyle ':fzf-tab:complete:__zoxide_z:*' fzf-preview 'ls --color $realpath'
+
+      # fzf-tab first: autosuggestions and fzf wrap the widgets it installs.
+      source ${pkgs.zsh-fzf-tab}/share/fzf-tab/fzf-tab.plugin.zsh
+      source ${pkgs.zsh-autosuggestions}/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+      source ${pkgs.fzf}/share/fzf/completion.zsh
+      source ${pkgs.fzf}/share/fzf/key-bindings.zsh
+      source ${pkgs.zsh-syntax-highlighting}/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+      eval "$(zoxide init zsh --cmd cd)"
+
+      # Not where the prompt cannot be drawn, such as TRAMP.
+      if [[ $TERM != dumb ]]; then
+        eval "$(oh-my-posh init zsh --config ${./oh-my-posh.toml})"
+      fi
+    '';
+  };
+
+  flake.modules.nixos.zsh = {config, ...}: {
+    imports = [wrappers.zsh.install];
+
+    # Over the plain zsh of programs.zsh: /run/current-system/sw/bin/zsh is the
+    # accounts' login shell.
+    environment.systemPackages = [(lib.hiPrio config.wrappers.zsh.wrapper)];
+
+    # /etc/zshrc comes before the wrapper's own and only has what other modules
+    # add, such as the aliases and direnv.
+    programs.zsh = {
+      enable = true;
+      enableGlobalCompInit = false;
+      enableLsColors = false;
+      promptInit = "";
     };
   };
 }

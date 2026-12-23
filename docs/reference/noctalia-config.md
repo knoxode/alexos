@@ -192,4 +192,4 @@ system.monitor = {
 ## Upstream Reference
 
 - Noctalia config docs: Check `noctalia --help` or GitHub repo
-- Config file: `~/.config/noctalia/config.toml` (generated from Nix)
+- Config file: built into the package; print it with `noctalia config export`

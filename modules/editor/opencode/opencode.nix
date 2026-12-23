@@ -1,25 +1,17 @@
-{
-  flake.modules.nixos.opencode = {
-    inputs,
-    lib,
+{inputs, ...}: let
+  nixAgentFor = pkgs: inputs.nix-agent.packages.${pkgs.stdenv.hostPlatform.system}.default;
+in {
+  flake.wrappers.opencode = {
     pkgs,
+    wlib,
     ...
-  }: let
-    nixAgent = inputs.nix-agent.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  }: {
+    imports = [wlib.wrapperModules.opencode];
 
     # Keep only the CLI/agent binaries on the wrapped PATH. MCP servers are
     # registered per project (`.opencode/opencode.json`) so projects that do
     # not need them never pay their tool-definition context.
-    opencode = pkgs.symlinkJoin {
-      name = "opencode-wrapped-${lib.getVersion pkgs.opencode}";
-      paths = [pkgs.opencode];
-      preferLocalBuild = true;
-      nativeBuildInputs = [pkgs.makeWrapper];
-      postBuild = ''
-        wrapProgram $out/bin/opencode \
-          --suffix PATH : ${lib.makeBinPath [pkgs.gh pkgs.mcp-nixos nixAgent]}
-      '';
-    };
+    runtimePkgs = [pkgs.gh pkgs.mcp-nixos (nixAgentFor pkgs)];
 
     settings = {
       "$schema" = "https://opencode.ai/config.json";
@@ -108,19 +100,23 @@
       #
       # This repository's own set is in `.opencode/opencode.json`.
     };
-  in {
+  };
+
+  flake.modules.nixos.opencode = {
+    lib,
+    pkgs,
+    ...
+  }: {
     options.alexos.users = lib.mkOption {
       type = lib.types.attrsOf (lib.types.submodule ({config, ...}: {
-        options.opencode.enable = lib.mkEnableOption "OpenCode for this account";
-
-        config = lib.mkIf config.opencode.enable {
+        config = lib.mkIf config.wrappers.opencode.enable {
           # The NixOS MCP helper is also useful outside OpenCode.
-          packages = [opencode nixAgent];
+          packages = [(nixAgentFor pkgs)];
 
+          # Shared instructions and agents for every host, which OpenCode only
+          # reads from the home directory. Project AGENTS.md files still apply on
+          # top of this.
           files = {
-            ".config/opencode/opencode.json" = (pkgs.formats.json {}).generate "opencode.json" settings;
-            # Shared instructions and agents for every host. Project AGENTS.md
-            # files still apply on top of this.
             ".config/opencode/AGENTS.md" = ./AGENTS.md;
             ".config/opencode/agents/reviewer.md" = ./agents/reviewer.md;
           };

@@ -1,6 +1,12 @@
-{
+{inputs, ...}: {
+  # The owner's Neovim as `nix run .#neovim`. nvf is a wrapper of its own, but its
+  # settings are part of a host.
+  perSystem.packages.neovim = let
+    inherit (inputs.self.nixosConfigurations.reuby.config) alexos;
+  in
+    alexos.users.${alexos.owner}.neovim.vim.build.finalPackage;
+
   flake.modules.nixos.nvf = {
-    inputs,
     lib,
     options,
     pkgs,

@@ -38,8 +38,8 @@ because it is small.
 - **Root:** `flake.nix`, `flake.lock`
 
 Every `.nix` under `modules/` is a flake-parts module loaded by import-tree and
-defines `flake.modules.nixos.<feature>`. Everything is a NixOS module; there is no
-Home Manager. Features are listed in bundles (`modules/flake/bundles.nix`), and
+defines `flake.modules.nixos.<feature>`, `flake.wrappers.<program>`, or both.
+There is no Home Manager. Features are listed in bundles (`modules/flake/bundles.nix`), and
 hosts are composed in `modules/flake/hosts.nix` (the bundles plus `host-<name>`).
 Files that must not be loaded as modules (plain data, `callPackage` files) are
 `_`-prefixed or live in `packages/`.
@@ -51,10 +51,12 @@ Accounts are `alexos.users.<name>`, each defined in `modules/users/<name>/` as
 the one with `owner = true`. Do not hard-code user names: use `config.alexos.owner`.
 
 Shared or per account:
-- `environment.*` and `programs.*` apply to every account and root (the shells, tmux, themes).
+- `environment.*`, `programs.*` and `wrappers.*` apply to every account and root (the shells, tmux, themes).
 - `alexos.users.<name>.*` applies to one: `packages`, `files` (links in the home,
-  `modules/users/files.nix`), `neovim`, `firefox`, and `btop`, `fastfetch`, `opencode`,
-  `yazi` with an `enable` each, set in `modules/users/<name>/features.nix`.
+  `modules/users/files.nix`), `neovim`, `firefox`, and `wrappers.<program>` with an
+  `enable` and the program's settings, set in `modules/users/<name>/features.nix`.
+- A program's config goes in `flake.wrappers.<program>`, not in the home
+  (`docs/architecture/wrappers.md`). Hyprland is the exception: it reloads live.
 - A module gives every account something by extending the `alexos.users` submodule
   (see `modules/desktop/grim/grim.nix`), and only the owner with `lib.mkIf config.owner` in it.
 
@@ -138,6 +140,7 @@ See `docs/` for details:
 | Keybindings (all layers) | `docs/keybindings/README.md` |
 | Cross-layer conflicts | `docs/keybindings/conflicts.md` |
 | Hyprland architecture | `docs/architecture/hyprland.md` |
+| Wrapped programs | `docs/architecture/wrappers.md` |
 | Troubleshooting builds | `docs/operations/troubleshooting.md` |
 | Secrets management | `docs/operations/secrets.md` |
 | Oxford University VPN | `docs/operations/oxford-vpn.md` |

@@ -1,15 +1,9 @@
 # Settings dump exported from Noctalia. The runtime source of truth is this
 # attrset; docs/reference/noctalia-config.md is a manual snapshot.
-{
-  flake.modules.nixos.noctalia = {
-    config,
-    lib,
-    pkgs,
-    ...
-  }: let
-    toml = pkgs.formats.toml {};
-    # Some paths are the account's own, so each account gets its own copy.
-    settingsFor = name: {
+{lib, ...}: {
+  flake.wrappers.noctalia = {wlib, ...}: {
+    imports = [wlib.wrapperModules.noctalia];
+    settings = {
       audio = {
         enable_overdrive = false;
         enable_sounds = false;
@@ -250,7 +244,6 @@
           "suspend" = {
             action = "suspend";
             command = "";
-            enabled = config.alexos.host.suspendOnIdle;
             resume_command = "";
             timeout = 600.0;
           };
@@ -461,7 +454,6 @@
       };
       shell = {
         app_icon_colorize = false;
-        avatar_path = "/home/${name}/.face";
         clipboard_auto_paste = "auto";
         clipboard_confirm_clear_history = true;
         clipboard_enabled = true;
@@ -629,7 +621,6 @@
         };
       };
       wallpaper = {
-        directory = "/home/${name}/Pictures/DesktopBackground";
         directory_dark = "";
         directory_light = "";
         edge_smoothness = 0.30000001192092896;
@@ -742,23 +733,40 @@
         };
       };
     };
+  };
+
+  flake.modules.nixos.noctalia = {
+    config,
+    pkgs,
+    ...
+  }: let
+    suspend = config.alexos.host.suspendOnIdle;
   in {
-    # Noctalia only reads its config from the home directory.
     options.alexos.users = lib.mkOption {
       type = lib.types.attrsOf (lib.types.submodule ({
         config,
         name,
         ...
-      }: {
-        config.files = {
-          ".config/noctalia/config.toml" = toml.generate "noctalia-config.toml" (settingsFor name);
-          ".cache/noctalia/wallpapers.json" = pkgs.writeText "wallpapers.json" (builtins.toJSON {
-            defaultWallpaper = "/home/${name}/Pictures/DesktopBackground/${config.wallpaper}";
+      }: let
+        wallpapers = "/home/${name}/Pictures/DesktopBackground";
+      in {
+        config = {
+          wrappers.noctalia = {
+            enable = lib.mkDefault true;
+            settings = {
+              idle.behavior.suspend.enabled = suspend;
+              shell.avatar_path = "/home/${name}/.face";
+              wallpaper.directory = wallpapers;
+            };
+          };
+          files.".cache/noctalia/wallpapers.json" = pkgs.writeText "wallpapers.json" (builtins.toJSON {
+            defaultWallpaper = "${wallpapers}/${config.wallpaper}";
           });
         };
       }));
     };
 
+    # The system-wide package is the plain one; an account's own comes first.
     config.programs.noctalia.enable = true;
   };
 }

@@ -17,8 +17,6 @@
       "bash"
       "bluetooth"
       "boot"
-      "btop"
-      "fastfetch"
       "gpu-symlink"
       "harper-shared-lib"
       "hermes"

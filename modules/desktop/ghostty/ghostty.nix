@@ -1,13 +1,23 @@
-{
-  flake.modules.nixos.ghostty = {
-    lib,
+{config, ...}: let
+  inherit (config.flake) wrappers;
+in {
+  flake.wrappers.ghostty = {
     pkgs,
+    wlib,
     ...
-  }: let
-    keyValue = pkgs.formats.keyValue {
-      listsAsDuplicateKeys = true;
-      mkKeyValue = lib.generators.mkKeyValueDefault {} " = ";
-    };
+  }: {
+    imports = [wlib.wrapperModules.ghostty];
+
+    # Its themes, plus the one Noctalia writes to ~/.config/ghostty/themes, which
+    # comes first. Without this one, Ghostty would report it missing until then.
+    env.GHOSTTY_RESOURCES_DIR = "${pkgs.symlinkJoin {
+      name = "ghostty-resources";
+      paths = [
+        pkgs.ghostty
+        (pkgs.writeTextDir "share/ghostty/themes/noctalia" (builtins.readFile ./ghostty-noctalia-theme))
+      ];
+    }}/share/ghostty";
+
     settings = {
       ####################################
       #             Theming              #
@@ -108,26 +118,32 @@
         "alt+shift+n=navigate_search:previous"
       ];
     };
+  };
+
+  # For every account.
+  flake.modules.nixos.ghostty = {
+    config,
+    lib,
+    pkgs,
+    ...
+  }: let
+    ghostty = config.wrappers.ghostty.wrapper;
   in {
-    # Ghostty only reads its config from the home directory.
+    imports = [wrappers.ghostty.install];
     options.alexos.users = lib.mkOption {
       type = lib.types.attrsOf (lib.types.submodule {
-        config.files.".config/ghostty/config" = keyValue.generate "ghostty-config" settings;
+        # Not read by the wrapped Ghostty. Noctalia only makes a running Ghostty
+        # take new colours when it finds this line here.
+        config.files.".config/ghostty/config" = pkgs.writeText "ghostty-config" "theme = noctalia\n";
       });
     };
 
     config = {
-      # Its D-Bus activated user service.
-      systemd.packages = [pkgs.ghostty];
-      services.dbus.packages = [pkgs.ghostty];
+      wrappers.ghostty.enable = true;
 
-      # Noctalia writes the "noctalia" theme once a session runs. Until then,
-      # Ghostty would report it missing.
-      system.userActivationScripts.ghosttyTheme = ''
-        if [ ! -e "$HOME/.config/ghostty/themes/noctalia" ]; then
-          ${pkgs.coreutils}/bin/install -Dm644 ${./ghostty-noctalia-theme} "$HOME/.config/ghostty/themes/noctalia"
-        fi
-      '';
+      # Its D-Bus activated user service.
+      systemd.packages = [ghostty];
+      services.dbus.packages = [ghostty];
 
       # Ghostty injects these itself, but not into a shell inside tmux.
       programs.zsh.interactiveShellInit = ''
