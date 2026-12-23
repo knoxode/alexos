@@ -30,7 +30,7 @@
     };
   };
 
-  flake.modules.nixos.noctalia = {
+  flake.modules.nixos.desktop = {
     config,
     pkgs,
     ...

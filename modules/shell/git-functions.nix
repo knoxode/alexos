@@ -32,5 +32,5 @@ in {
     zshrc.content = functions;
   };
 
-  flake.modules.nixos.bash.programs.bash.interactiveShellInit = functions;
+  flake.modules.nixos.common.programs.bash.interactiveShellInit = functions;
 }

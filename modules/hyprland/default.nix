@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.hyprland = {
+  flake.modules.nixos.desktop = {
     config,
     lib,
     pkgs,

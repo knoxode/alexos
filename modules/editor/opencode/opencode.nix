@@ -109,7 +109,7 @@ in {
     };
   };
 
-  flake.modules.nixos.opencode = {
+  flake.modules.nixos.common = {
     lib,
     pkgs,
     ...

@@ -1,7 +1,7 @@
 # In /etc rather than wrapped, so that every bash has it: root's, and the ones
 # `nix develop` and scripts start by path.
 {
-  flake.modules.nixos.bash = {
+  flake.modules.nixos.common = {
     lib,
     pkgs,
     ...

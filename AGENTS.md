@@ -38,9 +38,12 @@ because it is small.
 - **Root:** `flake.nix`, `flake.lock`
 
 Every `.nix` under `modules/` is a flake-parts module loaded by import-tree and
-defines `flake.modules.nixos.<feature>`, `flake.wrappers.<program>`, or both.
-There is no Home Manager. Features are listed in bundles (`modules/flake/bundles.nix`), and
-hosts are composed in `modules/flake/hosts.nix` (the bundles plus `host-<name>`).
+adds to `flake.modules.nixos.<bundle>`, `flake.wrappers.<program>`, or both.
+There is no Home Manager. `<bundle>` is `common` (every host), or `desktop` or
+`gaming` for the hosts that import it in `modules/hosts/<name>/default.nix`. What only
+some machines need gets a name of its own (`gpu-intel`, `razer`, `secure-boot`), which a
+host imports the same way. Any other name loads nowhere and nothing warns, so check the
+spelling. `modules/flake/hosts.nix` builds the hosts.
 Files that must not be loaded as modules (plain data, `callPackage` files) are
 `_`-prefixed or live in `packages/`.
 `modules/` is grouped by domain: `base`, `hardware` (`boot/`, `devices/`, `gpu/`), `network`, `desktop`,

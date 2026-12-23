@@ -72,7 +72,7 @@ in {
   };
 
   # For every account and root.
-  flake.modules.nixos.tmux = {config, ...}: {
+  flake.modules.nixos.common = {config, ...}: {
     imports = [wrappers.tmux.install];
     wrappers.tmux = {
       enable = true;

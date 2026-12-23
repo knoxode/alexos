@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.nvf = {pkgs, ...}: let
+  flake.modules.nixos.common = {pkgs, ...}: let
     r_nvim_pkg = pkgs.vimUtils.buildVimPlugin {
       name = "R-nvim";
       src = pkgs.fetchFromGitHub {
