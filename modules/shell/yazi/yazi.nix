@@ -13,6 +13,8 @@
       inherit (pkgs.yaziPlugins) lazygit full-border git smart-enter;
     };
     initLua = ./init.lua;
+    # What the plugins call.
+    runtimePkgs = [pkgs.git pkgs.lazygit];
   };
 
   # `y` starts yazi and leaves the shell in the directory it was closed in.

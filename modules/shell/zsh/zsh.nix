@@ -14,8 +14,8 @@ in {
   }: {
     imports = [wlib.wrapperModules.zsh];
     hmSessionVariables = null;
-    # What completion and the shell functions call.
-    runtimePkgs = with pkgs; [fzf oh-my-posh zoxide];
+    # What this config calls.
+    runtimePkgs = with pkgs; [coreutils direnv fzf oh-my-posh zoxide];
 
     zshrc.content = ''
       # Emacs keys, although EDITOR is a vi, which zsh would take as a wish for
@@ -49,6 +49,8 @@ in {
       source ${pkgs.fzf}/share/fzf/key-bindings.zsh
       source ${pkgs.zsh-syntax-highlighting}/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
       eval "$(zoxide init zsh --cmd cd)"
+      # The hosts already do this, with nix-direnv, in /etc/zshrc.
+      (( $+functions[_direnv_hook] )) || eval "$(direnv hook zsh)"
 
       # Not where the prompt cannot be drawn, such as TRAMP.
       if [[ $TERM != dumb ]]; then
