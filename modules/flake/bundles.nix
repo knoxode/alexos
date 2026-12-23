@@ -60,22 +60,19 @@
     ];
   };
 
-  # Home Manager features every account of a host gets, bundled the same way.
-  # A Home Manager feature with a NixOS feature of the same name (zsh, stylix,
-  # homelab) is brought in by that NixOS feature instead; user-* modules are
-  # picked per account.
+  # Home Manager features every account gets, bundled the same way. A feature
+  # with a NixOS feature of the same name (zsh, stylix, homelab) is brought in
+  # by that NixOS feature instead. user-* modules are picked per account, and
+  # so are the homeOptional features below: a user lists them by name in
+  # modules/users/<name>/features.nix.
   homeBundles = {
     common = [
       "bash"
-      "btop"
-      "fastfetch"
       "harper-shared-lib"
       "home-base"
       "nvf"
-      "opencode"
       "shell-aliases"
       "tmux"
-      "yazi"
     ];
 
     desktop = [
@@ -86,6 +83,13 @@
       "noctalia"
     ];
   };
+
+  homeOptional = [
+    "btop"
+    "fastfetch"
+    "opencode"
+    "yazi"
+  ];
 
   # Opt-in features: a host imports them by name, so they belong to no bundle.
   # Listed so the coverage check can tell a deliberate opt-in from a forgotten
@@ -106,7 +110,7 @@
   ];
 
   bundled = lib.concatLists (lib.attrValues bundles) ++ optional;
-  homeBundled = lib.concatLists (lib.attrValues homeBundles);
+  homeBundled = lib.concatLists (lib.attrValues homeBundles) ++ homeOptional;
   isPicked = name: lib.hasPrefix "host-" name || lib.hasPrefix "user-" name;
 in {
   flake.modules.nixos =
@@ -129,7 +133,7 @@ in {
           }
           {
             assertion = homeOrphans == [];
-            message = "Home Manager features in no bundle and with no NixOS feature of the same name: ${toString homeOrphans}. Add them to homeBundles in modules/flake/bundles.nix.";
+            message = "Home Manager features in no bundle and with no NixOS feature of the same name: ${toString homeOrphans}. Add them to homeBundles or homeOptional in modules/flake/bundles.nix.";
           }
         ];
       };
