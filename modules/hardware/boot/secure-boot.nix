@@ -10,7 +10,7 @@
     pkgs,
     ...
   }: let
-    secureBoot = pkgs.callPackage ../../packages/secure-boot.nix {
+    secureBoot = pkgs.callPackage ../../../packages/secure-boot.nix {
       cachyosCa = "${pkgs.cachyosKernels.cachyos-eac-signing-key}/cachyos-eac-ca.der";
     };
   in {

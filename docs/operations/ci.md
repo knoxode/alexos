@@ -186,7 +186,7 @@ is a Hermes cron job that runs it (outside the repo). Keep the `pin:`/`unpin:` c
 ## Branch Protection
 
 - Required checks: `Evaluate gate`; `Build gate` only for `flake.lock` updates
-- Optional: `Lint` (formatting, shellcheck on every tracked bash script outside `dotfiles/`, deadnix)
+- Optional: `Lint` (formatting, shellcheck on every tracked bash script outside `modules/desktop/grim/config/`, deadnix)
 - Auto-merge enabled via `gh pr merge --auto --squash` (GraphQL under the hood)
 - Fine-grained PAT for CI: repo-scoped, Contents RW + Pull requests RW, no admin
 - Token stored via sops-nix as `github/token` → materialized at `/run/secrets/github/token` (mode 0400)

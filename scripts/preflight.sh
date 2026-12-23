@@ -31,11 +31,11 @@ check_fmt() {
 }
 
 # Every tracked bash script, so new ones are covered without editing a list.
-# Excluded: dotfiles/ (vendored third-party scripts) and zsh (unsupported).
+# Excluded: modules/desktop/grim/config/ (vendored third-party scripts) and zsh (unsupported).
 # A sourced fragment without a shebang needs a shell=bash directive comment.
 check_shellcheck() {
   local files
-  mapfile -d '' -t files < <(git ls-files -z '*.sh' '*.bash' ':!:dotfiles/**')
+  mapfile -d '' -t files < <(git ls-files -z '*.sh' '*.bash' ':!:modules/desktop/grim/config/**')
   nix run nixpkgs#shellcheck -- "${files[@]}"
 }
 

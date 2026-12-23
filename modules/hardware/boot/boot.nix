@@ -60,7 +60,7 @@
           # packages/plymouth-owl-nixos.nix. The stock nixos-bgrt theme is
           # the plain-logo alternative.
           theme = "owl-nixos";
-          themePackages = [(pkgs.callPackage ../../packages/plymouth-owl-nixos.nix {})];
+          themePackages = [(pkgs.callPackage ../../../packages/plymouth-owl-nixos.nix {})];
         };
         boot.kernelParams = ["quiet"];
       })

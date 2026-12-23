@@ -37,7 +37,7 @@
           Boot loader for this host. "grub" is a transitional setting for hosts
           that have not yet been migrated by hand; the migration needs someone at
           the machine, so a rebuild must never change it silently. Remove the
-          grub branch in modules/hardware/boot.nix once every host is migrated.
+          grub branch in modules/hardware/boot/boot.nix once every host is migrated.
         '';
       };
 

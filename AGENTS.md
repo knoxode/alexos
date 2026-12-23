@@ -42,7 +42,7 @@ defines `flake.modules.<nixos|homeManager>.<feature>`; hosts are composed by nam
 in `modules/flake/hosts.nix` (all features plus `host-<name>`; `user-<name>` are
 Home Manager modules picked per account). Files that must not be loaded as
 modules (plain data, `callPackage` files) are `_`-prefixed or live in `packages/`.
-`modules/` is grouped by domain: `base`, `hardware` (+ `gpu/`), `network`, `desktop`,
+`modules/` is grouped by domain: `base`, `hardware` (`boot/`, `devices/`, `gpu/`), `network`, `desktop`,
 `shell`, `editor`, `gaming`, `homelab`, `secrets`, `users`, `options`, `hosts`,
 `flake`; `hyprland/` and `home/hermes/` keep their paths. A feature that has a
 NixOS and a Home Manager half keeps both in one directory (`system.nix`, `home.nix`).
