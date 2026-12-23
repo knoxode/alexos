@@ -45,7 +45,6 @@
       gh
       gimp3
       git
-      grimblast
       hyprpicker
       hyprsunset
       igv
@@ -70,7 +69,6 @@
       ssh-to-age
       sshfs
       snapgene
-      swappy
       typst
       tree
       unzip

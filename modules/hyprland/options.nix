@@ -19,6 +19,15 @@
             type = lib.types.attrsOf (lib.types.listOf lib.types.str);
             default = {};
           };
+          screenshot = lib.mkOption {
+            type = lib.types.enum ["noctalia" "grim"];
+            default = "noctalia";
+            description = ''
+              What the screenshot keys use: Noctalia's own tool, or grim with
+              slurp and swappy, which are then installed. The commands are in
+              modules/hyprland/lua/lib/screenshot.lua.
+            '';
+          };
           tools = {
             enable = lib.mkOption {
               type = lib.types.bool;

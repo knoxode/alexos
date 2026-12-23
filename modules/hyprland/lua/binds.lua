@@ -1,4 +1,5 @@
 local shared = require("shared")
+local screenshot = require("lib.screenshot")[require("host").screenshot or "noctalia"]
 
 -- Switching workspaces
 --
@@ -18,11 +19,8 @@ hl.bind(shared.mainMod .. " + E", hl.dsp.exec_cmd(shared.fileManager))
 hl.bind(shared.mainMod .. " + M", hl.dsp.exec_cmd("noctalia msg panel-toggle alexos/hypr-layout:layout"))
 hl.bind(shared.mainMod .. " + W", hl.dsp.exec_cmd("firefox-nightly"))
 hl.bind(shared.mainMod .. " + ALT + Space", hl.dsp.window.float({ action = "toggle" }))
-hl.bind(shared.mainMod .. " + SHIFT + S", hl.dsp.exec_cmd('grim -g "$(slurp -d)" - | wl-copy'))
-hl.bind(
-  shared.mainMod .. " + SHIFT + ALT + S",
-  hl.dsp.exec_cmd('grim -g "$(slurp)" - | swappy -f - # Screen snip >> edit')
-)
+hl.bind(shared.mainMod .. " + SHIFT + S", hl.dsp.exec_cmd(screenshot.region))
+hl.bind(shared.mainMod .. " + SHIFT + ALT + S", hl.dsp.exec_cmd(screenshot.edit))
 hl.bind("CTRL + ALT + Delete", hl.dsp.exec_cmd("noctalia msg panel-open session"))
 hl.bind(shared.mainMod .. " + F", hl.dsp.window.fullscreen({ action = "toggle" }))
 hl.bind(shared.mainMod .. " + P", hl.dsp.window.pseudo())

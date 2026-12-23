@@ -66,6 +66,7 @@
         hostname = "${config.networking.hostName}",
         latitude = ${toString host.latitude},
         longitude = ${toString host.longitude},
+        screenshot = "${host.screenshot}",
         policy = ${indent luaPolicy},
       }
     '';
@@ -153,12 +154,10 @@
       PATH="${config.programs.hyprland.package}/bin:$PATH" ${lib.getExe tools.activate}
     '';
 
-    environment.systemPackages = with pkgs; [
-      awww
-      grim
-      slurp
-      wl-clipboard
-    ];
+    environment.systemPackages =
+      [pkgs.awww pkgs.wl-clipboard]
+      # Noctalia takes screenshots itself.
+      ++ lib.optionals (host.screenshot == "grim") [pkgs.grim pkgs.slurp pkgs.swappy];
 
     # Start the polkit agent with the session (Hyprland ships hyprland-session.target).
     systemd.packages = [pkgs.hyprpolkitagent];

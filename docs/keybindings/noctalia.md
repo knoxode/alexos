@@ -59,7 +59,8 @@
 
 | Key | Action |
 |-----|--------|
-| `Print` | Region screenshot (copy to clipboard) |
+| `SUPER + SHIFT + S` | Region screenshot, copied to the clipboard (via Hyprland) |
+| `SUPER + SHIFT + ALT + S` | The same, to draw on first (via Hyprland) |
 
 ---
 
