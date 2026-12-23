@@ -5,6 +5,7 @@
     ...
   }: {
     imports = [inputs.stylix.nixosModules.stylix];
+    home-manager.sharedModules = [inputs.self.modules.homeManager.stylix];
     stylix = {
       enable = true;
       # Stylix tracks nixpkgs unstable here; its release check only compares
