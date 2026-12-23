@@ -22,14 +22,14 @@
   dbus,
 }: let
   pname = "snapgene";
-  version = "8.2.3";
+  version = "9.0.1";
 
   major = lib.versions.major version;
   majorMinor = lib.versions.majorMinor version;
 
   url = "https://cdn.snapgene.com/downloads/SnapGene/${major}.x/${majorMinor}/${version}/snapgene_${version}_linux.deb";
 
-  sha256 = "093ml2mwa4w4mdxl1cjjhzaamiki2g44r9zaqiqqq4m9k1hlf2hp";
+  sha256 = "1rld20df5b57jjmgi9y16nk5dm5mzqgr6d6x3q0q9rfas12j0xgj";
 
   appDir = "opt/gslbiotech/snapgene";
 in
