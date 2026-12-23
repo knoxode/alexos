@@ -95,8 +95,9 @@ comment.
 
 `nix-community/cache-nix-action` snapshots the runner store in **build** jobs
 only, keyed on `hashFiles('flake.lock')`. Restore uses host-specific
-`restore-prefixes-all-matches` (`build-<host>-v3-`) so a fresh lock PR can
-see caches from `main` and earlier runs. The previous `build-v1-` prefix never
+`restore-prefixes-all-matches` (`build-<host>-v3-<nix version>-`) so a fresh lock PR can
+see caches from `main` and earlier runs, but never one saved by another Nix
+(their store DB schemas differ and the merge fails). The previous `build-v1-` prefix never
 matched the host-specific keys. Each build entry is capped at `3G` so three
 host caches fit inside the repo-wide 10 GB limit; anything beyond the cap is
 covered by cachix.
