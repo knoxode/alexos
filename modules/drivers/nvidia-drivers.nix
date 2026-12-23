@@ -3,7 +3,8 @@
   config,
   ...
 }:
-with lib; let
+with lib;
+let
   cfg = config.drivers.nvidia;
 in {
   options.drivers.nvidia = {
