@@ -58,8 +58,8 @@
     widget = {
       clock = {
         capsule = true;
-        capsule_fill = "hover";
-        capsule_foreground = "on_primary";
+        capsule_fill = "tertiary";
+        capsule_foreground = "on_tertiary";
         capsule_opacity = 0.8;
         capsule_padding = 9;
         format = "{:%H:%M    %d %B %Y}";
