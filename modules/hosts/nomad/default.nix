@@ -2,7 +2,7 @@
   flake.modules.nixos."host-nomad" = {inputs, ...}: {
     imports = with inputs.self.modules.nixos; [
       desktop
-      gated-hardware
+      razer
       gaming
       eac
       gpu-nvidia-prime
@@ -11,7 +11,6 @@
     ];
 
     alexos.host = {
-      razer = true;
     };
 
     alexos.gpu.devices."intel-igpu".vendor = "0x8086";

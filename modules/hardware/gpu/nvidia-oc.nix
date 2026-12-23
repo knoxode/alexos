@@ -1,10 +1,8 @@
 {
-  flake.modules.nixos."systemd" = {
-    config,
-    lib,
-    ...
-  }: {
-    systemd.services.nvidia_oc = lib.mkIf config.alexos.host.nvidiaOc {
+  flake.modules.nixos."nvidia-oc" = {pkgs, ...}: {
+    environment.systemPackages = [pkgs.nvidia_oc];
+
+    systemd.services.nvidia_oc = {
       description = "NVIDIA Overclocking Service";
       after = ["network.target"];
       wantedBy = ["multi-user.target"];

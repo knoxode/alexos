@@ -34,7 +34,6 @@
       "sops"
       "syncthing"
       "system"
-      "systemd"
       "timezoned"
       "upower"
       "user"
@@ -59,25 +58,22 @@
       "spicetify"
       "stylix"
     ];
-
-    # Features that still switch themselves on from alexos.host flags. Each
-    # leaves this list for the hosts that use it when its flag is removed.
-    gated-hardware = [
-      "coolercontrol"
-      "rgb"
-    ];
   };
 
   # Opt-in features: a host imports them by name, so they belong to no bundle.
   # Listed so the coverage check can tell a deliberate opt-in from a forgotten
   # file; a name here that no host imports is available for a new machine.
   optional = [
+    "coolercontrol"
     "eac"
     "gpu-amd"
     "gpu-intel"
     "gpu-nvidia"
     "gpu-nvidia-prime"
     "nvidia-container-toolkit"
+    "nvidia-oc"
+    "openrgb"
+    "razer"
     "secure-boot"
     "vm-guest"
   ];

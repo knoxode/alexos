@@ -29,30 +29,6 @@
         '';
       };
 
-      razer = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = "Enable Razer peripheral support (OpenRazer, Polychromatic).";
-      };
-
-      openrgb = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = "Run OpenRGB. Kept off on laptops to preserve package C-states.";
-      };
-
-      coolercontrol = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = "Run coolercontrol. Desktop-only: its NVML handle blocks RTD3.";
-      };
-
-      nvidiaOc = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = "Run the nvidia_oc overclocking service.";
-      };
-
       suspendOnIdle = lib.mkOption {
         type = lib.types.bool;
         default = true;

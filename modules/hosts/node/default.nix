@@ -2,11 +2,14 @@
   flake.modules.nixos."host-node" = {inputs, ...}: {
     imports = with inputs.self.modules.nixos; [
       desktop
-      gated-hardware
+      coolercontrol
+      openrgb
+      razer
       gaming
       # To get the eac-gaming boot entry, import `eac` and switch bootloader to systemd-boot.
       gpu-nvidia
       nvidia-container-toolkit
+      nvidia-oc
       user-shaiikura
       user-kuchikopi
     ];
@@ -15,10 +18,6 @@
       # Not migrated yet: moving the loader needs someone at the machine.
       bootloader = "grub";
       formFactor = "desktop";
-      razer = true;
-      openrgb = true;
-      coolercontrol = true;
-      nvidiaOc = true;
       suspendOnIdle = false;
       wifiPowersave = false;
     };

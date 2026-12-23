@@ -2,7 +2,6 @@
   flake.modules.nixos."host-reuby" = {inputs, ...}: {
     imports = with inputs.self.modules.nixos; [
       desktop
-      gated-hardware
       gpu-intel
       user-shaiikura
       user-kuchikopi
