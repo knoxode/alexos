@@ -1,4 +1,4 @@
-# Only what differs from Noctalia's defaults; the lock screen widgets are in
+# Only what differs from Noctalia's defaults; the lock screen is in
 # lockscreen.nix. Editor completion comes from _settings-type.nix. To take over
 # something changed in the settings window, see `noctalia config export`.
 {
@@ -159,11 +159,6 @@
           location = "${../../hyprland/noctalia-plugins}";
         }
       ];
-    };
-
-    lockscreen = {
-      blur_intensity = 0.1;
-      transition = ["fade"];
     };
   };
 }
