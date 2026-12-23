@@ -10,8 +10,6 @@
   }: let
     package = inputs.firefox.packages.${pkgs.stdenv.hostPlatform.system}.firefox-nightly-bin;
     configDir = ".config/mozilla/firefox";
-    # Firefox's own id, under which extension packages keep their files.
-    appId = "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}";
 
     profile = {
       options = {
@@ -24,11 +22,6 @@
           type = lib.types.attrsOf (lib.types.oneOf [lib.types.bool lib.types.int lib.types.str]);
           default = {};
           description = "about:config preferences (user.js).";
-        };
-        extensions = lib.mkOption {
-          type = lib.types.listOf lib.types.package;
-          default = [];
-          description = "Extension packages. Firefox asks once before enabling each.";
         };
       };
     };
@@ -91,14 +84,7 @@
                 })
                 cfg.profiles);
             }
-            // lib.concatMapAttrs (name: p:
-              {"${configDir}/${name}/user.js" = userJs p.settings;}
-              # One link each, so the account can still install others.
-              // lib.listToAttrs (map (addon: {
-                  name = "${configDir}/${name}/extensions/${addon.addonId}.xpi";
-                  value = "${addon}/share/mozilla/extensions/${appId}/${addon.addonId}.xpi";
-                })
-                p.extensions))
+            // lib.mapAttrs' (name: p: lib.nameValuePair "${configDir}/${name}/user.js" (userJs p.settings))
             cfg.profiles;
         };
       }));

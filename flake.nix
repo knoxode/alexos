@@ -10,10 +10,6 @@
       url = "github:nix-community/flake-firefox-nightly";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    nur = {
-      url = "github:nix-community/NUR";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     # Keep its own nixpkgs: overlays.pinned serves packages built from the
     # input's own unstable-small tree, not ours.
     nix-cachyos-kernel.url = "github:xddxdd/nix-cachyos-kernel/release";

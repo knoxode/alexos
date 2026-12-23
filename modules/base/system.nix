@@ -63,7 +63,6 @@
       config.allowUnfree = true;
       overlays = [
         inputs.nix-cachyos-kernel.overlays.pinned
-        inputs.nur.overlays.default
       ];
     };
     # The graphical-desktop module enables the speech-dispatcher *service* by
