@@ -22,8 +22,6 @@
     };
 
     alexos.hyprland = {
-      latitude = 51.75;
-      longitude = -1.25;
       policy.primary = "internal";
       keyboards = {
         us = [];

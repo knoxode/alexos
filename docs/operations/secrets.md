@@ -1,12 +1,12 @@
 # Secrets Management
 
-**Source**: `README.md` + `modules/secrets.nix`
+**Source**: `README.md` + `modules/secrets/sops.nix`
 
 ---
 
 ## Overview
 
-Secrets managed with **sops-nix** (`secrets/secrets.yaml`, age key at `~/.config/sops/age/keys.txt`). Declared in `modules/secrets.nix`, materialized at `/run/secrets/<name>`.
+Secrets managed with **sops-nix** (`secrets/secrets.yaml`, age key at `~/.config/sops/age/keys.txt`). Declared in the file of the feature that uses them, materialized at `/run/secrets/<name>`.
 
 ---
 
@@ -26,7 +26,7 @@ secrets/
 |------|---------|
 | `secrets/secrets.yaml` | Encrypted secrets (Git-tracked) |
 | `~/.config/sops/age/keys.txt` | Age private key (NOT in repo) |
-| `modules/secrets.nix` | sops-nix module configuration |
+| `modules/secrets/sops.nix` | sops-nix module configuration |
 
 ---
 

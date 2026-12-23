@@ -45,6 +45,12 @@
       }: let
         wallpapers = "/home/${name}/Pictures/DesktopBackground";
       in {
+        options.wallpaper = lib.mkOption {
+          type = lib.types.str;
+          default = "";
+          description = "Wallpaper filename under ~/Pictures/DesktopBackground.";
+        };
+
         config = {
           wrappers.noctalia = {
             enable = lib.mkDefault true;

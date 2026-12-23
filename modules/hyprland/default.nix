@@ -8,9 +8,8 @@
     host = config.alexos.hyprland;
     tools = import ./_tools.nix {inherit pkgs;};
 
-    # Hyprland itself is installed by programs.hyprland (modules/base/programs.nix).
-    # This module only places its configuration, for every user, with no home
-    # directory involved: Hyprland falls back to /etc/xdg/hypr when a user has no
+    # The configuration is placed for every user, with no home directory involved:
+    # Hyprland falls back to /etc/xdg/hypr when a user has no
     # ~/.config/hypr/hyprland.lua. The generated host data is kept apart, in
     # /etc/alexos/hypr, so a live link to a checkout (`aos hypr dev relink`) still
     # finds it. lua/hyprland.lua adds that directory to package.path.
@@ -112,6 +111,8 @@
         touch "$out"
       '';
   in {
+    programs.hyprland.enable = true;
+
     # What starts with the session by default. Hosts add to this or switch
     # entries off (see alexos.hyprland.autostart); values are defaults so a
     # host can also change an entry.

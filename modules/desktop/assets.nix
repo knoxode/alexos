@@ -16,6 +16,30 @@
           sha256 = config.assets.wallpapers;
         };
       in {
+        options = {
+          profilePicture = lib.mkOption {
+            type = lib.types.enum ["jpg" "png"];
+            default = "png";
+            description = "File extension for the profile picture in the asset bucket.";
+          };
+          assets = lib.mkOption {
+            type = lib.types.submodule {
+              options = {
+                wallpapers = lib.mkOption {
+                  type = lib.types.str;
+                  default = "";
+                };
+                profile = lib.mkOption {
+                  type = lib.types.str;
+                  default = "";
+                };
+              };
+            };
+            default = {};
+            description = "SHA-256 hashes for the fetched desktop assets.";
+          };
+        };
+
         config.files = {
           "Pictures/DesktopBackground" = pkgs.runCommand "extractWallpapers" {} ''
             mkdir -p $out

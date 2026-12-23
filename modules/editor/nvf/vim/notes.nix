@@ -14,6 +14,12 @@
         config,
         ...
       }: {
+        options.obsidian.enable = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = "Enable the Obsidian nvf integration and keymaps.";
+        };
+
         config.neovim.vim = lib.mkIf config.obsidian.enable {
           notes.obsidian = {
             enable = true;

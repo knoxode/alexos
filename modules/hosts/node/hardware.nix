@@ -20,7 +20,6 @@
       kernelModules = [
         "k10temp"
         "it87"
-        "i2c-dev"
       ];
       supportedFilesystems = ["ntfs"];
     };

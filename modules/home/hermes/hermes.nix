@@ -7,6 +7,7 @@
 {
   flake.modules.nixos.common = {
     config,
+    flakeRoot,
     inputs,
     lib,
     options,
@@ -58,6 +59,33 @@
           opt = options.services.hermes-agent.workingDirectory;
         };
 
+      sops = {
+        # The activation runs as the owner, who must be able to read these.
+        secrets."hermes/auth.json" = {
+          sopsFile = flakeRoot + /secrets/hermes.yaml;
+          key = "hermes_auth_json";
+          inherit owner;
+          mode = "0400";
+        };
+
+        # Individual env-var secrets, rendered together into one dotenv file below.
+        # To add another Hermes env secret: add a key to secrets/hermes.yaml, declare
+        # it here, and add a `NAME=${placeholder."..."}` line to the template.
+        secrets."hermes/discord_bot_token" = {
+          sopsFile = flakeRoot + /secrets/hermes.yaml;
+          key = "discord_bot_token";
+        };
+
+        # Dotenv file merged into ~/.hermes/.env on activation (environmentFiles).
+        templates.hermes-env = {
+          inherit owner;
+          mode = "0400";
+          content = ''
+            DISCORD_BOT_TOKEN=${config.sops.placeholder."hermes/discord_bot_token"}
+          '';
+        };
+      };
+
       system.userActivationScripts.hermes = ''
         if [ "$(${pkgs.coreutils}/bin/id -un)" = ${owner} ]; then
           PATH=${lib.makeBinPath [pkgs.coreutils pkgs.findutils]}:$PATH ${setup}
@@ -86,15 +114,14 @@
 
       services.hermes-agent = {
         # Seeds ~/.hermes/auth.json on first activation (preserved across rebuilds).
-        # The secret is declared in modules/secrets/hermes.nix, owned by this user.
         authFile = config.sops.secrets."hermes/auth.json".path;
 
-        # Env-var secrets (e.g. DISCORD_BOT_TOKEN), rendered by a sops template in
-        # modules/secrets/hermes.nix. A runtime path, so nothing enters the store.
+        # Env-var secrets (e.g. DISCORD_BOT_TOKEN), rendered by the sops template
+        # above. A runtime path, so nothing enters the store.
         environmentFiles = [config.sops.templates.hermes-env.path];
 
         # Non-secret env vars (written to ~/.hermes/.env). Discord user IDs allowed to
-        # talk to the bot; the token is in sops (modules/secrets/hermes.nix).
+        # talk to the bot; the token is in sops.
         environment.DISCORD_ALLOWED_USERS = "525709473201913866";
 
         # The repo copy is the source of truth. Activation copies it over

@@ -1,5 +1,6 @@
 {
   flake.modules.nixos.common = {
+    flakeRoot,
     host,
     lib,
     config,
@@ -66,6 +67,7 @@
     peerPublicKey = "DGMiYEvjkaG37zQfxbAisvjAnKGkT5D7p8YqdcN/xn4=";
     endpointHost = "vpn.tha.haus";
     endpointPort = 51821;
+    listenPort = 1235;
     fwMark = 51820;
     ipBin = "${pkgs.iproute2}/bin/ip";
 
@@ -128,6 +130,14 @@
       text = builtins.readFile ./wireguard-dispatcher.sh;
     };
   in {
+    sops.secrets = {
+      "wireguard/${host}/i6privatekey" = {
+        sopsFile = flakeRoot + "/secrets/hosts/${host}.yaml";
+        key = "wireguard/i6privatekey";
+      };
+      "wireguard/presharedkey" = {};
+    };
+
     systemd.services = {
       "wireguard-wg0-peer-${vpnConnectionName}_i6" = {
         # Wait for network-online: NetworkManager-wait-online makes
@@ -188,12 +198,16 @@
     };
 
     networking = {
+      # Peers are reached at the gateway's endpointPort, which is outbound only;
+      # their return traffic lands here.
+      firewall.allowedUDPPorts = [listenPort];
+
       wireguard.enable = true;
 
       wireguard.interfaces = {
         wg0 = {
           ips = selfIP;
-          listenPort = 1235;
+          inherit listenPort;
           # 1412 = 1492 (PPPoE-style home underlay) - 80 (IPv6 outer overhead).
           # 1420 made full-size outer IPv6 packets exceed that path and get
           # fragmented locally; 1412 is safe for both outer families.

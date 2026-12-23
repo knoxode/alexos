@@ -9,11 +9,11 @@
         options = {
           latitude = lib.mkOption {
             type = lib.types.float;
-            default = 0.0;
+            default = 51.75;
           };
           longitude = lib.mkOption {
             type = lib.types.float;
-            default = 0.0;
+            default = -1.25;
           };
           keyboards = lib.mkOption {
             type = lib.types.attrsOf (lib.types.listOf lib.types.str);
