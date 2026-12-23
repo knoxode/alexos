@@ -1,5 +1,12 @@
 {inputs, ...}: let
-  nixAgentFor = pkgs: inputs.nix-agent.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # On our nixpkgs, sharing Python and fastmcp with mcp-nixos. fastmcp does not
+  # work with mcp 2 yet; this is how nixpkgs's mcp-nixos gets around it.
+  nixAgentFor = pkgs:
+    inputs.nix-agent.packages.${pkgs.stdenv.hostPlatform.system}.default.overridePythonAttrs {
+      propagatedBuildInputs = [
+        (pkgs.python3Packages.overrideScope (final: _: {mcp = final.mcp_1;})).fastmcp
+      ];
+    };
 in {
   flake.wrappers.opencode = {
     pkgs,

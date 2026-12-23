@@ -35,9 +35,10 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Keep its own nixpkgs: the package needs a working fastmcp, and the
-    # current alexos nixpkgs marks fastmcp-slim broken.
-    nix-agent.url = "github:JEFF7712/nix-agent";
+    nix-agent = {
+      url = "github:JEFF7712/nix-agent";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     import-tree.url = "github:denful/import-tree";
     # Programs with their config built in; see docs/architecture/wrappers.md.
     nix-wrapper-modules = {
