@@ -50,6 +50,30 @@ the stable gate names, not the matrix jobs.
   `alexos.cachix.org`; otherwise it builds from source (~2 h per host). A
   dry-run step warns when that is about to happen. Seed the kernel by pushing
   its closure from a host (`cachix push alexos <kernel closure>`).
+- **Kernel seeding (attended work)**: `cache.lantian.pub` times out from
+  GitHub-hosted runners (TCP connect timeouts on 2026-12-23, while it answers
+  from a workstation in about 0.5 s; cause unknown). So after a lock update
+  that bumps `nix-cachyos-kernel`, the runners build the kernel from source
+  (~2 h per host, free on a public repo) unless it is already in
+  `alexos.cachix.org`. Unattended lock PRs can simply take that time. When you
+  are waiting on a green `main`, seed it first from a host that reaches
+  lantian, with the lock under test checked out and
+  `CACHIX_AUTH_TOKEN=$(cat /run/secrets/cachix/auth-token)`:
+
+  ```bash
+  nix build --no-link --print-out-paths \
+    '.#nixosConfigurations.nomad.config.boot.kernelPackages.kernel^*' |
+    cachix push alexos
+  nix build --no-link --print-out-paths \
+    '.#nixosConfigurations.nomad.config.specialisation.eac-gaming.configuration.boot.kernelPackages.kernel^*' |
+    cachix push alexos
+  ```
+
+  Pushing a built host closure (`...config.system.build.toplevel`) also seeds
+  the module and initrd steps. Check an upload with
+  `nix path-info --option narinfo-cache-negative-ttl 0 --store https://alexos.cachix.org <path>`
+  (Nix remembers a failed lookup for an hour). Cachix can evict seeded paths;
+  the dry-run step warns when the kernel derivation itself would be built.
 - **Publishing**: every build step publishes to the cache regardless of the
   build outcome (`nix path-info --all | cachix push`). Cachix skips paths
   already present, so the full closure uploads with green and only the
