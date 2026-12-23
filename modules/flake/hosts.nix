@@ -19,8 +19,6 @@ in {
         };
         modules = [
           modules.nixos.common
-          # Until the aliases move into `common` themselves.
-          (modules.nixos.shell-aliases or {})
           modules.nixos."host-${host}"
         ];
       }
