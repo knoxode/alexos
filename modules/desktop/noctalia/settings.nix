@@ -1,6 +1,6 @@
-# Only what differs from Noctalia's defaults. Its editor completion comes from
-# _settings-type.nix. To take over something changed in the settings window, see
-# `noctalia config export`.
+# Only what differs from Noctalia's defaults; the lock screen widgets are in
+# lockscreen.nix. Editor completion comes from _settings-type.nix. To take over
+# something changed in the settings window, see `noctalia config export`.
 {
   flake.wrappers.noctalia.settings = {
     audio.enable_sounds = false;
@@ -164,64 +164,6 @@
     lockscreen = {
       blur_intensity = 0.1;
       transition = ["fade"];
-    };
-
-    lockscreen_widgets = {
-      enabled = true;
-      grid.cell_size = 64;
-      widget = {
-        "lockscreen-login-box@HDMI-A-1" = {
-          type = "login_box";
-          output = "HDMI-A-1";
-          cx = 1720.0;
-          cy = 1168.0;
-          box_width = 400.0;
-          box_height = 70.0;
-          settings.show_login_button = true;
-        };
-        "lockscreen-login-box@eDP-1" = {
-          type = "login_box";
-          output = "eDP-1";
-          cx = 960.0;
-          cy = 957.0;
-          box_width = 400.0;
-          box_height = 70.0;
-          settings.show_login_button = true;
-        };
-        lockscreen-widget-0000000000000001 = {
-          type = "clock";
-          output = "HDMI-A-1";
-          cx = 1720.0;
-          cy = 528.0;
-          box_width = 588.66015625;
-          box_height = 378.0703125;
-          settings = {
-            background = false;
-            clock_style = "digital";
-            font_family = "JetBrainsMono NF ExtraBold";
-          };
-        };
-        lockscreen-widget-0000000000000002 = {
-          type = "weather";
-          output = "HDMI-A-1";
-          cx = 1720.0;
-          cy = 1312.0;
-          box_width = 416.0;
-          box_height = 160.0;
-          settings = {
-            background = true;
-            font_family = "JetBrainsMono NF ExtraBold";
-            show_forecast = true;
-          };
-        };
-        lockscreen-widget-0000000000000003 = {
-          type = "media_player";
-          output = "HDMI-A-1";
-          cx = 1720.0;
-          cy = 1046.0;
-          settings.layout = "horizontal";
-        };
-      };
     };
   };
 }
