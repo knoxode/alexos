@@ -3,14 +3,14 @@
     imports = with inputs.self.modules.nixos; [
       desktop
       gated-hardware
+      gaming
+      eac
       gpu-nvidia-prime
       user-shaiikura
       user-kuchikopi
     ];
 
     alexos.host = {
-      gaming = true;
-      eacGaming = true;
       razer = true;
     };
 

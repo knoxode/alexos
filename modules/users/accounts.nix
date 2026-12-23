@@ -23,7 +23,6 @@
     groupsFor = u:
       baseGroups
       ++ lib.optional u.owner "wheel"
-      ++ lib.optionals config.alexos.host.gaming ["gamemode"]
       ++ u.extraGroups;
   in {
     imports = [inputs.home-manager.nixosModules.home-manager];

@@ -30,7 +30,6 @@
       "power-settings"
       "printing"
       "programs"
-      "secure-boot"
       "security"
       "sops"
       "syncthing"
@@ -46,6 +45,12 @@
       "zsh"
     ];
 
+    gaming = [
+      "steam"
+      "gamemode"
+      "gaming-packages"
+    ];
+
     desktop = [
       "hyprland"
       "nautilus"
@@ -59,10 +64,7 @@
     # leaves this list for the hosts that use it when its flag is removed.
     gated-hardware = [
       "coolercontrol"
-      "eac"
-      "gamemode"
       "rgb"
-      "steam"
     ];
   };
 
@@ -70,11 +72,13 @@
   # Listed so the coverage check can tell a deliberate opt-in from a forgotten
   # file; a name here that no host imports is available for a new machine.
   optional = [
+    "eac"
     "gpu-amd"
     "gpu-intel"
     "gpu-nvidia"
     "gpu-nvidia-prime"
     "nvidia-container-toolkit"
+    "secure-boot"
     "vm-guest"
   ];
 

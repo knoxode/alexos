@@ -38,13 +38,6 @@
           fsType = "vfat";
           options = lib.mkDefault ["fmask=0077" "dmask=0077"];
         };
-
-        assertions = [
-          {
-            assertion = config.alexos.host.eacGaming -> loader == "systemd-boot";
-            message = "alexos.host.eacGaming needs bootloader = \"systemd-boot\".";
-          }
-        ];
       }
 
       (lib.mkIf (loader == "systemd-boot") {

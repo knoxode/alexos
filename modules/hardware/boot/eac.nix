@@ -1,5 +1,6 @@
 # eac-gaming: boot entry running CachyOS's signed EAC kernel, so anti-cheat
-# accepts it. Enabled per host with alexos.host.eacGaming.
+# accepts it. A host opts in by importing this module (it needs
+# bootloader = "systemd-boot").
 #
 # - The signed systemd-boot is installed for the whole system. The default
 #   kernel stays the BORE LTO build; only the specialisation boots the EAC one.
@@ -19,15 +20,22 @@
   flake.modules.nixos."eac" = {
     config,
     inputs,
-    lib,
     ...
   }: {
     imports = with inputs.nix-cachyos-kernel.nixosModules; [
       cachyos-eac
       epic-eac
+      inputs.self.modules.nixos.secure-boot
     ];
 
-    config = lib.mkIf config.alexos.host.eacGaming {
+    config = {
+      assertions = [
+        {
+          assertion = config.alexos.host.bootloader == "systemd-boot";
+          message = "The eac module needs bootloader = \"systemd-boot\".";
+        }
+      ];
+
       cachyos-eac.enableBootloader = true;
 
       specialisation.eac-gaming.configuration = {

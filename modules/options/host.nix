@@ -7,12 +7,6 @@
         description = "Host form factor; drives power and peripheral defaults.";
       };
 
-      gaming = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = "Install the gaming stack (Steam, GameMode, MangoHud, ...).";
-      };
-
       keepGenerations = lib.mkOption {
         type = lib.types.ints.positive;
         default = 3;
@@ -32,15 +26,6 @@
           that have not yet been migrated by hand; the migration needs someone at
           the machine, so a rebuild must never change it silently. Remove the
           grub branch in modules/hardware/boot/boot.nix once every host is migrated.
-        '';
-      };
-
-      eacGaming = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = ''
-          Add an eac-gaming boot entry running CachyOS's signed EAC kernel (needs
-          systemd-boot, Secure Boot and TPM2 for anti-cheat to accept it).
         '';
       };
 

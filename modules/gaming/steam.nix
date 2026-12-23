@@ -1,11 +1,6 @@
 {
-  flake.modules.nixos."steam" = {
-    config,
-    lib,
-    pkgs,
-    ...
-  }: {
-    config = lib.mkIf config.alexos.host.gaming {
+  flake.modules.nixos."steam" = {pkgs, ...}: {
+    config = {
       programs = {
         steam = {
           enable = true;

@@ -89,14 +89,6 @@
         zoom-us
       ]
       ++ lib.optionals config.alexos.host.razer [polychromatic]
-      ++ lib.optionals config.alexos.host.gaming [
-        mangohud
-        # Default bundles jdk25+21+17+8 (~1.6 GiB); Minecraft downloads its
-        # own JRE at runtime, so keep only one for the system Java setting.
-        (prismlauncher.override {jdks = [jdk21];})
-        gamemode
-        mesa
-      ]
       ++ lib.optionals (config.alexos.host.formFactor == "desktop") [
         coolercontrol.coolercontrol-gui
       ]

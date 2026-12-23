@@ -1,6 +1,6 @@
 # Throwaway VM image for rehearsing alexos-secure-boot. Never deployed.
 #
-# - Same shared hardware modules as the real hosts, with eacGaming on, so the
+# - Same shared hardware modules as the real hosts, plus the eac module, so the
 #   image has the signed loader, the BORE LTO default and the eac-gaming entry.
 # - Firmware is blank (Setup Mode) when booted by scripts/secure-boot-rehearsal.py.
 # - Root login by the throwaway key next to this file.
@@ -26,7 +26,6 @@
         ...
       }: {
         networking.hostName = "sb-rehearsal";
-        alexos.host.eacGaming = true;
         nixpkgs.overlays = [inputs.nix-cachyos-kernel.overlays.pinned];
 
         services.openssh = {

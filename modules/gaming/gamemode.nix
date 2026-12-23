@@ -5,8 +5,11 @@
     pkgs,
     ...
   }: {
-    config = lib.mkIf config.alexos.host.gaming {
+    config = {
       programs.gamemode.enable = true;
+
+      # Every account may start GameMode.
+      users.users = lib.genAttrs (lib.attrNames config.alexos.users) (_: {extraGroups = ["gamemode"];});
 
       programs.gamemode.settings = {
         general = {

@@ -3,6 +3,8 @@
     imports = with inputs.self.modules.nixos; [
       desktop
       gated-hardware
+      gaming
+      # To get the eac-gaming boot entry, import `eac` and switch bootloader to systemd-boot.
       gpu-nvidia
       nvidia-container-toolkit
       user-shaiikura
@@ -13,9 +15,6 @@
       # Not migrated yet: moving the loader needs someone at the machine.
       bootloader = "grub";
       formFactor = "desktop";
-      gaming = true;
-      # Needs systemd-boot: switch this and bootloader together.
-      eacGaming = false;
       razer = true;
       openrgb = true;
       coolercontrol = true;
