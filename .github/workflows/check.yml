@@ -256,13 +256,7 @@ jobs:
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v23
         with:
-          # Mirror the hosts' substituters. The CachyOS kernel is not in
-          # cache.nixos.org; without lantian (added in a later step only when it
-          # answers), a run rebuilds it from
-          # source (~2h per host). See docs/operations/ci.md.
           extra-conf: |
-            extra-substituters = https://hyprland.cachix.org https://winapps.cachix.org https://noctalia.cachix.org
-            extra-trusted-public-keys = hyprland.cachix.org-1:a7pgxzMz8+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc= winapps.cachix.org-1:HI82jWrXZsQRar/PChgIx1unmuEsiQMQq+zt05CD36g= noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4=
             # api.github.com intermittently answers 429 to flake input tarball
             # fetches (hit on #187); retry through it with Nix's backoff.
             download-attempts = 10
@@ -296,34 +290,25 @@ jobs:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           skipPush: true
 
-      # `cachix use` (above) writes a plain `substituters = ...` line to
-      # ~/.config/nix/nix.conf, which replaces the extra-substituters set by
-      # the installer. Without this step the hyprland, winapps, noctalia and
-      # lantian caches are silently unused and the CachyOS kernel is rebuilt
-      # from source (~2h per host). `extra-` appends instead of replacing.
-      - name: Re-add the hosts' upstream substituters after cachix use
+      # The CachyOS kernel is not in cache.nixos.org. lantian, its cache, has
+      # timed out from GitHub runners. Nix retries each failing query
+      # download-attempts times, which stalls every command for minutes and
+      # still ends in a source build (~2h per host). Probe once and only use it
+      # when it answers; otherwise the kernel comes from alexos.cachix.org. See
+      # docs/operations/ci.md. After `cachix use` (above), which overwrites
+      # the substituters set before it; `extra-` appends.
+      - name: Add the CachyOS kernel cache if it answers
         run: |
           mkdir -p ~/.config/nix
-          subs="https://hyprland.cachix.org https://winapps.cachix.org https://noctalia.cachix.org"
-          keys="hyprland.cachix.org-1:a7pgxzMz8+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc= winapps.cachix.org-1:HI82jWrXZsQRar/PChgIx1unmuEsiQMQq+zt05CD36g= noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
-
-          # lantian (the CachyOS kernel cache) has timed out from GitHub
-          # runners. Nix retries each failing query download-attempts times,
-          # which stalls every command for minutes and still ends in a source
-          # build. Probe once and only use it when it answers; otherwise the
-          # kernel comes from alexos.cachix.org.
           if curl -fsS -m 10 --retry 2 -o /dev/null https://cache.lantian.pub/lantian/nix-cache-info; then
-            subs="$subs https://cache.lantian.pub/lantian"
-            keys="$keys lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
+            {
+              echo "extra-substituters = https://cache.lantian.pub/lantian"
+              echo "extra-trusted-public-keys = lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
+            } >> ~/.config/nix/nix.conf
             echo "lantian reachable: enabled"
           else
             echo "::warning title=lantian unreachable::cache.lantian.pub did not answer from this runner; the CachyOS kernel must come from alexos.cachix.org."
           fi
-
-          {
-            echo "extra-substituters = $subs"
-            echo "extra-trusted-public-keys = $keys"
-          } >> ~/.config/nix/nix.conf
           nix config show substituters
 
       - name: Warn if the CachyOS kernel would be built from source

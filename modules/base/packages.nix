@@ -41,12 +41,10 @@
       inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.dashlane-cli
       discord-canary
       easyeffects
-      fastfetch
       (pkgs.callPackage ../../packages/fiji.nix {})
       gh
       gimp3
       git
-      tuigreet
       grimblast
       hyprpicker
       hyprsunset
@@ -59,10 +57,8 @@
       libreoffice
       lm_sensors
       lsof
-      lxqt.lxqt-policykit
       mupdf
       nautilus
-      nix-direnv
       nix-search-tv
       nix-prefetch-git
       obsidian
