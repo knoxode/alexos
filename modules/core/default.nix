@@ -14,6 +14,7 @@
     ./nautilus-related.nix
     ./network.nix
     ./nh.nix
+    ./nixstead.nix
     ./noctalia-greeter.nix
     ./nvidia-container-toolkit.nix
     ./openssh.nix

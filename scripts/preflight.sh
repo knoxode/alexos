@@ -79,14 +79,18 @@ check_hyprland() {
 # Eval stops at the derivation path: proves the config still evaluates and
 # realizes nothing.
 check_eval() {
-  local hosts=("$@") host
+  local hosts=("$@") host options=()
+  # CI has no access to the private nixstead input: see docs/operations/ci.md.
+  if [ -n "${CI:-}" ]; then
+    options=(--override-input nixstead "path:$PWD/.github/nixstead")
+  fi
   if [ "${#hosts[@]}" -eq 0 ]; then
     mapfile -t hosts < <(nix eval --json .#nixosConfigurations \
       --apply builtins.attrNames | tr -d '[]"' | tr ',' '\n')
   fi
   for host in "${hosts[@]}"; do
     echo "== evaluate $host"
-    nix eval --no-update-lock-file \
+    nix eval --no-update-lock-file "${options[@]}" \
       ".#nixosConfigurations.${host}.config.system.build.toplevel.drvPath"
   done
 }

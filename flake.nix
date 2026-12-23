@@ -55,6 +55,19 @@
     # current alexos nixpkgs marks fastmcp-slim broken.
     nix-agent.url = "github:JEFF7712/nix-agent";
     import-tree.url = "github:denful/import-tree";
+    # Private. CI uses .github/nixstead in its place: see docs/operations/ci.md.
+    # Drop the branch once nixstead's main has the command.
+    nixstead = {
+      url = "github:knoxode/nixstead/unstable-and-vm";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        import-tree.follows = "import-tree";
+        # Only its hosts need these.
+        comin.follows = "";
+        disko.follows = "";
+        nixpkgs-bcachefs.follows = "";
+      };
+    };
     # PINNED: neovim only. nixpkgs's neovim 0.13 runs a new `autoread` plugin
     # that needs a writable $HOME, which breaks nvf's spellfile build in the
     # Nix sandbox (nvf-compile-spellfiles exits 1). The rev below is the

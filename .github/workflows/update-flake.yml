@@ -67,6 +67,9 @@ jobs:
       - name: Open automated flake.lock PR
         id: update
         uses: DeterminateSystems/update-flake-lock@v29
+        env:
+          # Reads the private nixstead repo, and nothing else.
+          NIX_CONFIG: extra-access-tokens = github.com/knoxode/nixstead=${{ secrets.NIXSTEAD_TOKEN }}
         with:
           token: ${{ secrets.FLAKE_UPDATE_PAT }}
           pr-title: "chore: update flake.lock"

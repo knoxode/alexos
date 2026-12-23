@@ -117,6 +117,28 @@ A lock-changing merge runs the build on `main` so the new lock's entry lands
 in `main`'s cache scope. Config-only merges skip that build: the key is
 unchanged, so the entry already exists and the rebuild would save nothing.
 
+### The private nixstead input
+
+`nixstead` is a private repo. The build jobs publish their whole store, which would
+include its source, so CI never fetches it: evals and builds replace it with
+`.github/nixstead`, an empty package. A host therefore builds its own last few
+derivations instead of taking them from the cache.
+
+A fine-grained GitHub token (repository: `knoxode/nixstead` only, Contents: read) fetches
+it everywhere else. Don't widen another token instead: whoever can write to nixstead's
+`main` has root on the homelab. The same token goes in two places:
+
+- the `NIXSTEAD_TOKEN` Actions secret, for the lock update;
+- `nixstead/token` in `secrets/default.yaml`, which `modules/core/nixstead.nix` hands to
+  Nix on every host.
+
+A host's first rebuild with the input has to pass the token itself:
+
+```sh
+token=$(sops decrypt --extract '["nixstead"]["token"]' secrets/default.yaml)
+NIX_CONFIG="extra-access-tokens = github.com/knoxode/nixstead=$token" nh os switch
+```
+
 ### Required Status Checks
 
 - `Evaluate gate` (aggregate) — passes on the host evals when builds are skipped, or on `Build` success when they run; required for all PRs and merges

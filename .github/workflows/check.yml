@@ -122,6 +122,10 @@ jobs:
       - name: Check for unused bindings
         run: bash scripts/preflight.sh deadnix
 
+      # The builds replace the nixstead input, and then Nix no longer notices.
+      - name: Check flake.lock matches flake.nix
+        run: bash scripts/preflight.sh lock
+
       - name: Check pinned inputs are recorded in pins.toml
         run: bash scripts/preflight.sh pins
 
@@ -328,6 +332,7 @@ jobs:
           # The -modules, -modules-shrunk and initrd derivations always build
           # on the runner, in minutes, and must not trigger the warning.
           nix build --dry-run --no-update-lock-file \
+            --override-input nixstead "path:$PWD/.github/nixstead" \
             ".#nixosConfigurations.${HOST}.config.system.build.toplevel" 2>&1 | tee dry-run.log
           if awk '/will be built/{b=1} /will be fetched/{b=0} b' dry-run.log |
              grep -Eq '/[a-z0-9]{32}-linux-cachyos[^ /]*-[0-9]+(\.[0-9]+)+\.drv'; then
@@ -353,9 +358,9 @@ jobs:
           # raw-with-logs keeps the Actions log human-readable and small;
           # internal-json was ~1 GB per job. The full log still lands in
           # build.log for the failure-analysis step below.
-          # --no-update-lock-file: a flake.nix/flake.lock mismatch fails here
-          # instead of being repaired in the runner's checkout.
+          # nixstead is private, and everything in this store gets published.
           nix build --keep-going --no-update-lock-file --log-format raw-with-logs --no-link \
+            --override-input nixstead "path:$PWD/.github/nixstead" \
             ".#nixosConfigurations.${{ matrix.host }}.config.system.build.toplevel" 2>&1 | tee build.log
           status=$?
           set -e
