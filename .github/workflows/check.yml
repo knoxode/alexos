@@ -321,10 +321,13 @@ jobs:
         run: |
           # A dry run lists what would be built. The kernel is normally
           # substituted from lantian; a source build costs ~2h per host.
+          # Match only the kernel derivation itself (name ends in the version).
+          # The -modules, -modules-shrunk and initrd derivations always build
+          # on the runner, in minutes, and must not trigger the warning.
           nix build --dry-run --no-update-lock-file \
             ".#nixosConfigurations.${HOST}.config.system.build.toplevel" 2>&1 | tee dry-run.log
           if awk '/will be built/{b=1} /will be fetched/{b=0} b' dry-run.log |
-             grep -Eq 'linux-cachyos[^ ]*\.drv'; then
+             grep -Eq '/[a-z0-9]{32}-linux-cachyos[^ /]*-[0-9]+(\.[0-9]+)+\.drv'; then
             echo "::warning title=Kernel builds from source::linux-cachyos is not substitutable for ${HOST}; expect a ~2h build (see docs/operations/ci.md)."
           fi
 
