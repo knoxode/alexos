@@ -1,10 +1,11 @@
 {
-  flake.modules.nixos.common = {lib, ...}: {
-    config.programs.nvf.settings.vim.notes = {
-      neorg.enable = false;
-      orgmode.enable = false;
-      todo-comments.enable = true;
+  flake.modules.nixos.common = {lib, ...}: let
+    map = key: action: desc: {
+      inherit key action desc;
+      mode = ["n"];
     };
+  in {
+    config.programs.nvf.settings.vim.notes.todo-comments.enable = true;
 
     # Only for the accounts with a vault (alexos.users.<name>.obsidian.enable).
     options.alexos.users = lib.mkOption {
@@ -18,12 +19,8 @@
             enable = true;
             setupOpts = {
               legacy_commands = false;
-              ui = {
-                enable = false;
-              };
-              picker = {
-                name = "telescope.nvim";
-              };
+              ui.enable = false;
+              picker.name = "telescope.nvim";
 
               # New notes are created in the directory of the note being edited,
               # so creating one while in DPhil/Seminars/ keeps it there.
@@ -57,54 +54,14 @@
           extraLuaFiles = [../lua/obsidian.lua];
 
           keymaps = [
-            {
-              key = "<leader>oo";
-              mode = ["n"];
-              action = "<cmd>Obsidian open<cr>";
-              desc = "Open Obsidian note under cursor";
-            }
-            {
-              key = "<leader>off";
-              mode = ["n"];
-              action = "<cmd>Obsidian quick_switch<cr>";
-              desc = "Obsidian - Fuzzy Find Files";
-            }
-            {
-              key = "<leader>ofg";
-              mode = ["n"];
-              action = "<cmd>Obsidian search<cr>";
-              desc = "Search Obsidian vault using fuzzy finder";
-            }
-            {
-              key = "<leader>on";
-              mode = ["n"];
-              action = "<cmd>ObsidianNewInFolder<cr>";
-              desc = "New Obsidian note in a chosen folder";
-            }
-            {
-              key = "<leader>oc";
-              mode = ["n"];
-              action = "<cmd>Obsidian new<cr>";
-              desc = "New Obsidian note in the current directory";
-            }
-            {
-              key = "<leader>ob";
-              mode = ["n"];
-              action = "<cmd>ObsidianBacklinks<cr>";
-              desc = " Obsidian: Show backlinks";
-            }
-            {
-              key = "<leader>ot";
-              mode = ["n"];
-              action = "<cmd>ObsidianToday<cr>";
-              desc = " Obsidian: Open today's note";
-            }
-            {
-              key = "<leader>opi";
-              mode = ["n"];
-              action = "<cmd>ObsidianPasteImg<cr>";
-              desc = " Obsidian: Paste Image from Clipboard (saved into vault)";
-            }
+            (map "<leader>oo" "<cmd>Obsidian open<cr>" "Open Obsidian note under cursor")
+            (map "<leader>off" "<cmd>Obsidian quick_switch<cr>" "Obsidian - Fuzzy Find Files")
+            (map "<leader>ofg" "<cmd>Obsidian search<cr>" "Search Obsidian vault using fuzzy finder")
+            (map "<leader>on" "<cmd>ObsidianNewInFolder<cr>" "New Obsidian note in a chosen folder")
+            (map "<leader>oc" "<cmd>Obsidian new<cr>" "New Obsidian note in the current directory")
+            (map "<leader>ob" "<cmd>ObsidianBacklinks<cr>" " Obsidian: Show backlinks")
+            (map "<leader>ot" "<cmd>ObsidianToday<cr>" " Obsidian: Open today's note")
+            (map "<leader>opi" "<cmd>ObsidianPasteImg<cr>" " Obsidian: Paste Image from Clipboard (saved into vault)")
           ];
         };
       }));

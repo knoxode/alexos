@@ -150,7 +150,7 @@ See `docs/` for details:
 | CI / GitHub Actions | `docs/operations/ci.md` |
 | Ghostty config dump | `docs/reference/ghostty-config.md` |
 | Noctalia settings | `modules/desktop/noctalia/settings.nix` |
-| nvf modules enabled | `docs/reference/nvf-modules.md` |
+| nvf modules enabled | `modules/editor/nvf/vim/settings.nix` |
 
 ### When Modifying Keybindings
 1. Check `docs/keybindings/conflicts.md` for existing conflicts

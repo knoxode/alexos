@@ -34,30 +34,8 @@
 
     config = {
       # `enable` stays off: it would also install the shared settings system-wide.
-      programs.nvf = {
-        settings.vim = {
-          # Pinned to neovim 0.12; see nixpkgs-neovim in flake.nix.
-          package = inputs.nixpkgs-neovim.legacyPackages.${pkgs.stdenv.hostPlatform.system}.neovim-unwrapped;
-          vimAlias = true;
-          viAlias = true;
-          withNodeJs = true;
-          lineNumberMode = "relNumber";
-          enableLuaLoader = true;
-          preventJunkFiles = true;
-          options = {
-            tabstop = 4;
-            shiftwidth = 2;
-            wrap = false;
-          };
-
-          session = {
-            nvim-session-manager.enable = false;
-          };
-          comments = {
-            comment-nvim.enable = true;
-          };
-        };
-      };
+      # Pinned to neovim 0.12; see nixpkgs-neovim in flake.nix.
+      programs.nvf.settings.vim.package = inputs.nixpkgs-neovim.legacyPackages.${pkgs.stdenv.hostPlatform.system}.neovim-unwrapped;
 
       # NixOS defaults EDITOR to nano; sops and others open this instead.
       environment.variables = {
