@@ -108,8 +108,10 @@ For a wrapper whose config or scripts call tools by name, list them:
   way, say why in a comment beside it.
 - Before adding a package, check that no module already installs it.
 - An overlay or patch changes a package's hash, and that of everything containing it, so
-  it no longer comes from the NixOS cache. Avoid it; if it is needed, write down what
-  would let us remove it.
+  it no longer comes from the NixOS cache. Avoid it. If one program needs a patched
+  package, patch it in that program's file and not for the whole system, as
+  `modules/editor/nvf/vim/extendedNixdOpts.nix` does with nixd, and write down what would
+  let us remove it.
 
 ## Before you finish
 
