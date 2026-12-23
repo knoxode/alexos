@@ -76,6 +76,8 @@
         # follow `getSubOptions` through those wrappers.
         # Upstream: https://github.com/nix-community/nixd/issues/738
         (_: prev: {
+          # devenv contains nixd; with the patched one it would build from source.
+          devenv = prev.devenv.override {inherit (prev) nixd;};
           nixd = prev.nixd.override {
             nixt = prev.nixt.overrideAttrs (_: {
               src = prev.applyPatches {

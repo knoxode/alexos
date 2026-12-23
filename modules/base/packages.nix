@@ -37,6 +37,7 @@
       codex
       claude-code
       ddcutil
+      devenv
       inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.dashlane-cli
       discord-canary
       easyeffects
