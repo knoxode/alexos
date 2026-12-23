@@ -25,16 +25,6 @@ local render
 
 -- ---- running aos ---------------------------------------------------------------
 
--- DEV (until the next nh os switch installs `list --json`): read the monitors
--- with the worktree's script. Read-only, so safe. Replace with
--- { "aos", "hypr", "monitor", "list", "--json" }.
-local function list_argv()
-	local script = "/home/shaiikura/alexos/.worktrees/hjem-hyprland/modules/hyprland/bin/monitor.sh"
-	local line = 'export PATH="$PATH:/run/current-system/sw/bin"; bash <(printf "set -euo pipefail\\n"; cat '
-		.. script .. ") list --json"
-	return { "bash", "-c", line }
-end
-
 local function now_seconds()
 	return noctalia.nowMs() / 1000
 end
@@ -44,7 +34,7 @@ local function trimmed(text)
 end
 
 local function refresh()
-	noctalia.runAsync(list_argv(), function(result)
+	noctalia.runAsync({ "aos", "hypr", "monitor", "list", "--json" }, function(result)
 		if result.exitCode ~= 0 then
 			status, failed = "could not read the monitors: " .. trimmed(result.stderr), true
 		else

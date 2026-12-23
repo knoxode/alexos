@@ -42,6 +42,7 @@ local function proxy(path)
 end
 
 local handlers = {}
+local binds = {} -- key chord -> what it runs, for the binds worth checking
 
 _G.hl = proxy("hl")
 rawset(_G, "hl", setmetatable({
@@ -51,6 +52,21 @@ rawset(_G, "hl", setmetatable({
   get_monitors = function()
     return {}
   end,
+  -- Record each bind and, for exec_cmd, the command, so a misspelt id shows.
+  bind = function(keys, dispatcher)
+    binds[keys] = dispatcher
+    calls[#calls + 1] = "hl.bind"
+    return proxy("hl.bind()")
+  end,
+  dsp = setmetatable({
+    exec_cmd = function(command)
+      return { exec = command }
+    end,
+  }, {
+    __index = function(_, key)
+      return proxy("hl.dsp." .. tostring(key))
+    end,
+  }),
 }, {
   __index = function(_, key)
     return proxy("hl." .. key)
@@ -90,6 +106,12 @@ for _, path in ipairs(calls) do
 end
 if monitor_rules < 1 then
   print("FAIL the policy's monitor rule was not applied at load")
+  os.exit(1)
+end
+
+local panel_bind = binds["SUPER + M"]
+if type(panel_bind) ~= "table" or panel_bind.exec ~= "noctalia msg panel-toggle alexos/hypr-layout:layout" then
+  print("FAIL SUPER + M does not open the monitor layout panel: " .. tostring(panel_bind and panel_bind.exec))
   os.exit(1)
 end
 

@@ -429,8 +429,19 @@ look may be missed; the log's own clock is used, never the time now.
 the monitors from `aos hypr monitor list --json` and applies changes with
 `aos hypr monitor set`. It holds no rules of its own. Whether a place is free,
 which workspaces a monitor owns and what gets saved are decided by the command
-and the Lua config, so the panel and the command line cannot disagree. Open it
-with `noctalia msg panel-open alexos/hypr-layout:layout`.
+and the Lua config, so the panel and the command line cannot disagree.
+
+- **Open it** with `SUPER + M` (`noctalia msg panel-toggle alexos/hypr-layout:layout`).
+- **Installed** declaratively: `modules/home/noctalia/main.nix` has a `path`
+  plugin source (`alexos`, the plugins directory as copied into the store, which
+  Noctalia treats as read-only) and `alexos/hypr-layout` in `plugins.enabled`. A
+  rebuild installs it; nothing is clicked.
+- **Developing it:** the store copy cannot be edited, so for a live loop add the
+  checkout as another source by hand
+  (`noctalia msg plugins source add dev path <checkout>/modules/hyprland/noctalia-plugins`),
+  take `alexos/hypr-layout` out of `plugins.enabled` meanwhile (the id would clash
+  between the two sources) and edits to `.luau` files hot-reload. Agent shells
+  need `WAYLAND_DISPLAY=wayland-1` for `noctalia msg`.
 
 - **Map and drag.** Each monitor is a rectangle (its logical size: pixels
   divided by scale), with a drag handle in the middle and a drop zone on each

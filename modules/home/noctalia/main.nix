@@ -433,7 +433,7 @@ in {
         };
       };
       plugins = {
-        enabled = [];
+        enabled = ["alexos/hypr-layout"];
         source = [
           {
             enabled = true;
@@ -446,6 +446,18 @@ in {
             kind = "git";
             location = "https://github.com/noctalia-dev/community-plugins";
             name = "community";
+          }
+          {
+            # Our own plugins, from this repo. A path source is read-only and
+            # immutable, which is what Nix-managed plugins want: this is the
+            # copy in the store, so a rebuild installs it. (While developing a
+            # plugin, add the checkout as a second source by hand instead:
+            # noctalia msg plugins source add dev path ~/alexos/modules/hyprland/noctalia-plugins
+            # and remove this one's enabled entry, since the id would clash.)
+            enabled = true;
+            kind = "path";
+            location = "${../../hyprland/noctalia-plugins}";
+            name = "alexos";
           }
         ];
       };

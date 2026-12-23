@@ -14,6 +14,8 @@ local closeWindowBind = hl.bind(shared.mainMod .. " + Q", hl.dsp.window.close())
 -- closeWindowBind:set_enabled(false)
 hl.bind(shared.mainMod .. " + R", hl.dsp.exec_cmd("noctalia msg panel-toggle launcher"))
 hl.bind(shared.mainMod .. " + E", hl.dsp.exec_cmd(shared.fileManager))
+-- The monitor layout panel (noctalia-plugins/hypr-layout). M for monitors.
+hl.bind(shared.mainMod .. " + M", hl.dsp.exec_cmd("noctalia msg panel-toggle alexos/hypr-layout:layout"))
 hl.bind(shared.mainMod .. " + W", hl.dsp.exec_cmd("firefox-nightly"))
 hl.bind(shared.mainMod .. " + ALT + Space", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(shared.mainMod .. " + SHIFT + S", hl.dsp.exec_cmd('grim -g "$(slurp -d)" - | wl-copy'))
