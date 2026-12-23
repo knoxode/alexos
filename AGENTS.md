@@ -64,7 +64,7 @@ Shared or per account:
 - A program's config goes in `flake.wrappers.<program>`, not in the home
   (`docs/architecture/wrappers.md`). Hyprland is the exception: it reloads live.
 - A module gives every account something by extending the `alexos.users` submodule
-  (see `modules/desktop/grim/grim.nix`), and only the owner with `lib.mkIf config.owner` in it.
+  (see `modules/desktop/noctalia/main.nix`), and only the owner with `lib.mkIf config.owner` in it.
 
 ## Working Principles
 - Smallest change that satisfies the request

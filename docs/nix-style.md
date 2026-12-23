@@ -20,6 +20,11 @@ package once.
   loads nowhere and nothing warns.
 - **Keep everything about a feature in its file**, including its package, overlay and
   aliases. Not in `modules/base/system.nix` because that is where overlays are.
+  The same goes for:
+  - its options: declare an option in the file that reads it;
+  - its secrets, beside the service that uses them;
+  - its firewall ports, beside the service that listens on them;
+  - its binary cache, which goes when the flake input it served goes.
 - **Do not split further than features.** Neovim's on/off switches are one file,
   `modules/editor/nvf/vim/settings.nix`, not one file per plugin.
 - **No Home Manager and no config files written to the home** when a NixOS option or
@@ -60,7 +65,7 @@ One that needs packages or config asks only for those:
 
 - No `{...}:` or `_:` in front of a module that uses no arguments.
 - No quotes around a name unless Nix needs them: `nixos.razer`, not `nixos."razer"`.
-  `".config/grim"` and `"lock@eDP-1"` need them.
+  `".config/btop"` and `"lock@eDP-1"` need them.
 - One setting in a group goes on one line: `ui.enable = false;`.
 - Repeated entries get a small local function, as `map` does for the keys in
   `modules/editor/nvf/vim/keymaps.nix`. Nothing larger until it is needed twice.
