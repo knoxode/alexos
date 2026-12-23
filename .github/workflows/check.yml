@@ -275,8 +275,8 @@ jobs:
       - name: Restore nix store (prior lock-PR/merge builds warm this)
         uses: nix-community/cache-nix-action@v7
         with:
-          primary-key: build-${{ matrix.host }}-v2-${{ hashFiles('flake.lock') }}
-          restore-prefixes-all-matches: build-${{ matrix.host }}-v2-
+          primary-key: build-${{ matrix.host }}-v3-${{ hashFiles('flake.lock') }}
+          restore-prefixes-all-matches: build-${{ matrix.host }}-v3-
           # Bound each entry so three host caches fit inside the 10 GB
           # repo-wide GHA cache; paths beyond the cap are covered by cachix.
           gc-max-store-size: 3G
