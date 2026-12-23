@@ -6,14 +6,13 @@ local COVER = 330
 local RING = COVER + 24
 local WIDTH = 640
 local HEIGHT = 560
--- Room for the bars of the visualizer that lockscreen.nix puts around the cover.
+-- Room for the bars that lockscreen.nix puts around the cover.
 local BARS = 125
 local DEGREES_PER_SECOND = 20
 
 local angle = 0
 local coverUrl = ""
 local coverPath: string? = nil
-local downloaded: string? = nil
 
 -- Players give a file, or a link that has to be fetched first. Only the current
 -- cover is kept.
@@ -21,10 +20,7 @@ local function loadCover(url: string)
 	if url == coverUrl then
 		return
 	end
-	if downloaded ~= nil then
-		noctalia.removeFile(downloaded)
-	end
-	coverUrl, coverPath, downloaded = url, nil, nil
+	coverUrl, coverPath = url, nil
 	if string.sub(url, 1, 7) == "file://" then
 		coverPath = noctalia.string.urlDecode(string.sub(url, 8))
 	elseif string.sub(url, 1, 8) == "https://" then
@@ -32,10 +28,15 @@ local function loadCover(url: string)
 		if directory == nil then
 			return
 		end
-		local path = `{directory}/{string.sub(noctalia.string.urlEncode(url), -100)}`
-		noctalia.download(url, path, function(ok: boolean)
+		local name = string.sub(noctalia.string.urlEncode(url), -100)
+		for _, old in noctalia.listDir(directory) or {} do
+			if string.sub(old, 1, #name) ~= name then
+				noctalia.removeFile(`{directory}/{old}`)
+			end
+		end
+		noctalia.download(url, `{directory}/{name}`, function(ok: boolean)
 			if ok and url == coverUrl then
-				coverPath, downloaded = path, path
+				coverPath = `{directory}/{name}`
 				update()
 			end
 		end)
@@ -53,7 +54,6 @@ local function cover()
 		radius = COVER / 2,
 		fit = "cover",
 		rotation = angle,
-		onClick = "playPause",
 	})
 end
 
@@ -67,7 +67,6 @@ function update()
 	loadCover(player.artUrl)
 	local progress = if player.lengthMs > 0 then player.positionMs / player.lengthMs else 0
 	desktopWidget.render(ui.column({ width = WIDTH, height = HEIGHT, align = "center" }, {
-		ui.column({ width = RING, height = RING, align = "center", justify = "center" }, { cover() }),
 		ui.ring({
 			width = RING,
 			height = RING,
@@ -75,8 +74,16 @@ function update()
 			progress = progress,
 			fill = "primary",
 			track = "on_surface/0.2",
-			translateY = -RING,
 		}),
+		-- After the ring, which would otherwise take the clicks.
+		ui.column({
+			width = RING,
+			height = RING,
+			align = "center",
+			justify = "center",
+			translateY = -RING,
+			onClick = "playPause",
+		}, { cover() }),
 		ui.column({ align = "center", gap = 4, translateY = BARS - RING }, {
 			ui.label({ text = player.title, fontSize = 30, fontWeight = "bold", maxWidth = WIDTH, maxLines = 1, shadow = true }),
 			ui.label({

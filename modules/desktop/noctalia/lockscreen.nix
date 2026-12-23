@@ -40,10 +40,11 @@
       height = 60;
       settings = text "{:%A, %d %B}" "on_surface" "Roboto Flex";
     };
+    # The gap above leaves room for "Caps Lock is on" and wrong-password messages.
     login = {
       type = "login_box";
       left = 400;
-      y = 1100;
+      y = 1130;
       width = 520;
       height = 70;
       settings = {
@@ -66,8 +67,9 @@
         show_forecast = true;
       };
     };
-    # Bars that move with the music, around the album cover of `record`.
-    visualizer = {
+    # Bars that move with the music, around the album cover of `record`. Noctalia stacks
+    # widgets by name, so this must sort before `record` or it takes the cover's clicks.
+    bars = {
       type = "fancy_audio_visualizer";
       right = 380;
       y = 940;
