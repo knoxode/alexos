@@ -79,12 +79,6 @@
       description = "Enable the NVIDIA container toolkit.";
     };
 
-    hotplugMonitor = lib.mkOption {
-      type = lib.types.bool;
-      default = false;
-      description = "Run the display hotplug monitor user service.";
-    };
-
     suspendOnIdle = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -135,27 +129,6 @@
       };
       default = {};
       description = "PCI bus IDs for NVIDIA PRIME offload.";
-    };
-
-    hyprland = lib.mkOption {
-      type = lib.types.submodule {
-        options = {
-          latitude = lib.mkOption {
-            type = lib.types.float;
-            default = 0.0;
-          };
-          longitude = lib.mkOption {
-            type = lib.types.float;
-            default = 0.0;
-          };
-          keyboards = lib.mkOption {
-            type = lib.types.attrsOf (lib.types.listOf lib.types.str);
-            default = {};
-          };
-        };
-      };
-      default = {};
-      description = "Host data used to generate Hyprland's host.lua and devices.lua.";
     };
   };
 }

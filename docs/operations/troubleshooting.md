@@ -57,7 +57,7 @@ needed):
 nixpkgs.overlays = [(final: prev: {broken-pkg = prev.broken-pkg_lastGood;})];
 ```
  
-Commit with message: `pin: <pkg> — Revert when nixpkgs#<PR> lands`. The pin tracker opens an issue for it when the commit lands on `main`. Remove the pin with an `unpin: <pkg> — ...` commit so the tracker closes the issue automatically.
+Pin the input to a rev in `flake.nix` and add a table for it to `pins.toml` (reason, revert_when, since, track); CI (`scripts/preflight.sh pins`) fails if either is missing. Commit with message: `pin: <pkg> — Revert when nixpkgs#<PR> lands`. The pin tracker opens an issue for the entry once it is on `main`, comments weekly with its age and how far upstream has moved, and closes it when you delete the table (commit `unpin: <pkg> — ...`).
  
 This is the same pattern as the long-standing `nixpkgs-snapgene` pin.
  
@@ -108,7 +108,7 @@ nixpkgs input did not move that day.
 |---------|--------------|-----|
 | Lock PR fails to build | Any moved input (including nixpkgs HEAD) | Pin the input to a last-good rev |
 | Config evaluates but doesn't build | Runtime dependency missing | Check `buildInputs` / `nativeBuildInputs` |
-| Hyprland reload breaks | Lua error in event handler | Check `~/.local/state/hypr/alexos.log` |
+| Hyprland reload breaks | Lua error in event handler | Check `~/.local/state/hypr/alexos.jsonl` (`jq -c 'select(.level == "error")'`) |
 | Home Manager switch fails | Option value changed type | Check option docs at <https://search.nixos.org/options> |
 
 ---

@@ -13,6 +13,7 @@
 #   preflight.sh wifi-test      Wi-Fi powersave policy test
 #   preflight.sh deadnix        unused Nix bindings
 #   preflight.sh lock           flake.lock matches flake.nix (no rewrite)
+#   preflight.sh pins           pins.toml matches the rev-fixed flake inputs
 #   preflight.sh hyprland       Lua/Luau test suites of modules/hyprland
 #   preflight.sh eval [HOST..]  evaluate host closures (derivation only, no
 #                               build); no HOST means every nixosConfiguration
@@ -32,13 +33,9 @@ check_fmt() {
 # Every tracked bash script, so new ones are covered without editing a list.
 # Excluded: dotfiles/ (vendored third-party scripts) and zsh (unsupported).
 # A sourced fragment without a shebang needs a shell=bash directive comment.
-#
-# TEMPORARY: displayHotplugMonitor is exempt because hermes/hjem-hyprland
-# deletes it; drop that pathspec once that branch has merged.
 check_shellcheck() {
   local files
-  mapfile -d '' -t files < <(git ls-files -z '*.sh' '*.bash' \
-    ':!:dotfiles/**' ':!:modules/home/displayHotplugMonitor/**')
+  mapfile -d '' -t files < <(git ls-files -z '*.sh' '*.bash' ':!:dotfiles/**')
   nix run nixpkgs#shellcheck -- "${files[@]}"
 }
 
@@ -62,6 +59,10 @@ check_lint() {
 # host's next rebuild.
 check_lock() {
   nix flake metadata --no-update-lock-file >/dev/null
+}
+
+check_pins() {
+  bash scripts/pins.sh check
 }
 
 # The Hyprland module's own suites (plain Lua, Luau, zsh completion). Skipped
@@ -97,9 +98,11 @@ case "$cmd" in
   all)
     check_lint
     check_lock
+    check_pins
     check_hyprland
     check_eval
     ;;
+  pins) check_pins ;;
   lint) check_lint ;;
   fmt) check_fmt ;;
   shellcheck) check_shellcheck ;;

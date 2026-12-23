@@ -122,6 +122,9 @@ jobs:
       - name: Check for unused bindings
         run: bash scripts/preflight.sh deadnix
 
+      - name: Check pinned inputs are recorded in pins.toml
+        run: bash scripts/preflight.sh pins
+
   eval:
     name: Evaluate ${{ matrix.host }}
     needs: [changes]
@@ -464,7 +467,7 @@ jobs:
             }
             
             md += `**Suggested fix:** Add a temporary overlay in \`modules/core/system.nix\` (vendor the package under \`modules/packages/\` if needed), or pin the offending input in \`flake.nix\`.\n`;
-            md += `Commit with message: \`pin: <pkg> — Revert when nixpkgs#<PR> lands\`\n`;
+            md += `Record the pin in \`pins.toml\` (reason, revert_when) next to the rev in \`flake.nix\`; Commit with message: \`pin: <pkg> — Revert when nixpkgs#<PR> lands\`\n`;
             
             // PR comments cap at 64 KiB; truncate defensively.
             if (md.length > 50000) {

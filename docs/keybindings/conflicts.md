@@ -2,7 +2,7 @@
 
 **Last updated**: 2026-11-08
 
-**Generated from**: `modules/home/hyprland/binds.lua`, `modules/home/ghostty.nix`, `modules/home/nvf/vim/keymaps.nix`, `modules/home/tmux/tmux.nix`, `modules/home/yazi/keymap.nix`, `modules/home/noctalia/main.nix`
+**Generated from**: `modules/hyprland/lua/binds.lua`, `modules/home/ghostty.nix`, `modules/home/nvf/vim/keymaps.nix`, `modules/home/tmux/tmux.nix`, `modules/home/yazi/keymap.nix`, `modules/home/noctalia/main.nix`
 
 ---
 
@@ -90,7 +90,7 @@ When modifying keybindings:
 
 1. **Check this file** for existing conflicts
 2. **Verify current bindings** in each config:
-   - `modules/home/hyprland/binds.lua`
+   - `modules/hyprland/lua/binds.lua`
    - `modules/home/ghostty.nix`
    - `modules/home/nvf/vim/keymaps.nix`
    - `modules/home/tmux/tmux.nix`

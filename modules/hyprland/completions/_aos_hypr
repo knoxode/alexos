@@ -1,0 +1,292 @@
+#autoload
+# Completion for `aos hypr`, delegated from `aos` (see modules/core/aos.nix).
+# The words array arrives rewritten: words[1] is "aos-hypr", words[2] the command.
+
+_aos_hypr_state() {
+  print -r -- "${XDG_STATE_HOME:-$HOME/.local/state}/hypr"
+}
+
+# Every operation name in the log, from every segment of every call path.
+_aos_hypr_ops() {
+  local state expl
+  local -a files ops
+  state="$(_aos_hypr_state)"
+  files=($state/alexos-*.jsonl(N) $state/alexos.jsonl(N))
+  (( $#files )) || return 1
+  (( $+commands[jq] )) || return 1
+  ops=(${(f)"$(cat $files | jq -Rr 'fromjson? | (.path // .op // "") | split(">")[]' 2>/dev/null | sort -u)"})
+  (( $#ops )) || return 1
+  _wanted operations expl 'operation' compadd -a ops
+}
+
+# The globs already in the debug file.
+_aos_hypr_rules() {
+  local file expl
+  local -a globs
+  file="$(_aos_hypr_state)/debug"
+  [[ -r $file ]] || return 1
+  globs=(${(f)"$(awk 'NF && $1 !~ /^#/ { print $1 }' $file)"})
+  (( $#globs )) || return 1
+  _wanted rules expl 'debug rule' compadd -a globs
+}
+
+# The monitors Hyprland reports now, as JSON. Empty when it cannot be asked.
+_aos_hypr_live_monitors() {
+  (( $+commands[hyprctl] && $+commands[jq] )) || return 1
+  timeout 2 hyprctl monitors -j 2>/dev/null
+}
+
+_aos_hypr_monitor_names() {
+  local expl
+  local -a names
+  names=(${(f)"$(_aos_hypr_live_monitors | jq -r '.[].name' 2>/dev/null)"})
+  (( $#names )) || return 1
+  _wanted monitors expl 'monitor' compadd -a names
+}
+
+# right-of:NAME and so on, for every connected monitor, and auto.
+_aos_hypr_positions() {
+  local expl side name
+  local -a names combos
+  names=(${(f)"$(_aos_hypr_live_monitors | jq -r '.[].name' 2>/dev/null)"})
+  for side in right-of left-of above below; do
+    for name in $names; do
+      combos+=("$side:$name")
+    done
+  done
+  combos+=(auto)
+  _wanted positions expl 'position' compadd -a combos
+}
+
+# The modes the monitor named earlier on the line lists.
+_aos_hypr_monitor_modes() {
+  local expl
+  local -a modes
+  local name="$words[2]"
+  modes=(${(f)"$(_aos_hypr_live_monitors | jq -r --arg n "$name" '.[] | select(.name == $n) | .availableModes[]? | sub("Hz$"; "")' 2>/dev/null)"})
+  modes+=(auto)
+  _wanted modes expl 'mode' compadd -a modes
+}
+
+local -a subcommands
+subcommands=(
+  'status:is the config healthy right now'
+  'monitor:where monitors sit, their mode and scale'
+  'sun:sunrise and sunset, which the brightness window follows'
+  'logs:read and follow the operation log'
+  'debug:choose what the config logs, or dry-runs'
+  'explain:show the last plan an operation made'
+  'ipc:call named entry points in the running config'
+)
+# `dev` is only offered where it is installed.
+(( $+commands[aos-hypr-dev] )) && subcommands+=('dev:development tools (relink, test)')
+
+if (( CURRENT == 2 )); then
+  _describe -t commands 'aos hypr command' subcommands
+  return
+fi
+
+local sub="$words[2]"
+# From here the sub-command is the "command": words[1] = aos-hypr-<sub>.
+words=("aos-hypr-$sub" "${(@)words[3,-1]}")
+(( CURRENT -= 1 ))
+
+case "$sub" in
+  status)
+    _arguments -s \
+      '--color[when to use colour]:when:(auto always never)' \
+      '(- *)'{-h,--help}'[show help]'
+    ;;
+  sun)
+    local -a sun_commands
+    sun_commands=(
+      'show:what is known now'
+      'fetch:look the times up and save them'
+    )
+    if (( CURRENT == 2 )); then
+      _describe -t commands 'sun command' sun_commands
+      return
+    fi
+    case "$words[2]" in
+      fetch)
+        words=("aos-hypr-sun-fetch" "${(@)words[3,-1]}")
+        (( CURRENT -= 1 ))
+        _arguments -s '--force[ignore the tried a minute ago guard, and say what went wrong]'
+        ;;
+    esac
+    ;;
+  monitor)
+    local -a monitor_commands
+    monitor_commands=(
+      'list:what is connected, and what is saved for it'
+      'set:save a monitor'"'"'s position, mode, scale or rank'
+      'save:save the layout as it is now'
+      'reset:forget the saved setup, or one monitor'"'"'s mode and scale'
+      'keep:confirm a change made with --confirm'
+      'revert:undo a change made with --confirm, now'
+      'pending:is a change waiting to be confirmed?'
+    )
+    if (( CURRENT == 2 )); then
+      _describe -t commands 'monitor command' monitor_commands
+      return
+    fi
+    case "$words[2]" in
+      set)
+        # words[1] = aos-hypr-monitor, words[2] = set: move along once more
+        words=("aos-hypr-monitor-set" "${(@)words[3,-1]}")
+        (( CURRENT -= 1 ))
+        _arguments -s \
+          '1:monitor:_aos_hypr_monitor_names' \
+          '--position[where it sits]:position:_aos_hypr_positions' \
+          '--mode[a mode the monitor lists]:mode:_aos_hypr_monitor_modes' \
+          '--scale[scale]:scale:(1 1.25 1.5 1.75 2 auto)' \
+          '--rank[which workspaces it owns, 1 first]:rank:(1 2 3 4)' \
+          '(--insert)--replace[if the place is taken: take it, the other goes to the far right]' \
+          '(--replace)--insert[if the place is taken: take it, the other moves beside it]' \
+          '--confirm[undo the change after N seconds unless kept]:seconds:(5 10 15 30 60)' \
+          '(- *)'{-h,--help}'[show help]'
+        ;;
+      reset)
+        if (( CURRENT == 3 )); then
+          local -a reset_words
+          reset_words=('setup:the arrangement saved for the monitors connected now')
+          _describe -t what 'forget' reset_words
+          _aos_hypr_monitor_names
+        fi
+        ;;
+      pending)
+        compadd -- --json
+        ;;
+      list)
+        if [[ $words[CURRENT-1] == --color ]]; then
+          compadd auto always never
+        else
+          compadd -- --color --json
+        fi
+        ;;
+    esac
+    ;;
+  logs)
+    _arguments -s \
+      '(-f --follow)'{-f,--follow}'[keep following new records]' \
+      '(-p --path)'{-p,--path}'[only operations matching a glob]:glob:_aos_hypr_ops' \
+      '(-l --level)'{-l,--level}'[this level and more severe]:level:(error warn info debug trace)' \
+      '(-s --since)'{-s,--since}'[only records newer than a duration]:duration:(30s 10m 1h 6h 1d 3d)' \
+      '--since-last[only records not seen yet; looking moves the marker]' \
+      '(-n --last)'{-n,--last}'[only the last N records]:count:' \
+      '(-v --verbose -r --raw)'{-v,--verbose}'[full call path and all data, not the summary]' \
+      '(-r --raw -v --verbose)'{-r,--raw}'[print JSON lines]' \
+      '--width[cut lines to N columns, 0 never cuts]:columns:(0 80 100 120)' \
+      '--files[list the log files]' \
+      '--color[when to use colour]:when:(auto always never)' \
+      '(- *)'{-h,--help}'[show help]'
+    ;;
+  explain)
+    _arguments -s \
+      '(-n --last)'{-n,--last}'[how many plans to show]:count:' \
+      '--color[when to use colour]:when:(auto always never)' \
+      '(- *)'{-h,--help}'[show help]' \
+      '1:operation:_aos_hypr_ops'
+    ;;
+  debug)
+    local -a debug_commands expl
+    debug_commands=(
+      'list:show the rules'
+      'set:replace the rule for a glob'
+      'unset:remove the rule for a glob'
+      'clear:remove every rule'
+    )
+    if (( CURRENT == 2 )); then
+      _describe -t commands 'debug command' debug_commands
+      return
+    fi
+    case "$words[2]" in
+      list)
+        if [[ $words[CURRENT-1] == --color ]]; then
+          compadd auto always never
+        else
+          compadd -- --color
+        fi
+        ;;
+      set)
+        if (( CURRENT == 3 )); then
+          _aos_hypr_ops || _aos_hypr_rules
+        else
+          _wanted words expl 'debug word' compadd off error warn info debug trace dryrun live
+          compadd -S '' -- 'skip='
+        fi
+        ;;
+      unset)
+        (( CURRENT == 3 )) && _aos_hypr_rules
+        ;;
+    esac
+    ;;
+  ipc)
+    local -a ipc_commands
+    ipc_commands=(
+      'call:run an entry point'
+      'list:show the registered entry points'
+    )
+    if (( CURRENT == 2 )); then
+      _describe -t commands 'ipc command' ipc_commands
+      return
+    fi
+    case "$words[2]" in
+      call)
+        local registry="$(_aos_hypr_state)/ipc.json"
+        [[ -r $registry ]] || return 1
+        # `-v` may come first; everything after it shifts one word along.
+        local shift_by=0
+        [[ $words[3] == (-v|--verbose) ]] && shift_by=1
+        if (( CURRENT == 3 + shift_by )); then
+          local -a entries
+          entries=(${(f)"$(jq -r 'to_entries[] | "\(.key):\(.value.description | gsub(":"; "\\:"))"' $registry 2>/dev/null)"})
+          _describe -t entry-points 'entry point' entries
+          (( shift_by == 0 )) && compadd -- -v
+        elif (( CURRENT > 3 + shift_by )); then
+          # The choices of the argument at this position, from the registry.
+          local -a choices
+          local expl
+          choices=(${(f)"$(jq -r --arg n "$words[3+shift_by]" --argjson i $((CURRENT - 4 - shift_by)) '.[$n].args[$i].choices // [] | .[]' $registry 2>/dev/null)"})
+          (( $#choices )) && _wanted choices expl 'argument' compadd -a choices
+        fi
+        ;;
+      list)
+        if [[ $words[CURRENT-1] == --color ]]; then
+          compadd auto always never
+        else
+          compadd -- --color
+        fi
+        ;;
+    esac
+    ;;
+  dev)
+    local -a dev_commands
+    dev_commands=(
+      'relink:point ~/.config/hypr at a checkout, reversibly'
+      'test:run the test suites'
+    )
+    if (( CURRENT == 2 )); then
+      _describe -t commands 'dev command' dev_commands
+      return
+    fi
+    case "$words[2]" in
+      relink)
+        if (( CURRENT == 3 )); then
+          local -a relink_words
+          relink_words=('on:link at a checkout' 'off:restore what was there' 'status:show the state')
+          _describe -t commands 'relink' relink_words
+        elif (( CURRENT == 4 )) && [[ $words[3] == on ]]; then
+          _files -/
+        fi
+        ;;
+      test)
+        if (( CURRENT == 3 )); then
+          local -a suites
+          suites=('lua:plain-Lua suites' 'headless:headless-monitor test in the running session')
+          _describe -t commands 'suite' suites
+        fi
+        ;;
+    esac
+    ;;
+esac

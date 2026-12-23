@@ -1,0 +1,16 @@
+# Flake inputs deliberately held back from `nix flake update`.
+#
+# One table per pin, named after the input in flake.nix, which must be fixed
+# to a rev there (url = "github:owner/repo/<rev>"). `scripts/pins.sh check`
+# (CI) fails if a rev-fixed input has no entry here or an entry has no
+# matching input. `scripts/pins.sh report` and pin-tracker.yml turn the
+# entries into reminders: age, and how far upstream has moved on.
+#
+# Fields: reason, revert_when (the condition that lets the pin go),
+#         since (YYYY-MM-DD), track (upstream branch to compare against).
+#
+[nixpkgs-neovim]
+reason      = "neovim 0.13's autoread plugin breaks nvf-compile-spellfiles in the Nix sandbox"
+revert_when = "nvf or nixpkgs runs mkspell with --noplugin or a writable HOME"
+since       = "2026-12-22"
+track       = "nixos-unstable"

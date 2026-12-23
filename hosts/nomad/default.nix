@@ -8,7 +8,6 @@
     gaming = true;
     eacGaming = true;
     razer = true;
-    hotplugMonitor = true;
 
     gpuBusIds = {
       intel = "PCI:0:2:0";
@@ -20,18 +19,20 @@
         vendor = "0x8086";
       };
     };
+  };
 
-    hyprland = {
-      latitude = 51.75;
-      longitude = -1.25;
-      keyboards = {
-        us = [];
-        gb = [
-          "razer-razer-blade"
-          "razer-razer-blade-1"
-          "razer-razer-blade-3"
-        ];
-      };
+  alexos.hyprland = {
+    tools.dev.users = ["shaiikura"];
+    latitude = 51.75;
+    longitude = -1.25;
+    policy.primary = "internal";
+    keyboards = {
+      us = [];
+      gb = [
+        "razer-razer-blade"
+        "razer-razer-blade-1"
+        "razer-razer-blade-3"
+      ];
     };
   };
 }

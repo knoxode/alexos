@@ -14,6 +14,6 @@ creation_rules:
   - path_regex: secrets/hosts/reuby\.yaml$
     key_groups:
       - age: [*alex, *reuby]
-  - path_regex: secrets/(default|hermes)\.yaml$
+  - path_regex: secrets/(default|hermes|cachix)\.yaml$
     key_groups:
       - age: [*alex, *nomad, *node, *reuby]

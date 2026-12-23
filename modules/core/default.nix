@@ -2,6 +2,7 @@
   imports = [
     (inputs.import-tree ./sops)
     ./host.nix
+    ./aos.nix
     ./avahi.nix
     ./auto-update.nix
     ./bluetooth.nix

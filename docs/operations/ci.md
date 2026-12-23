@@ -148,9 +148,14 @@ On red build, failure-analysis step posts PR comment with:
 **Fix flow:** Maintainer commits overlay to lock PR branch → gate re-runs green → auto-merge.
 When upstream fixes it, revert overlay → the next periodic update picks up the fixed rev.
  
-**Pin tracking:** `pin-tracker.yml` scans the last 30 days for
-`pin: <pkg> — Revert when ...` commits on every push to `main` (plus weekly)
-and opens one issue per pin. A later `unpin: <pkg> — ...` commit closes it.
+**Pin tracking:** `pins.toml` lists every flake input held at a fixed rev
+(reason, revert_when, since, track). `scripts/pins.sh check` (Lint) fails when
+a rev-fixed input has no entry or an entry has no such input. `pin-tracker.yml`
+runs when `pins.toml` changes on `main` and every Monday: it keeps one issue per
+pin (age, upstream drift), comments weekly so the issue notifies again, reopens
+it if closed early, and closes it when the entry is removed. `scripts/pins.sh
+report [--ref origin/main]` prints the same summary locally; the weekly Discord digest
+is a Hermes cron job that runs it (outside the repo). Keep the `pin:`/`unpin:` commit subjects as the changelog.
  
 ---
 
