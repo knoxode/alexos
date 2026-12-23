@@ -9,8 +9,8 @@
 # Fields: reason, revert_when (the condition that lets the pin go),
 #         since (YYYY-MM-DD), track (upstream branch to compare against).
 #
-# [nixpkgs-neovim]
-# reason      = "neovim 0.13's autoread plugin breaks nvf-compile-spellfiles in the Nix sandbox"
-# revert_when = "nvf or nixpkgs runs mkspell with --noplugin or a writable HOME"
-# since       = "2026-12-22"
-# track       = "nixos-unstable"
+[nixpkgs-neovim]
+reason      = "neovim 0.13's autoread plugin breaks nvf-compile-spellfiles in the Nix sandbox"
+revert_when = "nvf or nixpkgs runs mkspell with --noplugin or a writable HOME"
+since       = "2026-12-22"
+track       = "nixos-unstable"
