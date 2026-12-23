@@ -1,7 +1,7 @@
 # Boot policy shared by every host.
 #
 # - alexos.host.bootloader picks the loader; systemd-boot is the default and
-#   the target for every host. "grub" is transitional (see host.nix).
+#   the target for every host. "grub" is transitional (see the option below).
 # - Hosts only add the ESP device, plus anything that follows from the machine
 #   (e.g. a lower configurationLimit for a small ESP).
 # - systemd-boot copies each kernel and initrd onto the ESP (about 75 MB per
@@ -27,6 +27,19 @@
   }: let
     loader = config.alexos.host.bootloader;
   in {
+    options.alexos.host = {
+      bootloader = lib.mkOption {
+        type = lib.types.enum ["systemd-boot" "grub"];
+        default = "systemd-boot";
+        description = ''
+          Boot loader for this host. "grub" is a transitional setting for hosts
+          that have not yet been migrated by hand; the migration needs someone at
+          the machine, so a rebuild must never change it silently. Remove the
+          grub branch in modules/hardware/boot/boot.nix once every host is migrated.
+        '';
+      };
+    };
+
     config = lib.mkMerge [
       {
         boot.loader = {
