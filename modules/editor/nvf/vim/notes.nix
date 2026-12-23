@@ -2,8 +2,11 @@
   flake.modules.homeManager."nvf" = {
     config,
     lib,
+    osConfig,
     ...
-  }: {
+  }: let
+    obsidian = osConfig.alexos.users.${config.home.username}.obsidian;
+  in {
     config = lib.mkMerge [
       {
         programs.nvf.settings.vim.notes =
@@ -12,7 +15,7 @@
             orgmode.enable = false;
             todo-comments.enable = true;
           }
-          // lib.optionalAttrs config.alexos.user.obsidian.enable {
+          // lib.optionalAttrs obsidian.enable {
             obsidian = {
               enable = true;
               setupOpts = {
@@ -55,7 +58,7 @@
           };
       }
 
-      (lib.mkIf config.alexos.user.obsidian.enable {
+      (lib.mkIf obsidian.enable {
         programs.nvf.settings.vim.extraLuaFiles = [../lua/obsidian.lua];
 
         programs.nvf.settings.vim.keymaps = [

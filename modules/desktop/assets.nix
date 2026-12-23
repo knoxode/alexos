@@ -1,10 +1,11 @@
 {
   flake.modules.homeManager."desktop-assets" = {
     config,
+    osConfig,
     pkgs,
     ...
   }: let
-    user = config.alexos.user;
+    user = osConfig.alexos.users.${config.home.username};
 
     mainUrl = "https://pub-5091b3de9360409687d69cad055e35dc.r2.dev";
     wallpapers = pkgs.fetchurl {
