@@ -26,7 +26,6 @@
           enable = true;
           profileNames = [mainUserProfile];
         };
-        nvf.enable = false;
       };
     };
   };

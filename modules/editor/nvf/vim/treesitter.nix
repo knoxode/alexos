@@ -1,5 +1,5 @@
 {
-  flake.modules.homeManager."nvf" = {pkgs, ...}: {
+  flake.modules.nixos."nvf" = {pkgs, ...}: {
     programs.nvf = {
       settings.vim.treesitter = {
         enable = true;

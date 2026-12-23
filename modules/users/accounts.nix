@@ -28,9 +28,6 @@
     imports = [inputs.home-manager.nixosModules.home-manager];
 
     home-manager = {
-      sharedModules = [
-        inputs.nvf.homeModules.default
-      ];
       useUserPackages = true;
       useGlobalPkgs = true;
       backupFileExtension = "backup";

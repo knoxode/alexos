@@ -1,44 +1,73 @@
 {
-  flake.modules.homeManager."nvf" = {
+  flake.modules.nixos."nvf" = {
     config,
     inputs,
+    lib,
+    options,
     pkgs,
     ...
-  }: {
-    programs.nvf = {
-      enable = true;
-      settings.vim = {
-        # Pinned to neovim 0.12; see nixpkgs-neovim in flake.nix.
-        package = inputs.nixpkgs-neovim.legacyPackages.${pkgs.stdenv.hostPlatform.system}.neovim-unwrapped;
-        vimAlias = true;
-        viAlias = true;
-        withNodeJs = true;
-        lineNumberMode = "relNumber";
-        enableLuaLoader = true;
-        preventJunkFiles = true;
-        options = {
-          tabstop = 4;
-          shiftwidth = 2;
-          wrap = false;
-        };
+  }: let
+    inherit (options.programs.nvf) settings;
+  in {
+    imports = [inputs.nvf.nixosModules.default];
 
-        session = {
-          nvim-session-manager.enable = false;
+    # The editor each account gets: programs.nvf.settings, which every feature here
+    # adds to, plus what is set for that account alone.
+    options.alexos.users = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.submodule {
+        options.neovim = lib.mkOption {
+          inherit (settings) type;
+          default = {};
+          description = "nvf settings for this account, on top of programs.nvf.settings.";
         };
-        comments = {
-          comment-nvim.enable = true;
-        };
-      };
+        config.neovim = lib.mkMerge settings.definitions;
+      });
     };
 
-    home.activation = {
-      dirtytalkUpdate = ''
-        # Create the spell directory if it doesn't exist
-        mkdir -p "$HOME/.local/share/nvim/site/spell"
+    config = {
+      # `enable` stays off: it would also install the shared settings system-wide.
+      programs.nvf = {
+        settings.vim = {
+          # Pinned to neovim 0.12; see nixpkgs-neovim in flake.nix.
+          package = inputs.nixpkgs-neovim.legacyPackages.${pkgs.stdenv.hostPlatform.system}.neovim-unwrapped;
+          vimAlias = true;
+          viAlias = true;
+          withNodeJs = true;
+          lineNumberMode = "relNumber";
+          enableLuaLoader = true;
+          preventJunkFiles = true;
+          options = {
+            tabstop = 4;
+            shiftwidth = 2;
+            wrap = false;
+          };
 
-        # Try to run DirtytalkUpdate in headless mode with better error handling
-        if ! ${config.programs.nvf.finalPackage}/bin/nvim --headless -c "DirtytalkUpdate" -c "qa!" 2>/dev/null; then
-          echo "Note: DirtytalkUpdate will run automatically on first Neovim startup"
+          session = {
+            nvim-session-manager.enable = false;
+          };
+          comments = {
+            comment-nvim.enable = true;
+          };
+        };
+      };
+
+      users.users = lib.mapAttrs (_: user: {packages = [user.neovim.vim.build.finalPackage];}) config.alexos.users;
+
+      # Builds the spell list of programming words that vim-dirtytalk ships, when it
+      # is missing or Neovim changed. Runs at a switch and at login.
+      system.userActivationScripts.dirtytalk = ''
+        nvim="/etc/profiles/per-user/$(id -un)/bin/nvim"
+        data="''${XDG_DATA_HOME:-$HOME/.local/share}/nvim/site/spell"
+        if [ -x "$nvim" ] && {
+          [ ! -e "$data/programming.utf-8.spl" ] ||
+            [ "$(readlink -f "$nvim")" != "$(cat "$data/.dirtytalk-built-by" 2>/dev/null)" ]
+        }; then
+          mkdir -p "$data"
+          if "$nvim" --headless -c DirtytalkUpdate -c 'qa!' 2>/dev/null; then
+            readlink -f "$nvim" > "$data/.dirtytalk-built-by"
+          else
+            echo "DirtytalkUpdate failed: run it in Neovim"
+          fi
         fi
       '';
     };

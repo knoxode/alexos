@@ -17,6 +17,7 @@
       "bluetooth"
       "boot"
       "gpu-symlink"
+      "harper-shared-lib"
       "homelab"
       "host"
       "i2c"
@@ -24,6 +25,7 @@
       "memory"
       "network"
       "nh"
+      "nvf"
       "openssh"
       "packages"
       "platform"
@@ -68,9 +70,7 @@
   homeBundles = {
     common = [
       "bash"
-      "harper-shared-lib"
       "home-base"
-      "nvf"
       "shell-aliases"
       "tmux"
     ];

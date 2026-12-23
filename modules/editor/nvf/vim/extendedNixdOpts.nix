@@ -1,10 +1,10 @@
 {
-  flake.modules.homeManager."nvf" = {
+  flake.modules.nixos."nvf" = {
     host,
-    osConfig,
+    config,
     ...
   }: let
-    repoRoot = osConfig.alexos.repoRoot;
+    repoRoot = config.alexos.repoRoot;
 
     # The flake nixd reads options from. nixd evaluates these expressions with
     # the editor's working directory as `./.`, so walking up from there finds

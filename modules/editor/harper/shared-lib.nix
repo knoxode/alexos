@@ -1,5 +1,5 @@
 {
-  flake.modules.homeManager."harper-shared-lib" = {
+  flake.modules.nixos."harper-shared-lib" = {
     pkgs,
     lib,
     ...
@@ -22,7 +22,7 @@
       text = builtins.readFile ./harper-shared-dict.sh;
     };
   in {
-    home.activation.mkHarperSharedUserDict = lib.hm.dag.entryAfter ["writeBoundary"] ''
+    system.userActivationScripts.harperSharedDict = ''
       ${lib.getExe sharedHarpDictGen} "$HOME/.config/harper-ls/dictionary.txt"
     '';
   };
