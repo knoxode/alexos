@@ -37,9 +37,12 @@ because it is small.
 - **Hosts:** reuby, node, nomad (different effective settings)
 - **Root:** `flake.nix`, `flake.lock`
 
+**Read [`docs/nix-style.md`](docs/nix-style.md) before writing any Nix.** It says where
+things go and what a file looks like.
+
 Every `.nix` under `modules/` is a flake-parts module loaded by import-tree and
 adds to `flake.modules.nixos.<bundle>`, `flake.wrappers.<program>`, or both.
-There is no Home Manager. `<bundle>` is `common` (every host), or `desktop` or
+`<bundle>` is `common` (every host), or `desktop` or
 `gaming` for the hosts that import it in `modules/hosts/<name>/default.nix`. What only
 some machines need gets a name of its own (`gpu-intel`, `razer`, `secure-boot`), which a
 host imports the same way. Any other name loads nowhere and nothing warns, so check the
@@ -143,6 +146,7 @@ See `docs/` for details:
 | Keybindings (all layers) | `docs/keybindings/README.md` |
 | Cross-layer conflicts | `docs/keybindings/conflicts.md` |
 | Hyprland architecture | `docs/architecture/hyprland.md` |
+| How to write Nix here | `docs/nix-style.md` |
 | Wrapped programs | `docs/architecture/wrappers.md` |
 | Troubleshooting builds | `docs/operations/troubleshooting.md` |
 | Secrets management | `docs/operations/secrets.md` |

@@ -5,6 +5,8 @@ description: Validate NixOS changes with the cheapest meaningful check. Use when
 
 # Nix validation
 
+How the Nix itself is written: `docs/nix-style.md`.
+
 Use the narrowest check that can fail for this change. Do not skip validation
 because an earlier check passed.
 

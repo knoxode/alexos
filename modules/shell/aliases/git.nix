@@ -1,5 +1,5 @@
 {
-  flake.wrappers.zsh = {...}: {
+  flake.wrappers.zsh = {
     zshAliases = {
       ggpur = "ggu";
       g = "git";

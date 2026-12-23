@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.common = _: {
+  flake.modules.nixos.common = {
     security.polkit.enable = true;
   };
 }

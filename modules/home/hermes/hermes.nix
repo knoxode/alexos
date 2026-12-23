@@ -91,7 +91,7 @@
 
         # Env-var secrets (e.g. DISCORD_BOT_TOKEN), rendered by a sops template in
         # modules/secrets/hermes.nix. A runtime path, so nothing enters the store.
-        environmentFiles = [config.sops.templates."hermes-env".path];
+        environmentFiles = [config.sops.templates.hermes-env.path];
 
         # Non-secret env vars (written to ~/.hermes/.env). Discord user IDs allowed to
         # talk to the bot; the token is in sops (modules/secrets/hermes.nix).

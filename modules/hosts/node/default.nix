@@ -22,7 +22,7 @@
       wifiPowersave = false;
     };
 
-    alexos.gpu.devices."nvidia-dgpu".vendor = "0x10de";
+    alexos.gpu.devices.nvidia-dgpu.vendor = "0x10de";
 
     alexos.hyprland = {
       latitude = 51.75;

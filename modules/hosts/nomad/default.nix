@@ -13,7 +13,7 @@
     alexos.host = {
     };
 
-    alexos.gpu.devices."intel-igpu".vendor = "0x8086";
+    alexos.gpu.devices.intel-igpu.vendor = "0x8086";
 
     # Bus IDs of this machine's two GPUs, for PRIME offload.
     hardware.nvidia.prime = {

@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.common = {...}: {
+  flake.modules.nixos.common = {
     programs = {
       direnv.enable = true;
       direnv.nix-direnv.enable = true;

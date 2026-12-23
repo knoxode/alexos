@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.common = {...}: {
+  flake.modules.nixos.common = {
     programs.nvf.settings.vim = {
       lsp.servers.harper.settings = {
         diagnosticSeverity = "hint";

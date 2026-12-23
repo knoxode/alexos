@@ -12,7 +12,7 @@
       bootloader = "grub";
     };
 
-    alexos.gpu.devices."intel-igpu".vendor = "0x8086";
+    alexos.gpu.devices.intel-igpu.vendor = "0x8086";
 
     alexos.hyprland = {
       latitude = 51.75;

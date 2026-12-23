@@ -14,7 +14,7 @@
 #   - watermark_scale_factor 125: earlier reclaim
 #   - vfs_cache_pressure 50: keep the dentry and inode cache
 {
-  flake.modules.nixos.common = {...}: {
+  flake.modules.nixos.common = {
     boot.zswap = {
       enable = true;
       compressor = "zstd";

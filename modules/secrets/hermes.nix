@@ -22,7 +22,7 @@
     };
 
     # Dotenv file merged into ~/.hermes/.env on activation (environmentFiles).
-    sops.templates."hermes-env" = {
+    sops.templates.hermes-env = {
       owner = config.alexos.owner;
       mode = "0400";
       content = ''
