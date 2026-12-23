@@ -1,0 +1,14 @@
+id          = "alexos/lockscreen"
+name        = "Lock screen"
+version     = "0.1.0"
+plugin_api  = 55
+author      = "alexos"
+description = "The clock and the spinning album cover of the lock screen."
+
+[[desktop_widget]]
+id    = "clock"
+entry = "clock.luau"
+
+[[desktop_widget]]
+id    = "record"
+entry = "record.luau"

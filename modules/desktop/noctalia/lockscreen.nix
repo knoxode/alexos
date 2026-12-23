@@ -20,26 +20,17 @@
     background = false;
     center_text = true;
   };
-  digits = "JetBrainsMono NF ExtraBold";
 
   # `left` or `right` is the distance from that edge to the middle of the widget,
   # and `y` the distance from the top.
   widgets = {
-    hours = {
-      type = "clock";
+    clock = {
+      type = "alexos/lockscreen:clock";
       left = 400;
-      y = 390;
-      width = 560;
-      height = 520;
-      settings = text "{:%H}" "primary" digits;
-    };
-    minutes = {
-      type = "clock";
-      left = 400;
-      y = 750;
-      width = 560;
-      height = 520;
-      settings = text "{:%M}" "on_surface" digits;
+      y = 570;
+      width = 500;
+      height = 720;
+      settings.background = false;
     };
     date = {
       type = "clock";
@@ -75,17 +66,27 @@
         show_forecast = true;
       };
     };
-    media = {
-      type = "media_player";
-      right = 330;
-      y = 1180;
-      width = 420;
-      height = 160;
+    # Bars that move with the music, around the album cover of `record`.
+    visualizer = {
+      type = "fancy_audio_visualizer";
+      right = 380;
+      y = 940;
+      width = 640;
+      height = 640;
       settings = {
-        album_art_background = true;
-        background_radius = 24;
-        hide_when_no_media = true;
+        visualization_mode = "bars";
+        inner_diameter = 1.0;
+        sensitivity = 0.8;
+        secondary_color = "tertiary";
       };
+    };
+    record = {
+      type = "alexos/lockscreen:record";
+      right = 380;
+      y = 1043;
+      width = 640;
+      height = 560;
+      settings.background = false;
     };
   };
 
@@ -113,6 +114,17 @@ in {
       blur_intensity = 0.0;
       tint_intensity = 0.45;
       transition = ["fade"];
+    };
+    # Our own widgets, clock and record.
+    plugins = {
+      enabled = ["alexos/lockscreen"];
+      source = [
+        {
+          name = "alexos-lockscreen";
+          kind = "path";
+          location = "${./plugins}";
+        }
+      ];
     };
     lockscreen_widgets = {
       enabled = true;
