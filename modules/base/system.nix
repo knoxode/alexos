@@ -47,6 +47,7 @@
           "flakes"
         ];
         substituters = [
+          # "https://hyprland.cachix.org"
           "https://alexos.cachix.org"
           # xddxdd's CachyOS kernel binary cache. Rotated to a new URL/key on
           # 2026-10-24 after the Oct 15 server compromise; see upstream issue
@@ -54,6 +55,7 @@
           "https://cache.lantian.pub/lantian"
         ];
         trusted-public-keys = [
+          # "hyprland.cachix.org-1:a7pgxzMz8+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc="
           "alexos.cachix.org-1:W7rjRAEkPCOh34Jt49yRncWXlEGNQJSP2XB3s3RkZ7k="
           "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
         ];

@@ -2,14 +2,11 @@
 # them, and two commands that read a token per call. Other accounts get none.
 {
   flake.modules.nixos.common = {
-    config,
     host,
     lib,
     pkgs,
     ...
   }: let
-    inherit (config.alexos) owner;
-
     root = address: ''
       HostName ${address}
         User root
@@ -51,15 +48,7 @@
       }));
     };
 
-    config.environment = {
-      # `hl` is symlinked to ~/.local/bin by the setup docs; keep it on PATH.
-      localBinInPath = true;
-
-      interactiveShellInit = ''
-        if [ "''${USER-}" = ${owner} ]; then
-          alias ag='ssh ag' plex='ssh plex' prox='ssh prox'
-        fi
-      '';
-    };
+    # `hl` is symlinked to ~/.local/bin by the setup docs; keep it on PATH.
+    config.environment.localBinInPath = true;
   };
 }
