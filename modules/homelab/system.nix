@@ -8,7 +8,7 @@
 # Everything else should be pulled from Infisical at use time rather than
 # copied into this file. See homelab-ag docs/unified-access.md.
 {
-  flake.modules.nixos.homelab = {
+  flake.modules.nixos.common = {
     config,
     host,
     flakeRoot,

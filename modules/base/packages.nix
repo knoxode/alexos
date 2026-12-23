@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.packages = {
+  flake.modules.nixos.common = {
     lib,
     pkgs,
     inputs,
@@ -38,7 +38,6 @@
       claude-code
       ddcutil
       inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.dashlane-cli
-      direnv
       discord-canary
       easyeffects
       fastfetch
@@ -46,7 +45,6 @@
       gh
       gimp3
       git
-      grim
       tuigreet
       grimblast
       hyprpicker
@@ -76,13 +74,11 @@
       sshfs
       snapgene
       swappy
-      syncthing
       typst
       tree
       unzip
       vlc
       winboat
-      wl-clipboard
       zoom-us
     ];
   };

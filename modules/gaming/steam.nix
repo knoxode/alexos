@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.steam = {pkgs, ...}: {
+  flake.modules.nixos.gaming = {pkgs, ...}: {
     config = {
       programs = {
         steam = {

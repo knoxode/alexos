@@ -18,7 +18,7 @@
   };
 
   # `y` starts yazi and leaves the shell in the directory it was closed in.
-  flake.modules.nixos.yazi.environment.interactiveShellInit = ''
+  flake.modules.nixos.common.environment.interactiveShellInit = ''
     if command -v yazi >/dev/null; then
       y() {
         local tmp cwd

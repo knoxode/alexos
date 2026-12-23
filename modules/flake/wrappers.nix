@@ -24,7 +24,7 @@ in {
     };
   };
 
-  flake.modules.nixos.users = {pkgs, ...}: {
+  flake.modules.nixos.common = {pkgs, ...}: {
     options.alexos.users = lib.mkOption {
       type = lib.types.attrsOf (lib.types.submodule {
         # The wrappers' install module for hjem, whose accounts also have a

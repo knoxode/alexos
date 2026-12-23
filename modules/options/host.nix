@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.host = {lib, ...}: {
+  flake.modules.nixos.common = {lib, ...}: {
     options.alexos.host = {
       formFactor = lib.mkOption {
         type = lib.types.enum ["desktop" "laptop"];

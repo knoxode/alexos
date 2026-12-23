@@ -3,7 +3,7 @@
 # config from the home directory. Anything that can be the same for everyone
 # belongs in environment.* or programs.* instead.
 {
-  flake.modules.nixos.users = {
+  flake.modules.nixos.common = {
     config,
     lib,
     pkgs,

@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.user = {
+  flake.modules.nixos.common = {
     config,
     lib,
     ...

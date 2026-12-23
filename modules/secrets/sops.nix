@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.sops = {
+  flake.modules.nixos.common = {
     config,
     host,
     inputs,

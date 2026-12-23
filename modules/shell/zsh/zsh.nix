@@ -59,7 +59,7 @@ in {
     '';
   };
 
-  flake.modules.nixos.zsh = {config, ...}: {
+  flake.modules.nixos.common = {config, ...}: {
     imports = [wrappers.zsh.install];
 
     # Over the plain zsh of programs.zsh: /run/current-system/sw/bin/zsh is the

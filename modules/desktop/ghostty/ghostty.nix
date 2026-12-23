@@ -121,7 +121,7 @@ in {
   };
 
   # For every account.
-  flake.modules.nixos.ghostty = {
+  flake.modules.nixos.desktop = {
     config,
     lib,
     pkgs,

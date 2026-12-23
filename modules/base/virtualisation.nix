@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.virtualisation = {pkgs, ...}: {
+  flake.modules.nixos.common = {pkgs, ...}: {
     # Only enable either docker or podman -- Not both
     virtualisation = {
       libvirtd.enable = false;

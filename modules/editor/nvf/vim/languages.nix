@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.nvf = {
+  flake.modules.nixos.common = {
     lib,
     pkgs,
     config,
@@ -103,7 +103,7 @@
                     "${pkgs.hyprland}/share/hypr/stubs"
                     "${repoRoot}/modules/hyprland/lua"
                     # Neovim `vim.*` API stubs, for the Lua in modules/editor/nvf/lua.
-                    "${pkgs.neovim-unwrapped}/share/nvim/runtime/lua"
+                    "${config.programs.nvf.settings.vim.package}/share/nvim/runtime/lua"
                     "${repoRoot}/modules/editor/nvf/lua"
                   ];
                   diagnostics = {

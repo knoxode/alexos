@@ -6,7 +6,7 @@
   in
     alexos.users.${alexos.owner}.neovim.vim.build.finalPackage;
 
-  flake.modules.nixos.nvf = {
+  flake.modules.nixos.common = {
     lib,
     options,
     pkgs,

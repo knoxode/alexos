@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.desktop-assets = {
+  flake.modules.nixos.desktop = {
     lib,
     pkgs,
     ...

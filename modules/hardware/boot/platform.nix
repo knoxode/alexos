@@ -6,7 +6,7 @@
 #   redistributable firmware and the common storage and USB initrd modules.
 # - DHCP on every interface by default.
 {
-  flake.modules.nixos.platform = {
+  flake.modules.nixos.common = {
     lib,
     modulesPath,
     ...

@@ -45,7 +45,7 @@ in {
     };
   };
 
-  flake.modules.nixos.stylix = {config, ...}: let
+  flake.modules.nixos.desktop = {config, ...}: let
     inherit (config.lib.stylix) colors;
     inherit (config.stylix) fonts;
 

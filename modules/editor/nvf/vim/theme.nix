@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.nvf = {...}: {
+  flake.modules.nixos.common = {...}: {
     programs.nvf.settings.vim.theme = {
       enable = true;
       name = "catppuccin";

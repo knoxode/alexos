@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.timezoned = {
+  flake.modules.nixos.common = {
     services.automatic-timezoned.enable = true;
   };
 }

@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.syncthing = {
+  flake.modules.nixos.common = {
     config,
     host,
     lib,

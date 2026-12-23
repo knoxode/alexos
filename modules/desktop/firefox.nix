@@ -1,7 +1,7 @@
 # Firefox Nightly, per account: its own policies and profiles. The NixOS module
 # (programs.firefox) has one set of policies for everyone and no profiles.
 {
-  flake.modules.nixos.firefox = {
+  flake.modules.nixos.desktop = {
     inputs,
     lib,
     options,
