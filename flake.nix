@@ -53,7 +53,7 @@
     # Dashlane CLI release (not in nixpkgs); bump with scripts/bump-dcli.sh.
     # Held at 6.2642.0: 6.2649.1 crashes at startup.
     dcli-bin = {
-      url = "file+https://github.com/Dashlane/dashlane-cli/releases/download/v6.2642.0/dcli-linux-x64";
+      url = "file+https://github.com/Dashlane/dashlane-cli/releases/download/v6.2652.0/dcli-linux-x64";
       flake = false;
     };
   };
