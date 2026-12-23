@@ -12,13 +12,10 @@
     config,
     host,
     flakeRoot,
-    inputs,
     ...
   }: let
     hostFile = flakeRoot + "/secrets/hosts/${host}.yaml";
   in {
-    home-manager.sharedModules = [inputs.self.modules.homeManager.homelab];
-
     sops.secrets = {
       "homelab/ssh/${host}/id_ed25519" = {
         sopsFile = hostFile;

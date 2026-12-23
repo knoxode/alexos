@@ -14,10 +14,14 @@
       "audio"
       "auto-update"
       "avahi"
+      "bash"
       "bluetooth"
       "boot"
+      "btop"
+      "fastfetch"
       "gpu-symlink"
       "harper-shared-lib"
+      "hermes"
       "homelab"
       "host"
       "i2c"
@@ -26,6 +30,7 @@
       "network"
       "nh"
       "nvf"
+      "opencode"
       "openssh"
       "packages"
       "platform"
@@ -33,16 +38,19 @@
       "printing"
       "programs"
       "security"
+      "shell-aliases"
       "sops"
       "syncthing"
       "system"
       "timezoned"
+      "tmux"
       "upower"
       "user"
       "users"
       "virtualisation"
       "wireguard"
       "wireshark"
+      "yazi"
       "zsh"
     ];
 
@@ -53,6 +61,11 @@
     ];
 
     desktop = [
+      "default-apps"
+      "desktop-assets"
+      "firefox"
+      "ghostty"
+      "grim"
       "hyprland"
       "nautilus"
       "noctalia"
@@ -61,34 +74,6 @@
       "stylix"
     ];
   };
-
-  # Home Manager features every account gets, bundled the same way. A feature
-  # with a NixOS feature of the same name (zsh, stylix, homelab) is brought in
-  # by that NixOS feature instead. user-* modules are picked per account, and
-  # so are the homeOptional features below: a user lists them by name in
-  # modules/users/<name>/features.nix.
-  homeBundles = {
-    common = [
-      "bash"
-      "home-base"
-      "shell-aliases"
-      "tmux"
-    ];
-
-    desktop = [
-      "default-apps"
-      "desktop-assets"
-      "ghostty"
-      "grim"
-    ];
-  };
-
-  homeOptional = [
-    "btop"
-    "fastfetch"
-    "opencode"
-    "yazi"
-  ];
 
   # Opt-in features: a host imports them by name, so they belong to no bundle.
   # Listed so the coverage check can tell a deliberate opt-in from a forgotten
@@ -109,7 +94,6 @@
   ];
 
   bundled = lib.concatLists (lib.attrValues bundles) ++ optional;
-  homeBundled = lib.concatLists (lib.attrValues homeBundles) ++ homeOptional;
   isPicked = name: lib.hasPrefix "host-" name || lib.hasPrefix "user-" name;
 in {
   flake.modules.nixos =
@@ -117,22 +101,16 @@ in {
       imports =
         map (n: inputs.self.modules.nixos.${n}) names
         ++ lib.optional (bundle == "common") inputs.self.modules.nixos.bundle-coverage;
-      home-manager.sharedModules = map (n: inputs.self.modules.homeManager.${n}) (homeBundles.${bundle} or []);
     })
     bundles
     // {
       bundle-coverage = {
         assertions = let
           orphans = lib.filter (n: !(isPicked n) && !(lib.elem n bundled) && !(lib.hasAttr n bundles) && n != "bundle-coverage") (lib.attrNames inputs.self.modules.nixos);
-          homeOrphans = lib.filter (n: !(isPicked n) && !(lib.elem n homeBundled) && !(lib.hasAttr n inputs.self.modules.nixos)) (lib.attrNames inputs.self.modules.homeManager);
         in [
           {
             assertion = orphans == [];
             message = "NixOS features in no bundle (they would load nowhere): ${toString orphans}. Add them to modules/flake/bundles.nix or import them from a host.";
-          }
-          {
-            assertion = homeOrphans == [];
-            message = "Home Manager features in no bundle and with no NixOS feature of the same name: ${toString homeOrphans}. Add them to homeBundles or homeOptional in modules/flake/bundles.nix.";
           }
         ];
       };

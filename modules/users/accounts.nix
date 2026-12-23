@@ -1,8 +1,6 @@
 {
   flake.modules.nixos."user" = {
     config,
-    host,
-    inputs,
     lib,
     pkgs,
     ...
@@ -25,25 +23,6 @@
       ++ lib.optional u.owner "wheel"
       ++ u.extraGroups;
   in {
-    imports = [inputs.home-manager.nixosModules.home-manager];
-
-    home-manager = {
-      useUserPackages = true;
-      useGlobalPkgs = true;
-      backupFileExtension = "backup";
-      extraSpecialArgs = {inherit inputs host;};
-      users =
-        lib.mapAttrs (name: _: {
-          home = {
-            username = name;
-            homeDirectory = "/home/${name}";
-            stateVersion = "23.11";
-          };
-          imports = [inputs.self.modules.homeManager."user-${name}"];
-        })
-        cfg.users;
-    };
-
     users = {
       mutableUsers = false;
       users =

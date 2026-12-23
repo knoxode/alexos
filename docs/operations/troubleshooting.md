@@ -109,7 +109,7 @@ nixpkgs input did not move that day.
 | Lock PR fails to build | Any moved input (including nixpkgs HEAD) | Pin the input to a last-good rev |
 | Config evaluates but doesn't build | Runtime dependency missing | Check `buildInputs` / `nativeBuildInputs` |
 | Hyprland reload breaks | Lua error in event handler | Check `~/.local/state/hypr/alexos.jsonl` (`jq -c 'select(.level == "error")'`) |
-| Home Manager switch fails | Option value changed type | Check option docs at <https://search.nixos.org/options> |
+| Evaluation fails after a lock update | Option value changed type | Check option docs at <https://search.nixos.org/options> |
 
 ---
 

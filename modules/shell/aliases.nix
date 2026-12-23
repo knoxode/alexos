@@ -1,11 +1,11 @@
 {
-  flake.modules.homeManager."shell-aliases" = {
+  flake.modules.nixos."shell-aliases" = {
+    config,
     host,
-    lib,
-    osConfig,
     ...
-  }: let
-    shellAliases = {
+  }: {
+    # For every account, in both zsh and bash.
+    environment.shellAliases = {
       c = "clear";
       # Reboot straight into the firmware setup screen.
       bios = "systemctl reboot --firmware-setup";
@@ -23,13 +23,12 @@
       icat = "kitten icat";
       logout = "hyprctl dispatch 'hl.dsp.exit()'";
       man-nixos = "man configuration.nix";
-      man-hm = "man home-configuration.nix";
       setup_nix_env = "echo 'use nix' > .envrc && direnv allow";
       arc-login = "ssh -X reub0524@arc-login.arc.ox.ac.uk || ssh -X reub0524@gateway.arc.ox.ac.uk 'ssh -X reub0524@arc-login.arc.ox.ac.uk'";
       arc-htc = "ssh -X reub0524@htc-login.arc.ox.ac.uk || ssh -X reub0524@gateway.arc.ox.ac.uk 'ssh -X reub0524@arc-login.arc.ox.ac.uk'";
-      node-login = "ssh ${osConfig.alexos.owner}@10.8.0.3";
-      nomad-login = "ssh ${osConfig.alexos.owner}@10.8.0.4";
-      reuby-login = "ssh ${osConfig.alexos.owner}@10.8.0.5";
+      node-login = "ssh ${config.alexos.owner}@10.8.0.3";
+      nomad-login = "ssh ${config.alexos.owner}@10.8.0.4";
+      reuby-login = "ssh ${config.alexos.owner}@10.8.0.5";
       ag-login = "ssh ag";
       prox-login = "ssh prox";
       plex-login = "ssh plex";
@@ -82,17 +81,6 @@
       gclean = "git clean --interactive -d";
       gcl = "git clone --recurse-submodules";
       gclf = "git clone --recursive --shallow-submodules --filter=blob:none --also-filter-submodules";
-    };
-    inherit (lib) mkOption types;
-  in {
-    options.commonShellAliases = mkOption {
-      type = types.nullOr (types.attrsOf types.str);
-      default = shellAliases;
-      description = ''
-        Defines a set of Aliases that can be used across all shells.
-        default is my list in "modules/shell/aliases.nix"
-        If null, combining this with other options will be a no-op.
-      '';
     };
   };
 }

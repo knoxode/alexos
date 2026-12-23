@@ -5,7 +5,6 @@
     ...
   }: {
     imports = [inputs.stylix.nixosModules.stylix];
-    home-manager.sharedModules = [inputs.self.modules.homeManager.stylix];
     stylix = {
       enable = true;
       # Stylix tracks nixpkgs unstable here; its release check only compares
@@ -16,6 +15,7 @@
       # own (logo plus palette) would conflict with it.
       targets.plymouth.enable = false;
       targets.nvf.enable = false;
+      polarity = "dark";
       base16Scheme = "${pkgs.base16-schemes}/share/themes/catppuccin-mocha.yaml";
       # Deliberately no `image`: the palette comes entirely from base16Scheme,
       # and no active target consumes one (GRUB defaults to a solid base00

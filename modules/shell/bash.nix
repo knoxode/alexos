@@ -1,11 +1,19 @@
 {
-  flake.modules.homeManager."bash" = {config, ...}: {
+  flake.modules.nixos."bash" = {
+    config,
+    lib,
+    pkgs,
+    ...
+  }: {
     programs.bash = {
-      enable = true;
-      shellAliases = config.commonShellAliases;
-      initExtra = ''
+      interactiveShellInit = ''
+        HISTFILESIZE=100000
+        HISTSIZE=10000
+        shopt -s histappend extglob globstar checkjobs
         export MANPAGER='nvim +Man!'
-        eval "$(direnv hook bash)"
+      '';
+      promptInit = ''
+        eval "$(${lib.getExe pkgs.oh-my-posh} init bash --config ${config.environment.etc."oh-my-posh.toml".source})"
       '';
     };
   };

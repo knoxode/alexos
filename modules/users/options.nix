@@ -79,8 +79,9 @@
         default = {};
         description = ''
           Accounts on this host. Each is defined in modules/users/<name>/ as
-          flake.modules.nixos."user-<name>" (this data) beside the Home Manager
-          module of the same name, and hosts pick the accounts they carry.
+          flake.modules.nixos."user-<name>", and hosts pick the accounts they carry.
+          Modules add options of their own here for what an account can have to
+          itself, such as neovim, firefox, packages and files.
         '';
       };
 

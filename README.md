@@ -1,7 +1,7 @@
 # alexos
 
-Multi-host NixOS flake (reuby, node, nomad) with Home Manager, Hyprland on
-Wayland, and Neovim via nvf/mnw.
+Multi-host NixOS flake (reuby, node, nomad) with Hyprland on Wayland and
+Neovim via nvf/mnw.
 
 See `AGENTS.md` for maintenance conventions.
 

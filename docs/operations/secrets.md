@@ -96,6 +96,6 @@ curl -H "Authorization: Bearer $TOKEN" ...
 1. Generate new secret (GitHub PAT, API key, etc.)
 2. `sops secrets/secrets.yaml` → update value
 3. Commit + push
-4. Rebuild affected hosts: `nixos-rebuild switch` / `home-manager switch`
+4. Rebuild affected hosts: `nixos-rebuild switch`
 5. Verify new secret works
 6. Revoke old secret

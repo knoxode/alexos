@@ -1,6 +1,5 @@
 {
   flake.modules.nixos."nvf" = {
-    config,
     inputs,
     lib,
     options,
@@ -14,14 +13,17 @@
     # The editor each account gets: programs.nvf.settings, which every feature here
     # adds to, plus what is set for that account alone.
     options.alexos.users = lib.mkOption {
-      type = lib.types.attrsOf (lib.types.submodule {
+      type = lib.types.attrsOf (lib.types.submodule ({config, ...}: {
         options.neovim = lib.mkOption {
           inherit (settings) type;
           default = {};
           description = "nvf settings for this account, on top of programs.nvf.settings.";
         };
-        config.neovim = lib.mkMerge settings.definitions;
-      });
+        config = {
+          neovim = lib.mkMerge settings.definitions;
+          packages = [config.neovim.vim.build.finalPackage];
+        };
+      }));
     };
 
     config = {
@@ -51,7 +53,11 @@
         };
       };
 
-      users.users = lib.mapAttrs (_: user: {packages = [user.neovim.vim.build.finalPackage];}) config.alexos.users;
+      # NixOS defaults EDITOR to nano; sops and others open this instead.
+      environment.variables = {
+        EDITOR = "nvim";
+        VISUAL = "nvim";
+      };
 
       # Builds the spell list of programming words that vim-dirtytalk ships, when it
       # is missing or Neovim changed. Runs at a switch and at login.

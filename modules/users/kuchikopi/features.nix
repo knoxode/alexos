@@ -1,10 +1,9 @@
 {
-  flake.modules.homeManager."user-kuchikopi" = {inputs, ...}: {
-    imports = with inputs.self.modules.homeManager; [
-      btop
-      fastfetch
-      opencode
-      yazi
-    ];
+  # Programs an account has to itself, on top of what every account gets.
+  flake.modules.nixos."user-kuchikopi".alexos.users.kuchikopi = {
+    btop.enable = true;
+    fastfetch.enable = true;
+    opencode.enable = true;
+    yazi.enable = true;
   };
 }

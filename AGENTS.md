@@ -30,7 +30,7 @@ because it is small.
 
 
 ## Repository Context
-- **System:** NixOS flakes + Home Manager
+- **System:** NixOS flakes, no Home Manager
 - **Desktop:** Hyprland (Wayland)
 - **Editor:** Neovim via nvf/mnw
 - **Shell:** Zsh
@@ -38,18 +38,25 @@ because it is small.
 - **Root:** `flake.nix`, `flake.lock`
 
 Every `.nix` under `modules/` is a flake-parts module loaded by import-tree and
-defines `flake.modules.<nixos|homeManager>.<feature>`; hosts are composed by name
-in `modules/flake/hosts.nix` (all features plus `host-<name>`; `user-<name>` are
-Home Manager modules picked per account). Files that must not be loaded as
-modules (plain data, `callPackage` files) are `_`-prefixed or live in `packages/`.
+defines `flake.modules.nixos.<feature>`. Everything is a NixOS module; there is no
+Home Manager. Features are listed in bundles (`modules/flake/bundles.nix`), and
+hosts are composed in `modules/flake/hosts.nix` (the bundles plus `host-<name>`).
+Files that must not be loaded as modules (plain data, `callPackage` files) are
+`_`-prefixed or live in `packages/`.
 `modules/` is grouped by domain: `base`, `hardware` (`boot/`, `devices/`, `gpu/`), `network`, `desktop`,
 `shell`, `editor`, `gaming`, `homelab`, `secrets`, `users`, `options`, `hosts`,
 `flake`; `hyprland/` and `home/hermes/` keep their paths.
-Accounts are `alexos.users.<name>` (options in `modules/users/options.nix`), each defined in
-`modules/users/<name>/` as `nixos.user-<name>` (account data) beside `homeManager.user-<name>`;
-hosts import the accounts they carry, and `alexos.owner` is the one with `owner = true`.
-Do not hard-code user names: use `config.alexos.owner` (`osConfig.alexos.owner` in Home Manager). A feature that has a
-NixOS and a Home Manager half keeps both in one directory (`system.nix`, `home.nix`).
+Accounts are `alexos.users.<name>`, each defined in `modules/users/<name>/` as
+`nixos.user-<name>`; hosts import the accounts they carry, and `alexos.owner` is
+the one with `owner = true`. Do not hard-code user names: use `config.alexos.owner`.
+
+Shared or per account:
+- `environment.*` and `programs.*` apply to every account and root (the shells, tmux, themes).
+- `alexos.users.<name>.*` applies to one: `packages`, `files` (links in the home,
+  `modules/users/files.nix`), `neovim`, `firefox`, and `btop`, `fastfetch`, `opencode`,
+  `yazi` with an `enable` each, set in `modules/users/<name>/features.nix`.
+- A module gives every account something by extending the `alexos.users` submodule
+  (see `modules/desktop/grim/grim.nix`), and only the owner with `lib.mkIf config.owner` in it.
 
 ## Working Principles
 - Smallest change that satisfies the request
@@ -74,7 +81,7 @@ NixOS and a Home Manager half keeps both in one directory (`system.nix`, `home.n
 | Change Type | Validation |
 |-------------|------------|
 | Formatting | Check formatting only |
-| Application settings | Evaluate affected option / HM config |
+| Application settings | Evaluate affected option |
 | Module changes | Evaluate affected host config |
 | Shared modules | Validate representative affected hosts |
 | System integration | Build only when eval insufficient |
@@ -82,7 +89,7 @@ NixOS and a Home Manager half keeps both in one directory (`system.nix`, `home.n
 **Targeted eval (context-dependent — not always needed):**
 ```sh
 nix eval '.#nixosConfigurations.<host>.config.<option>'
-nix eval '.#nixosConfigurations.<host>.config.home-manager.users.<user>.<option>'
+nix eval '.#nixosConfigurations.<host>.config.alexos.users.<user>.<option>'
 ```
 Use actual host/user names. Add `--json` for structured values.
 
