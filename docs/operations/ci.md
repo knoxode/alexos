@@ -40,12 +40,16 @@ the stable gate names, not the matrix jobs.
 ### Binary Cache (alexos.cachix.org)
 
 - **Consumption**: build jobs install `alexos.cachix.org` as a substituter
-  (cachix-action, pull-only) before building. They also add the hosts'
-  upstream substituters via the nix-installer `extra-conf`: `hyprland`,
-  `winapps`, `noctalia`, and `cache.lantian.pub` (xddxdd's CachyOS kernel
-  cache). The CachyOS kernel is not in `cache.nixos.org` or in a fresh
-  `alexos` cache, so omitting `lantian` rebuilds it from source on every
-  host (~2 h each).
+  (cachix-action, pull-only) before building. `cachix use` replaces the
+  installer's `extra-substituters`, so a following step re-adds the hosts'
+  upstream caches (`hyprland`, `winapps`, `noctalia`) with `extra-` lines, and
+  `cache.lantian.pub` (xddxdd's CachyOS kernel cache) only if a one-off probe
+  reaches it: it has timed out from GitHub runners, and Nix's download retries
+  would stall every command for minutes. The CachyOS kernel is not in
+  `cache.nixos.org`, so when lantian is unreachable it must already be in
+  `alexos.cachix.org`; otherwise it builds from source (~2 h per host). A
+  dry-run step warns when that is about to happen. Seed the kernel by pushing
+  its closure from a host (`cachix push alexos <kernel closure>`).
 - **Publishing**: every build step publishes to the cache regardless of the
   build outcome (`nix path-info --all | cachix push`). Cachix skips paths
   already present, so the full closure uploads with green and only the
@@ -119,9 +123,9 @@ GitHub can start scheduled workflows several hours after the cron time, so
 in practice.
 
 A lock update does not by itself invalidate the whole cache. The expensive
-CachyOS kernel comes from a separate input; because CI now consumes
-`cache.lantian.pub`, a kernel bump that upstream has cached substitutes
-instead of rebuilding from source.
+CachyOS kernel comes from a separate input; a kernel bump is
+substituted from `cache.lantian.pub` when the runner can reach it, and
+otherwise has to be seeded into `alexos.cachix.org` first.
 
 ---
 

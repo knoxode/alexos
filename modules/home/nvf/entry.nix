@@ -1,7 +1,14 @@
-{config, ...}: {
+{
+  config,
+  inputs,
+  pkgs,
+  ...
+}: {
   programs.nvf = {
     enable = true;
     settings.vim = {
+      # Pinned to neovim 0.12; see nixpkgs-neovim in flake.nix.
+      package = inputs.nixpkgs-neovim.legacyPackages.${pkgs.stdenv.hostPlatform.system}.neovim-unwrapped;
       vimAlias = true;
       viAlias = true;
       withNodeJs = true;
