@@ -1,20 +1,22 @@
 {
-  config,
-  pkgs,
-  repoRoot,
-  ...
-}: {
-  programs.nh = {
-    enable = true;
-    clean = {
+  flake.modules.nixos."nh" = {
+    config,
+    pkgs,
+    repoRoot,
+    ...
+  }: {
+    programs.nh = {
       enable = true;
-      extraArgs = "--keep ${toString config.alexos.host.keepGenerations}";
+      clean = {
+        enable = true;
+        extraArgs = "--keep ${toString config.alexos.host.keepGenerations}";
+      };
+      flake = repoRoot;
     };
-    flake = repoRoot;
-  };
 
-  environment.systemPackages = with pkgs; [
-    nix-output-monitor
-    nvd
-  ];
+    environment.systemPackages = with pkgs; [
+      nix-output-monitor
+      nvd
+    ];
+  };
 }

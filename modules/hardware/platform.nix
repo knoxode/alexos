@@ -6,11 +6,13 @@
 #   redistributable firmware and the common storage and USB initrd modules.
 # - DHCP on every interface by default.
 {
-  lib,
-  modulesPath,
-  ...
-}: {
-  imports = [(modulesPath + "/installer/scan/not-detected.nix")];
+  flake.modules.nixos."platform" = {
+    lib,
+    modulesPath,
+    ...
+  }: {
+    imports = [(modulesPath + "/installer/scan/not-detected.nix")];
 
-  networking.useDHCP = lib.mkDefault true;
+    networking.useDHCP = lib.mkDefault true;
+  };
 }

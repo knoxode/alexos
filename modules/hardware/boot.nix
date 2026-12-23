@@ -19,59 +19,61 @@
 # - Windows on the same ESP (node) is detected by systemd-boot itself; the
 #   boot.loader.systemd-boot.windows option is only for a separate ESP.
 {
-  config,
-  lib,
-  pkgs,
-  ...
-}: let
-  loader = config.alexos.host.bootloader;
-in {
-  config = lib.mkMerge [
-    {
-      boot.loader = {
-        efi.canTouchEfiVariables = true;
-        timeout = 5;
-      };
+  flake.modules.nixos."boot" = {
+    config,
+    lib,
+    pkgs,
+    ...
+  }: let
+    loader = config.alexos.host.bootloader;
+  in {
+    config = lib.mkMerge [
+      {
+        boot.loader = {
+          efi.canTouchEfiVariables = true;
+          timeout = 5;
+        };
 
-      fileSystems."/boot" = {
-        fsType = "vfat";
-        options = lib.mkDefault ["fmask=0077" "dmask=0077"];
-      };
+        fileSystems."/boot" = {
+          fsType = "vfat";
+          options = lib.mkDefault ["fmask=0077" "dmask=0077"];
+        };
 
-      assertions = [
-        {
-          assertion = config.alexos.host.eacGaming -> loader == "systemd-boot";
-          message = "alexos.host.eacGaming needs bootloader = \"systemd-boot\".";
-        }
-      ];
-    }
+        assertions = [
+          {
+            assertion = config.alexos.host.eacGaming -> loader == "systemd-boot";
+            message = "alexos.host.eacGaming needs bootloader = \"systemd-boot\".";
+          }
+        ];
+      }
 
-    (lib.mkIf (loader == "systemd-boot") {
-      boot.loader.systemd-boot = {
-        enable = true;
-        configurationLimit = lib.min config.alexos.host.keepGenerations 5;
-        consoleMode = "max";
-      };
+      (lib.mkIf (loader == "systemd-boot") {
+        boot.loader.systemd-boot = {
+          enable = true;
+          configurationLimit = lib.min config.alexos.host.keepGenerations 5;
+          consoleMode = "max";
+        };
 
-      boot.plymouth = {
-        enable = true;
-        # Animated owl (adi1090x) with the NixOS snowflake under it; see
-        # modules/packages/plymouth-owl-nixos.nix. The stock nixos-bgrt theme is
-        # the plain-logo alternative.
-        theme = "owl-nixos";
-        themePackages = [(pkgs.callPackage ../packages/plymouth-owl-nixos.nix {})];
-      };
-      boot.kernelParams = ["quiet"];
-    })
+        boot.plymouth = {
+          enable = true;
+          # Animated owl (adi1090x) with the NixOS snowflake under it; see
+          # packages/plymouth-owl-nixos.nix. The stock nixos-bgrt theme is
+          # the plain-logo alternative.
+          theme = "owl-nixos";
+          themePackages = [(pkgs.callPackage ../../packages/plymouth-owl-nixos.nix {})];
+        };
+        boot.kernelParams = ["quiet"];
+      })
 
-    # Transitional: unmigrated hosts keep exactly their previous GRUB setup.
-    (lib.mkIf (loader == "grub") {
-      boot.loader.grub = {
-        enable = true;
-        efiSupport = true;
-        devices = ["nodev"];
-        useOSProber = true;
-      };
-    })
-  ];
+      # Transitional: unmigrated hosts keep exactly their previous GRUB setup.
+      (lib.mkIf (loader == "grub") {
+        boot.loader.grub = {
+          enable = true;
+          efiSupport = true;
+          devices = ["nodev"];
+          useOSProber = true;
+        };
+      })
+    ];
+  };
 }

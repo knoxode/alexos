@@ -1,3 +1,5 @@
-_: {
-  security.polkit.enable = true;
+{
+  flake.modules.nixos."security" = _: {
+    security.polkit.enable = true;
+  };
 }

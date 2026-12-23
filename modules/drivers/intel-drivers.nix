@@ -1,24 +1,26 @@
 {
-  lib,
-  pkgs,
-  config,
-  ...
-}:
-with lib;
-let
-  cfg = config.drivers.intel;
-in {
-  options.drivers.intel = {
-    enable = mkEnableOption "Enable Intel Graphics Drivers";
-  };
+  flake.modules.nixos."intel-drivers" = {
+    lib,
+    pkgs,
+    config,
+    ...
+  }:
+    with lib;
+    let
+      cfg = config.drivers.intel;
+    in {
+      options.drivers.intel = {
+        enable = mkEnableOption "Enable Intel Graphics Drivers";
+      };
 
-  config = mkIf cfg.enable {
-    # OpenGL
-    hardware.graphics = {
-      extraPackages = with pkgs; [
-        intel-media-driver
-        intel-vaapi-driver
-      ];
+      config = mkIf cfg.enable {
+        # OpenGL
+        hardware.graphics = {
+          extraPackages = with pkgs; [
+            intel-media-driver
+            intel-vaapi-driver
+          ];
+        };
+      };
     };
-  };
 }

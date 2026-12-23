@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bump modules/packages/snapgene.nix to a newer SnapGene release.
+# Bump packages/snapgene.nix to a newer SnapGene release.
 # No API: versions come from the Linux .deb links on the public updates page,
 # and only `version` and `sha256` change (the URL derives from the version).
 # Stays inside the current major, since a new major can change the licence;
@@ -12,7 +12,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-nixfile="modules/packages/snapgene.nix"
+nixfile="packages/snapgene.nix"
 page="https://www.snapgene.com/updates"
 
 check=0
@@ -46,7 +46,7 @@ fi
 newest_overall=$(printf '%s\n' "$versions" | tail -n1)
 
 # Record the newest major seen (never lowers it) for the rebuild warning.
-tracker="modules/packages/snapgene-latest-major"
+tracker="packages/snapgene-latest-major"
 seen=$(tr -d '[:space:]' < "$tracker" 2>/dev/null || true)
 if [ "${newest_overall%%.*}" -gt "${seen:-0}" ]; then
   echo "${newest_overall%%.*}" > "$tracker"

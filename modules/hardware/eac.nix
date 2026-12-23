@@ -16,29 +16,31 @@
 # - Resume is cleared in the specialisation: the initrd cannot resume under
 #   lockdown, and the attempt only logs a failed unit.
 {
-  config,
-  inputs,
-  lib,
-  ...
-}: {
-  imports = with inputs.nix-cachyos-kernel.nixosModules; [
-    cachyos-eac
-    epic-eac
-  ];
+  flake.modules.nixos."eac" = {
+    config,
+    inputs,
+    lib,
+    ...
+  }: {
+    imports = with inputs.nix-cachyos-kernel.nixosModules; [
+      cachyos-eac
+      epic-eac
+    ];
 
-  config = lib.mkIf config.alexos.host.eacGaming {
-    cachyos-eac.enableBootloader = true;
+    config = lib.mkIf config.alexos.host.eacGaming {
+      cachyos-eac.enableBootloader = true;
 
-    specialisation.eac-gaming.configuration = {
-      lib,
-      pkgs,
-      ...
-    }: {
-      cachyos-eac.enable = true;
-      services.epic-eac.enable = true;
-      environment.systemPackages = [pkgs.epic-games-launcher];
-      hardware.openrazer.enable = lib.mkForce false;
-      boot.resumeDevice = lib.mkForce "";
+      specialisation.eac-gaming.configuration = {
+        lib,
+        pkgs,
+        ...
+      }: {
+        cachyos-eac.enable = true;
+        services.epic-eac.enable = true;
+        environment.systemPackages = [pkgs.epic-games-launcher];
+        hardware.openrazer.enable = lib.mkForce false;
+        boot.resumeDevice = lib.mkForce "";
+      };
     };
   };
 }

@@ -37,7 +37,11 @@ because it is small.
 - **Hosts:** reuby, node, nomad (different effective settings)
 - **Root:** `flake.nix`, `flake.lock`
 
-Use NixOS modules (system), Home Manager (user), `hosts/`/`profiles/` (host-specific).
+Every `.nix` under `modules/` is a flake-parts module loaded by import-tree and
+defines `flake.modules.<nixos|homeManager>.<feature>`; hosts are composed by name
+in `modules/flake/hosts.nix` (all features plus `host-<name>`; `user-<name>` are
+Home Manager modules picked per account). Files that must not be loaded as
+modules (plain data, `callPackage` files) are `_`-prefixed or live in `packages/`.
 
 ## Working Principles
 - Smallest change that satisfies the request

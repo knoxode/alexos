@@ -37,7 +37,7 @@ modules/hyprland/
   default.nix        Hjem wiring; generates host.lua, devices.lua, .luarc.json;
                      registers `aos hypr`; the log-pruning timer
   options.nix        The alexos.hyprland options
-  tools.nix          Builds the bin/ scripts into packages
+  _tools.nix         Builds the bin/ scripts into packages
   bin/               The `aos hypr` commands, one script each (logs, debug,
                      explain, dev, and the two dev tools)
   completions/       zsh completion for `aos hypr` (_aos_hypr)
@@ -67,7 +67,7 @@ packages and the polkit agent; Home Manager no longer touches Hyprland.
 
 | File | Source |
 |------|--------|
-| `host.lua` | `hosts/<host>/default.nix` (`alexos.hyprland`): hostname, coordinates, host policy, autostart |
+| `host.lua` | `modules/hosts/<host>/default.nix` (`alexos.hyprland`): hostname, coordinates, host policy, autostart |
 | `devices.lua` | the same: keyboard layout per device |
 | `.luarc.json` | the Hyprland package's Lua stubs, for editors |
 
@@ -93,7 +93,7 @@ After either, `hyprctl reload` loads the change.
 
 ## Host policy
 
-`alexos.hyprland.policy` in `hosts/<host>/default.nix`:
+`alexos.hyprland.policy` in `modules/hosts/<host>/default.nix`:
 
 | Option | Meaning |
 |--------|---------|
@@ -215,7 +215,7 @@ By default `logs` prints a summary: the last two steps of the call path (a leadi
 | `aos hypr ipc call [-v] NAME [ARG...]` | Call a named entry point in the running config (see below). Silent on success; `-v` prints `ok` and the log records the call produced. `ipc list` shows what is registered |
 | `aos hypr dev ...` | `relink on/off/status` and `test lua`/`test headless`; only for `tools.dev.users` |
 
-Each is one script in `bin/`, built by `tools.nix` with `writeShellApplication`
+Each is one script in `bin/`, built by `_tools.nix` with `writeShellApplication`
 (so shellcheck runs at build time, and `jq` is pinned, not assumed).
 
 **Completion (zsh).** `aos` ships `_aos`, generated from the registry: it

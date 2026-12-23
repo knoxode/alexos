@@ -1,0 +1,49 @@
+{
+  flake.modules.nixos."host-nomad" = {
+    boot = {
+      initrd = {
+        availableKernelModules = ["xhci_pci" "ahci" "nvme" "usbhid" "usb_storage" "sd_mod"];
+        kernelModules = [];
+      };
+      # Hibernation: resume from the /var/lib/swapfile (see swapDevices below).
+      # resumeDevice is the partition holding it; resume_offset is its first
+      # 4K block. If the swapfile is ever deleted+recreated, recompute with:
+      #   sudo filefrag -v /var/lib/swapfile | sed -n '4p'
+      resumeDevice = "/dev/disk/by-uuid/723eb7d0-f5f2-4324-b196-b755d7510174";
+      kernelParams = [
+        "resume_offset=4143104"
+        # Razer firmware does not deliver a lid-open event on resume, so logind
+        # keeps the lid marked closed and re-suspends after HoldoffTimeoutSec.
+        # Report the lid as open on resume instead.
+        "button.lid_init_state=open"
+      ];
+      kernelModules = [
+        "kvm-intel"
+      ];
+    };
+
+    fileSystems."/" = {
+      device = "/dev/disk/by-uuid/723eb7d0-f5f2-4324-b196-b755d7510174";
+      fsType = "ext4";
+      # Access-time bookkeeping buys nothing here; drop the metadata churn.
+      options = ["noatime"];
+    };
+
+    fileSystems."/boot".device = "/dev/disk/by-uuid/54C2-C17F";
+
+    swapDevices = [
+      {
+        device = "/var/lib/swapfile";
+        size = 24 * 1024;
+      }
+    ];
+
+    hardware.cpu.intel.updateMicrocode = true;
+
+    # Turing needs fine-grained runtime D3 explicitly: the driver default (0x03)
+    # disables RTD3 on pre-Ampere GPUs, which lets the dGPU suspend when unused.
+    # Verified 2026-12-20 on the RTX 2060 with the stock 620.85.02 open module:
+    # "Runtime D3 status: Enabled (fine-grained)", runtime_status "suspended".
+    hardware.nvidia.powerManagement.finegrained = true;
+  };
+}

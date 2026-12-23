@@ -13,28 +13,30 @@
 #   - page-cluster 0: no readahead, compressed swap has no locality
 #   - watermark_scale_factor 125: earlier reclaim
 #   - vfs_cache_pressure 50: keep the dentry and inode cache
-{...}: {
-  boot.zswap = {
-    enable = true;
-    compressor = "zstd";
-    maxPoolPercent = 25;
-    shrinkerEnabled = true;
-  };
+{
+  flake.modules.nixos."memory" = {...}: {
+    boot.zswap = {
+      enable = true;
+      compressor = "zstd";
+      maxPoolPercent = 25;
+      shrinkerEnabled = true;
+    };
 
-  zramSwap.enable = false;
+    zramSwap.enable = false;
 
-  boot.tmp.useTmpfs = true;
+    boot.tmp.useTmpfs = true;
 
-  boot.kernelParams = [
-    "transparent_hugepage=always"
-  ];
+    boot.kernelParams = [
+      "transparent_hugepage=always"
+    ];
 
-  boot.kernel.sysctl = {
-    "vm.swappiness" = 100;
-    "vm.page-cluster" = 0;
-    "vm.watermark_boost_factor" = 0;
-    "vm.watermark_scale_factor" = 125;
-    "vm.vfs_cache_pressure" = 50;
-    "vm.stat_interval" = 10;
+    boot.kernel.sysctl = {
+      "vm.swappiness" = 100;
+      "vm.page-cluster" = 0;
+      "vm.watermark_boost_factor" = 0;
+      "vm.watermark_scale_factor" = 125;
+      "vm.vfs_cache_pressure" = 50;
+      "vm.stat_interval" = 10;
+    };
   };
 }

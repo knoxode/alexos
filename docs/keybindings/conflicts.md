@@ -2,7 +2,7 @@
 
 **Last updated**: 2026-11-08
 
-**Generated from**: `modules/hyprland/lua/binds.lua`, `modules/home/ghostty.nix`, `modules/home/nvf/vim/keymaps.nix`, `modules/home/tmux/tmux.nix`, `modules/home/yazi/keymap.nix`, `modules/home/noctalia/main.nix`
+**Generated from**: `modules/hyprland/lua/binds.lua`, `modules/home/ghostty.nix`, `modules/home/nvf/vim/keymaps.nix`, `modules/home/tmux/tmux.nix`, `modules/home/yazi/_keymap.nix`, `modules/home/noctalia/main.nix`
 
 ---
 
@@ -94,7 +94,7 @@ When modifying keybindings:
    - `modules/home/ghostty.nix`
    - `modules/home/nvf/vim/keymaps.nix`
    - `modules/home/tmux/tmux.nix`
-   - `modules/home/yazi/keymap.nix`
+   - `modules/home/yazi/_keymap.nix`
    - `modules/home/noctalia/main.nix`
 3. **Test at runtime**:
    ```bash

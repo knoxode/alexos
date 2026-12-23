@@ -55,6 +55,10 @@
     # current alexos nixpkgs marks fastmcp-slim broken.
     nix-agent.url = "github:JEFF7712/nix-agent";
     import-tree.url = "github:denful/import-tree";
+    flake-parts = {
+      url = "github:hercules-ci/flake-parts";
+      inputs.nixpkgs-lib.follows = "nixpkgs";
+    };
     # PINNED: neovim only. nixpkgs's neovim 0.13 runs a new `autoread` plugin
     # that needs a writable $HOME, which breaks nvf's spellfile build in the
     # Nix sandbox (nvf-compile-spellfiles exits 1). The rev below is the
@@ -70,43 +74,5 @@
     };
   };
 
-  outputs = {nixpkgs, ...} @ inputs: let
-    system = "x86_64-linux";
-    username = "shaiikura";
-    repoRoot = "/home/${username}/alexos";
-    flakeRoot = ./.;
-
-    hosts = ["reuby" "node" "nomad"];
-
-    mkHost = host:
-      nixpkgs.lib.nixosSystem {
-        inherit system;
-        specialArgs = {
-          inherit inputs username repoRoot flakeRoot host;
-        };
-        modules = [./profiles];
-      };
-    pkgs = nixpkgs.legacyPackages.${system};
-
-    # Shared by the hosts and the checks.
-    dashlane-cli = pkgs.callPackage ./modules/packages/dashlane-cli.nix {
-      src = inputs.dcli-bin;
-      lockFile = ./flake.lock;
-    };
-  in {
-    nixosConfigurations = nixpkgs.lib.genAttrs hosts mkHost;
-
-    packages.${system} = {
-      inherit dashlane-cli;
-      secure-boot-rehearsal = import ./modules/packages/secure-boot-rehearsal.nix {
-        inherit nixpkgs inputs system;
-      };
-    };
-
-    checks.${system} = import ./modules/packages/checks.nix {
-      inherit pkgs nixpkgs system dashlane-cli;
-    };
-
-    formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.alejandra;
-  };
+  outputs = inputs: inputs.flake-parts.lib.mkFlake {inherit inputs;} (inputs.import-tree ./modules);
 }

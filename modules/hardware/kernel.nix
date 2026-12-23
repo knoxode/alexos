@@ -5,13 +5,15 @@
 # - lz4 initrd compression: decompresses about twice as fast as zstd. The
 #   archive grows about 30% but only lives briefly in RAM.
 {
-  lib,
-  pkgs,
-  ...
-}: {
-  boot.kernelPackages =
-    lib.mkDefault
-    pkgs.cachyosKernels.linuxPackages-cachyos-bore-lto-x86_64-v3;
+  flake.modules.nixos."kernel" = {
+    lib,
+    pkgs,
+    ...
+  }: {
+    boot.kernelPackages =
+      lib.mkDefault
+      pkgs.cachyosKernels.linuxPackages-cachyos-bore-lto-x86_64-v3;
 
-  boot.initrd.compressor = "lz4";
+    boot.initrd.compressor = "lz4";
+  };
 }

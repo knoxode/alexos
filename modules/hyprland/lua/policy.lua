@@ -1,6 +1,6 @@
 --- Host policy: the per-host knobs that decide how events behave.
 ---
---- The values come from hosts/<host>/default.nix through the generated
+--- The values come from modules/hosts/<host>/default.nix through the generated
 --- host.lua (alexos.hyprland.policy). This file only supplies defaults
 --- for anything the generated file leaves out, so the config still loads
 --- against an older host.lua.

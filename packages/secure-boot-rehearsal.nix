@@ -13,8 +13,13 @@
     inherit system;
     specialArgs = {inherit inputs;};
     modules = [
-      ../core/host.nix
-      ../hardware
+      inputs.self.modules.nixos.host
+      inputs.self.modules.nixos.boot
+      inputs.self.modules.nixos.eac
+      inputs.self.modules.nixos.kernel
+      inputs.self.modules.nixos.memory
+      inputs.self.modules.nixos.platform
+      inputs.self.modules.nixos.secure-boot
       ({
         lib,
         pkgs,
