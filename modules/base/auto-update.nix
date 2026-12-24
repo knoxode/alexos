@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."auto-update" = {
+  flake.modules.nixos.common = {
     config,
     lib,
     pkgs,

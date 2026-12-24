@@ -36,5 +36,5 @@
 
 ```bash
 # In yazi, press F1 for help
-# Or check config at ~/.config/yazi/keymap.toml
+# Or check config in modules/shell/yazi/_keymap.nix
 ```

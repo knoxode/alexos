@@ -1,10 +1,7 @@
 {
-  flake.modules.nixos."user" = {
+  flake.modules.nixos.common = {
     config,
-    host,
-    inputs,
     lib,
-    pkgs,
     ...
   }: let
     cfg = config.alexos;
@@ -25,35 +22,13 @@
       ++ lib.optional u.owner "wheel"
       ++ u.extraGroups;
   in {
-    imports = [inputs.home-manager.nixosModules.home-manager];
-
-    home-manager = {
-      sharedModules = [
-        inputs.nvf.homeModules.default
-      ];
-      useUserPackages = true;
-      useGlobalPkgs = true;
-      backupFileExtension = "backup";
-      extraSpecialArgs = {inherit inputs host;};
-      users =
-        lib.mapAttrs (name: _: {
-          home = {
-            username = name;
-            homeDirectory = "/home/${name}";
-            stateVersion = "23.11";
-          };
-          imports = [inputs.self.modules.homeManager."user-${name}"];
-        })
-        cfg.users;
-    };
-
     users = {
       mutableUsers = false;
       users =
         lib.mapAttrs (_: u: {
           inherit (u) hashedPassword description linger;
           isNormalUser = true;
-          shell = pkgs.zsh;
+          shell = config.wrappers.zsh.wrapper;
           extraGroups = groupsFor u;
           ignoreShellProgramCheck = true;
           openssh.authorizedKeys.keys = u.authorizedKeys;
@@ -61,7 +36,7 @@
         cfg.users
         // {
           root = {
-            shell = pkgs.zsh;
+            shell = config.wrappers.zsh.wrapper;
             hashedPassword = "$6$re41R8kMD0bE.pPA$msbTYZQbZ0syZcicbHlHrqWXlxGii7IbwOEW1ORNHuEkiIma2pjV4eynsFo46K.MQQ8jg1gth7zgf6JW9bFjB0";
             description = lib.mkForce "Root";
           };

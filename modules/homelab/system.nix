@@ -8,17 +8,14 @@
 # Everything else should be pulled from Infisical at use time rather than
 # copied into this file. See homelab-ag docs/unified-access.md.
 {
-  flake.modules.nixos."homelab" = {
+  flake.modules.nixos.common = {
     config,
     host,
     flakeRoot,
-    inputs,
     ...
   }: let
     hostFile = flakeRoot + "/secrets/hosts/${host}.yaml";
   in {
-    home-manager.sharedModules = [inputs.self.modules.homeManager.homelab];
-
     sops.secrets = {
       "homelab/ssh/${host}/id_ed25519" = {
         sopsFile = hostFile;

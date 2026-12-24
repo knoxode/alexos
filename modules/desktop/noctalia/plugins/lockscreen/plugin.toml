@@ -1,0 +1,26 @@
+id          = "alexos/lockscreen"
+name        = "Lock screen"
+version     = "0.1.0"
+plugin_api  = 55
+author      = "alexos"
+description = "The clock and album cover of the lock screen, and its layout on every screen."
+
+# The widgets of lockscreen.nix, as JSON.
+[[setting]]
+key       = "layout"
+type      = "string"
+label_key = "layout"
+default   = "{}"
+
+[[desktop_widget]]
+id    = "clock"
+entry = "clock.luau"
+
+[[desktop_widget]]
+id    = "record"
+entry = "record.luau"
+
+# Places the widgets on every connected screen.
+[[service]]
+id    = "layout"
+entry = "layout.luau"

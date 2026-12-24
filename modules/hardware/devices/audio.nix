@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."audio" = {
+  flake.modules.nixos.common = {
     services.pipewire = {
       enable = true;
       alsa.enable = true;

@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."hyprland" = {
+  flake.modules.nixos.desktop = {
     config,
     lib,
     ...
@@ -9,15 +9,24 @@
         options = {
           latitude = lib.mkOption {
             type = lib.types.float;
-            default = 0.0;
+            default = 51.75;
           };
           longitude = lib.mkOption {
             type = lib.types.float;
-            default = 0.0;
+            default = -1.25;
           };
           keyboards = lib.mkOption {
             type = lib.types.attrsOf (lib.types.listOf lib.types.str);
             default = {};
+          };
+          screenshot = lib.mkOption {
+            type = lib.types.enum ["noctalia" "grim"];
+            default = "noctalia";
+            description = ''
+              What the screenshot keys use: Noctalia's own tool, or grim with
+              slurp and swappy, which are then installed. The commands are in
+              modules/hyprland/lua/lib/screenshot.lua.
+            '';
           };
           tools = {
             enable = lib.mkOption {

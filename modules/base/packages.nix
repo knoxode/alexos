@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."packages" = {
+  flake.modules.nixos.common = {
     lib,
     pkgs,
     inputs,
@@ -37,19 +37,14 @@
       codex
       claude-code
       ddcutil
+      devenv
       inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.dashlane-cli
-      direnv
       discord-canary
       easyeffects
-      fastfetch
       (pkgs.callPackage ../../packages/fiji.nix {})
       gh
-      ghostty
       gimp3
       git
-      grim
-      tuigreet
-      grimblast
       hyprpicker
       hyprsunset
       igv
@@ -61,10 +56,8 @@
       libreoffice
       lm_sensors
       lsof
-      lxqt.lxqt-policykit
       mupdf
       nautilus
-      nix-direnv
       nix-search-tv
       nix-prefetch-git
       obsidian
@@ -76,14 +69,11 @@
       ssh-to-age
       sshfs
       snapgene
-      swappy
-      syncthing
       typst
       tree
       unzip
       vlc
       winboat
-      wl-clipboard
       zoom-us
     ];
   };

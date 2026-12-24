@@ -40,9 +40,7 @@ the stable gate names, not the matrix jobs.
 ### Binary Cache (alexos.cachix.org)
 
 - **Consumption**: build jobs install `alexos.cachix.org` as a substituter
-  (cachix-action, pull-only) before building. `cachix use` replaces the
-  installer's `extra-substituters`, so a following step re-adds the hosts'
-  upstream caches (`hyprland`, `winapps`, `noctalia`) with `extra-` lines, and
+  (cachix-action, pull-only) before building. A following step adds
   `cache.lantian.pub` (xddxdd's CachyOS kernel cache) only if a one-off probe
   reaches it: it has timed out from GitHub runners, and Nix's download retries
   would stall every command for minutes. The CachyOS kernel is not in
@@ -210,7 +208,7 @@ is a Hermes cron job that runs it (outside the repo). Keep the `pin:`/`unpin:` c
 ## Branch Protection
 
 - Required checks: `Evaluate gate`; `Build gate` only for `flake.lock` updates
-- Optional: `Lint` (formatting, shellcheck on every tracked bash script outside `modules/desktop/grim/config/`, deadnix)
+- Optional: `Lint` (formatting, shellcheck on every tracked bash script, deadnix)
 - Auto-merge enabled via `gh pr merge --auto --squash` (GraphQL under the hood)
 - Fine-grained PAT for CI: repo-scoped, Contents RW + Pull requests RW, no admin
 - Token stored via sops-nix as `github/token` → materialized at `/run/secrets/github/token` (mode 0400)

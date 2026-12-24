@@ -1,5 +1,9 @@
-{
-  flake.modules.homeManager."fastfetch" = {
-    home.file.".config/fastfetch".source = ./config;
+{lib, ...}: {
+  flake.wrappers.fastfetch = {wlib, ...}: {
+    imports = [wlib.wrapperModules.fastfetch];
+    settings = lib.mkMerge [
+      (lib.importJSON ./config.json)
+      {logo.source = "${./Nixos.png}";}
+    ];
   };
 }

@@ -1,30 +1,19 @@
 {
-  flake.modules.homeManager."user-kuchikopi" = {
-    inputs,
-    config,
-    pkgs,
-    ...
-  }: {
-    # Enable Firefox
-    programs.firefox = {
+  flake.modules.nixos.user-kuchikopi = {lib, ...}: {
+    alexos.users.kuchikopi.firefox = {
       enable = true;
-      package = inputs.firefox.packages.${pkgs.stdenv.hostPlatform.system}.firefox-nightly-bin;
-      configPath = "${config.xdg.configHome}/mozilla/firefox";
-
-      profiles = {
-        kuchikopi = {
-          name = "kuchikopi";
-          id = 0;
-          isDefault = true;
-          extensions.packages = with pkgs; [
-            nur.repos.rycee.firefox-addons.dashlane
-            nur.repos.rycee.firefox-addons.ublock-origin
-            nur.repos.rycee.firefox-addons.enhancer-for-youtube
-            nur.repos.rycee.firefox-addons.darkreader
-            #nur.repos.rycee.firefox-addons.tabliss
-          ];
+      profiles.kuchikopi.id = 0;
+      # normal_installed: installed for the account, which can still turn them off.
+      policies.ExtensionSettings =
+        lib.mapAttrs (_: short: {
+          install_url = "https://addons.mozilla.org/firefox/downloads/latest/${short}/latest.xpi";
+          installation_mode = "normal_installed";
+        }) {
+          "addon@darkreader.org" = "darkreader";
+          "enhancerforyoutube@maximerf.addons.mozilla.org" = "enhancer-for-youtube";
+          "jetpack-extension@dashlane.com" = "dashlane";
+          "uBlock0@raymondhill.net" = "ublock-origin";
         };
-      };
     };
   };
 }

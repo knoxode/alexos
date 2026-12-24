@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."host-reuby" = {inputs, ...}: {
+  flake.modules.nixos.host-reuby = {inputs, ...}: {
     imports = with inputs.self.modules.nixos; [
       desktop
       gpu-intel
@@ -12,11 +12,9 @@
       bootloader = "grub";
     };
 
-    alexos.gpu.devices."intel-igpu".vendor = "0x8086";
+    alexos.gpu.devices.intel-igpu.vendor = "0x8086";
 
     alexos.hyprland = {
-      latitude = 51.75;
-      longitude = -1.25;
       keyboards = {
         us = [];
         gb = [

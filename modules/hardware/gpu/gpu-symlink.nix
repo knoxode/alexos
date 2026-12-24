@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."gpu-symlink" = {
+  flake.modules.nixos.common = {
     config,
     lib,
     ...

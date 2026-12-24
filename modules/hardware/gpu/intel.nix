@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."gpu-intel" = {pkgs, ...}: {
+  flake.modules.nixos.gpu-intel = {pkgs, ...}: {
     # OpenGL
     hardware.graphics = {
       extraPackages = with pkgs; [

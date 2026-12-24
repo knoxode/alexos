@@ -1,10 +1,12 @@
 {
-  flake.modules.homeManager."nvf" = {
+  flake.modules.nixos.common = {
     host,
-    osConfig,
+    config,
+    lib,
+    pkgs,
     ...
   }: let
-    repoRoot = osConfig.alexos.repoRoot;
+    repoRoot = config.alexos.repoRoot;
 
     # The flake nixd reads options from. nixd evaluates these expressions with
     # the editor's working directory as `./.`, so walking up from there finds
@@ -27,39 +29,32 @@
           else toString found
         ))
     '';
+
+    # nixd completes nothing inside options such as nvf's `setupOpts`, which are "null
+    # or a submodule". Only Neovim gets the patched one, so anything else that contains
+    # nixd still comes from the NixOS cache. Remove once this is fixed:
+    # https://github.com/nix-community/nixd/issues/738
+    nixd = pkgs.nixd.override {
+      nixt = pkgs.nixt.overrideAttrs {
+        src = pkgs.applyPatches {
+          name = "source";
+          inherit (pkgs.nixd) src;
+          patches = [./0001-libnixt-unwrap-wrapper-submodule-options.patch];
+        };
+      };
+    };
   in {
-    programs.nvf.settings.vim.lsp.servers.nixd.settings.nixd = {
-      nixpkgs.expr = "import ${flake}.inputs.nixpkgs { system = builtins.currentSystem; }";
+    programs.nvf.settings.vim.lsp.servers.nixd = {
+      cmd = lib.mkForce [(lib.getExe nixd)];
+      settings.nixd = {
+        nixpkgs.expr = "import ${flake}.inputs.nixpkgs { system = builtins.currentSystem; }";
 
-      options = {
-        # NixOS and hjem options, including everything under alexos.*.
-        nixos.expr = "${flake}.nixosConfigurations.${host}.options";
-
-        # Home Manager options as the integrated module sees them. The bare
-        # `users.type.getSubOptions []` only covers sharedModules; modules a
-        # user imports (`home-manager.users.<name>.imports`, e.g. an input's
-        # homeManagerModules) would be missing. So the user submodule type is
-        # extended with every definition made to home-manager.users, from any
-        # NixOS module, and whatever those import follows without a list to
-        # maintain. nvf's setupOpts need no extra expression: the patched nixd
-        # unwraps them (packages/nixd).
-        home-manager.expr = ''
-          let
-            f = ${flake};
-            lib = f.inputs.nixpkgs.lib;
-            users = f.nixosConfigurations.${host}.options.home-manager.users;
-            payload = users.type.nestedTypes.elemType.functor.payload;
-            plain = d: !(d.value ? _type);
-            userModules = lib.concatMap (d:
-              map (m: {
-                _file = d.file;
-                imports = [m];
-              }) (lib.attrValues d.value)) (lib.filter plain users.definitionsWithLocations);
-          in
-            (lib.types.submoduleWith (payload // {
-              modules = payload.modules ++ userModules;
-            })).getSubOptions []
-        '';
+        # Everything on a host is a NixOS option, including alexos.*.
+        options = {
+          nixos.expr = "${flake}.nixosConfigurations.${host}.options";
+          # The options of the wrapped programs, at flake.wrappers.<program>.
+          wrappers.expr = "{ flake.wrappers = builtins.mapAttrs (_: w: w.extendModules.options) ${flake}.wrappers; }";
+        };
       };
     };
   };

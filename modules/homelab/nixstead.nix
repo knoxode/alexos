@@ -1,6 +1,6 @@
 # The `nixstead` command for the homelab, with its zsh completion.
 {inputs, ...}: {
-  flake.modules.nixos.nixstead = {
+  flake.modules.nixos.common = {
     config,
     pkgs,
     ...

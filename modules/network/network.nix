@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."network" = {
+  flake.modules.nixos.common = {
     config,
     lib,
     pkgs,
@@ -53,15 +53,7 @@
         # ModemManager stack and an inactive service.
         modemmanager.enable = false;
 
-        firewall = {
-          enable = true;
-
-          # Only what actually listens: sshd and the wg0 listen port. WireGuard
-          # peers are reached via the i6 gateway's endpoint port (51821), which
-          # is outbound-only; return traffic lands on 1235.
-          allowedTCPPorts = [22];
-          allowedUDPPorts = [1235];
-        };
+        firewall.enable = true;
       };
 
       # NetworkManager re-applies wifi.powersave on every association, so a

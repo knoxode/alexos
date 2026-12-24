@@ -1,0 +1,78 @@
+# The shell of every account and root, with its prompt, completion and tools.
+# Its config is built in: ~/.zshrc is not read.
+{
+  config,
+  lib,
+  ...
+}: let
+  inherit (config.flake) wrappers;
+in {
+  flake.wrappers.zsh = {
+    pkgs,
+    wlib,
+    ...
+  }: {
+    imports = [wlib.wrapperModules.zsh];
+    hmSessionVariables = null;
+    # What this config calls.
+    runtimePkgs = with pkgs; [coreutils direnv fzf oh-my-posh zoxide];
+
+    zshrc.content = ''
+      # Emacs keys, although EDITOR is a vi, which zsh would take as a wish for
+      # vi keys. First, because the key bindings below go to the active keymap.
+      bindkey -e
+      source ${pkgs.path + "/nixos/modules/programs/zsh/zinputrc"}
+
+      setopt APPEND_HISTORY HIST_FCNTL_LOCK HIST_FIND_NO_DUPS HIST_IGNORE_ALL_DUPS \
+        HIST_IGNORE_DUPS HIST_IGNORE_SPACE HIST_SAVE_NO_DUPS SHARE_HISTORY
+      SAVEHIST=5000
+      HISTSIZE=5000
+      HISTFILE=$HOME/.local/share/zsh/history
+      [[ -d ''${HISTFILE:h} ]] || mkdir -p "''${HISTFILE:h}"
+
+      # Not in ZDOTDIR, which is in the store.
+      ZSH_COMPDUMP="''${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump-$ZSH_VERSION"
+      [[ -d ''${ZSH_COMPDUMP:h} ]] || mkdir -p "''${ZSH_COMPDUMP:h}"
+      autoload -U compinit && compinit -d "$ZSH_COMPDUMP"
+
+      eval "$(${pkgs.coreutils}/bin/dircolors -b)"
+      zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
+      zstyle ':completion:*' list-colors "''${(s.:.)LS_COLORS}"
+      zstyle ':completion:*' menu no
+      zstyle ':fzf-tab:complete:cd:*' fzf-preview 'ls --color $realpath'
+      zstyle ':fzf-tab:complete:__zoxide_z:*' fzf-preview 'ls --color $realpath'
+
+      # fzf-tab first: autosuggestions and fzf wrap the widgets it installs.
+      source ${pkgs.zsh-fzf-tab}/share/fzf-tab/fzf-tab.plugin.zsh
+      source ${pkgs.zsh-autosuggestions}/share/zsh-autosuggestions/zsh-autosuggestions.zsh
+      source ${pkgs.fzf}/share/fzf/completion.zsh
+      source ${pkgs.fzf}/share/fzf/key-bindings.zsh
+      source ${pkgs.zsh-syntax-highlighting}/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+      eval "$(zoxide init zsh --cmd cd)"
+      # The hosts already do this, with nix-direnv, in /etc/zshrc.
+      (( $+functions[_direnv_hook] )) || eval "$(direnv hook zsh)"
+
+      # Not where the prompt cannot be drawn, such as TRAMP.
+      if [[ $TERM != dumb ]]; then
+        eval "$(oh-my-posh init zsh --config ${./oh-my-posh.toml})"
+      fi
+    '';
+  };
+
+  flake.modules.nixos.common = {config, ...}: {
+    imports = [wrappers.zsh.install];
+
+    # Over the plain zsh of programs.zsh: /run/current-system/sw/bin/zsh is the
+    # accounts' login shell.
+    environment.systemPackages = [(lib.hiPrio config.wrappers.zsh.wrapper)];
+
+    # /etc/zshrc comes before the wrapper's own and only has what other modules
+    # add, such as the aliases and direnv.
+    programs.zsh = {
+      enable = true;
+      enableGlobalCompInit = false;
+      enableLsColors = false;
+      promptInit = "";
+    };
+  };
+}

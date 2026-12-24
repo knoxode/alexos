@@ -263,7 +263,7 @@ case "$sub" in
   dev)
     local -a dev_commands
     dev_commands=(
-      'relink:point ~/.config/hypr at a checkout, reversibly'
+      'relink:run the config from a checkout'
       'test:run the test suites'
     )
     if (( CURRENT == 2 )); then
@@ -274,7 +274,7 @@ case "$sub" in
       relink)
         if (( CURRENT == 3 )); then
           local -a relink_words
-          relink_words=('on:link at a checkout' 'off:restore what was there' 'status:show the state')
+          relink_words=('on:link at a checkout' 'off:go back to the system config' 'status:show the state')
           _describe -t commands 'relink' relink_words
         elif (( CURRENT == 4 )) && [[ $words[3] == on ]]; then
           _files -/

@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."system" = {
+  flake.modules.nixos.common = {
     config,
     host,
     lib,
@@ -47,20 +47,16 @@
           "flakes"
         ];
         substituters = [
-          "https://hyprland.cachix.org"
+          # "https://hyprland.cachix.org"
           "https://alexos.cachix.org"
-          "https://winapps.cachix.org/"
-          "https://noctalia.cachix.org"
           # xddxdd's CachyOS kernel binary cache. Rotated to a new URL/key on
           # 2026-10-24 after the Oct 15 server compromise; see upstream issue
           # xddxdd/nix-cachyos-kernel#110.
           "https://cache.lantian.pub/lantian"
         ];
         trusted-public-keys = [
-          "hyprland.cachix.org-1:a7pgxzMz8+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc="
+          # "hyprland.cachix.org-1:a7pgxzMz8+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc="
           "alexos.cachix.org-1:W7rjRAEkPCOh34Jt49yRncWXlEGNQJSP2XB3s3RkZ7k="
-          "winapps.cachix.org-1:HI82jWrXZsQRar/PChgIx1unmuEsiQMQq+zt05CD36g="
-          "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
           "lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
         ];
       };
@@ -69,25 +65,6 @@
       config.allowUnfree = true;
       overlays = [
         inputs.nix-cachyos-kernel.overlays.pinned
-        inputs.nur.overlays.default
-        # nixd only mangles options whose type is literally `types.submodule`, so
-        # anything wrapped in `nullOr`/`either`/`oneOf` (nvf's `*.setupOpts`,
-        # niri's `programs.niri.settings`, ...) never completes. Patch libnixt to
-        # follow `getSubOptions` through those wrappers.
-        # Upstream: https://github.com/nix-community/nixd/issues/738
-        (_: prev: {
-          nixd = prev.nixd.override {
-            nixt = prev.nixt.overrideAttrs (_: {
-              src = prev.applyPatches {
-                name = "source";
-                src = prev.nixd.src;
-                patches = [
-                  ../../packages/nixd/0001-libnixt-unwrap-wrapper-submodule-options.patch
-                ];
-              };
-            });
-          };
-        })
       ];
     };
     # The graphical-desktop module enables the speech-dispatcher *service* by
@@ -107,9 +84,6 @@
       variant = "";
     };
     system.stateVersion = "25.05"; # Do not change!
-    time = {
-      timeZone = lib.mkDefault "Europe/London";
-      hardwareClockInLocalTime = true;
-    };
+    time.hardwareClockInLocalTime = true;
   };
 }

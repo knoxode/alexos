@@ -1,6 +1,7 @@
 {
-  flake.modules.nixos."syncthing" = {
+  flake.modules.nixos.common = {
     config,
+    flakeRoot,
     host,
     lib,
     ...
@@ -26,8 +27,20 @@
     };
 
     selectedDevices = removeAttrs allDevices [host];
+    sopsFile = flakeRoot + "/secrets/hosts/${host}.yaml";
     partners = builtins.attrNames selectedDevices;
   in {
+    sops.secrets = {
+      "syncthing/${host}/key" = {
+        inherit sopsFile;
+        key = "syncthing/key";
+      };
+      "syncthing/${host}/cert" = {
+        inherit sopsFile;
+        key = "syncthing/cert";
+      };
+    };
+
     services.syncthing = lib.mkDefault {
       enable = true;
       dataDir = "/home/${username}";

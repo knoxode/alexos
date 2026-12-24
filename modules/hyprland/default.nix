@@ -1,7 +1,6 @@
 {
-  flake.modules.nixos."hyprland" = {
+  flake.modules.nixos.desktop = {
     config,
-    inputs,
     lib,
     pkgs,
     ...
@@ -9,21 +8,16 @@
     host = config.alexos.hyprland;
     tools = import ./_tools.nix {inherit pkgs;};
 
-    # Hyprland itself is installed by programs.hyprland (modules/base/programs.nix).
-    # This module only places its configuration: every user gets the Lua files
-    # from ./lua plus the generated host data, through Hjem.
+    # The configuration is placed for every user, with no home directory involved:
+    # Hyprland falls back to /etc/xdg/hypr when a user has no
+    # ~/.config/hypr/hyprland.lua. The generated host data is kept apart, in
+    # /etc/alexos/hypr, so a live link to a checkout (`aos hypr dev relink`) still
+    # finds it. lua/hyprland.lua adds that directory to package.path.
     luaDir = ./lua;
-
-    # hjem-impure matches sources by string prefix against dotsDir, so file
-    # sources are built from this string (a store copy of ./lua), not from
-    # path values.
-    dots = "${luaDir}";
-    dotsImpure = "${config.alexos.repoRoot}/modules/hyprland/lua";
-
-    # One link per .lua file, listed from the directory, so a new module is
-    # picked up on the next build without editing a list here.
-    luaFiles = lib.filter (path: lib.hasSuffix ".lua" (toString path)) (lib.filesystem.listFilesRecursive luaDir);
-    relative = path: lib.removePrefix "${toString luaDir}/" (toString path);
+    hostData = {
+      "host.lua" = hostLua;
+      "devices.lua" = devicesLua;
+    };
 
     luaStr = s: ''"${s}"'';
     luaList = xs: "{ ${lib.concatStringsSep ", " (map luaStr xs)} }";
@@ -72,6 +66,7 @@
         hostname = "${config.networking.hostName}",
         latitude = ${toString host.latitude},
         longitude = ${toString host.longitude},
+        screenshot = "${host.screenshot}",
         policy = ${indent luaPolicy},
       }
     '';
@@ -91,14 +86,33 @@
       end
     '';
 
-    # Derived from alexos.users, not users.users: Hjem contributes to users.users,
-    # so deriving from that would recurse. Owner first.
-    owner = config.alexos.owner;
-    users = [owner] ++ lib.filter (n: n != owner) (lib.attrNames config.alexos.users);
+    # Loads the whole config, with this host's data, in the Hyprland this host
+    # runs. `--verify-config` crashes on a config that starts a timer (0.57.2), so
+    # the timers are replaced first; nothing would wait for them here anyway.
+    configCheck =
+      pkgs.runCommand "hyprland-config-check" {
+        verifyLua = ''
+          hl.timer = function()
+            return { set_enabled = function() end }
+          end
+          package.path = package.path .. ";${pkgs.linkFarm "hypr-host-data" (lib.mapAttrs pkgs.writeText hostData)}/?.lua"
+          require("hyprland")
+        '';
+        passAsFile = ["verifyLua"];
+      } ''
+        cp -r ${luaDir} lua
+        chmod -R u+w lua
+        cp "$verifyLuaPath" lua/verify.lua
+        mkdir -m 700 run
+        export HOME="$PWD" XDG_STATE_HOME="$PWD/state" XDG_RUNTIME_DIR="$PWD/run"
+        ${lib.getExe config.programs.hyprland.package} --verify-config --config lua/verify.lua > log 2>&1 || {
+          cat log >&2
+          exit 1
+        }
+        touch "$out"
+      '';
   in {
-    imports = [
-      inputs.hjem.nixosModules.default
-    ];
+    programs.hyprland.enable = true;
 
     # What starts with the session by default. Hosts add to this or switch
     # entries off (see alexos.hyprland.autostart); values are defaults so a
@@ -127,47 +141,23 @@
       };
     };
 
-    # hjem-impure: `hjem-impure` replaces the store links with links into the
-    # repo, for live editing without a rebuild. A rebuild restores the pure links.
-    hjem.extraModules = [inputs.hjem-impure.hjemModules.default];
+    environment.etc =
+      {"xdg/hypr".source = luaDir;}
+      // lib.mapAttrs' (name: text: lib.nameValuePair "alexos/hypr/${name}" {inherit text;}) hostData;
 
-    # The first switch has to replace the links Home Manager made.
-    hjem.clobberByDefault = true;
+    # A config that does not load fails the build of the system.
+    system.checks = [configCheck];
 
-    hjem.users = lib.genAttrs users (name: {
-      enable = true;
+    # Runs for each user at a switch and at login: Hyprland does not notice the
+    # /etc links changing, so a running session is told to reload.
+    system.userActivationScripts.hyprland = ''
+      PATH="${config.programs.hyprland.package}/bin:$PATH" ${lib.getExe tools.activate}
+    '';
 
-      xdg.config.files =
-        builtins.listToAttrs (map (path: {
-            name = "hypr/${relative path}";
-            value.source = "${dots}/${relative path}";
-          })
-          luaFiles)
-        // {
-          "hypr/host.lua".text = hostLua;
-          "hypr/devices.lua".text = devicesLua;
-          # LuaLS: the `hl` global and Hyprland's API stubs, for editors other than
-          # nvf (which configures the same libraries itself).
-          "hypr/.luarc.json".text = builtins.toJSON {
-            diagnostics.globals = ["hl"];
-            workspace.library = ["${config.programs.hyprland.package}/share/hypr/stubs"];
-          };
-        };
-
-      # Live links need a path the user can read, so only the repo owner gets them.
-      impure = lib.mkIf (name == owner) {
-        enable = true;
-        dotsDir = dots;
-        dotsDirImpure = dotsImpure;
-      };
-    });
-
-    environment.systemPackages = with pkgs; [
-      awww
-      grim
-      slurp
-      wl-clipboard
-    ];
+    environment.systemPackages =
+      [pkgs.awww pkgs.wl-clipboard]
+      # Noctalia takes screenshots itself.
+      ++ lib.optionals (host.screenshot == "grim") [pkgs.grim pkgs.slurp pkgs.swappy];
 
     # Start the polkit agent with the session (Hyprland ships hyprland-session.target).
     systemd.packages = [pkgs.hyprpolkitagent];

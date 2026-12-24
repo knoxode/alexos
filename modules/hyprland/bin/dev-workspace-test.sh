@@ -40,7 +40,7 @@ trap cleanup EXIT
 SINGLE_BINDS="0:1,1:1,2:1,3:1,4:1,5:1,6:1,7:1,8:1,9:1"
 PAIRED_BINDS="1:1,2:1,3:1,4:1,5:1"
 
-say "# hypr workspace test $(date -Is)  config: $(readlink ~/.config/hypr/hyprland.lua)"
+say "# hypr workspace test $(date -Is)  config: $(readlink -f ~/.config/hypr/hyprland.lua || readlink -f /etc/xdg/hypr/hyprland.lua)"
 say "== 0. baseline (laptop screen only)"
 check "one monitor: eDP-1" "eDP-1" "$(mons)"
 check "rules 1-10 on eDP-1" "1,2,3,4,5,6,7,8,9,10" "$(rules eDP-1)"

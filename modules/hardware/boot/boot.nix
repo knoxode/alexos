@@ -19,7 +19,7 @@
 # - Windows on the same ESP (node) is detected by systemd-boot itself; the
 #   boot.loader.systemd-boot.windows option is only for a separate ESP.
 {
-  flake.modules.nixos."boot" = {
+  flake.modules.nixos.common = {
     config,
     lib,
     pkgs,

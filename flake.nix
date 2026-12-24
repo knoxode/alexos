@@ -10,10 +10,6 @@
       url = "github:nix-community/flake-firefox-nightly";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    nur = {
-      url = "github:nix-community/NUR";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     # Keep its own nixpkgs: overlays.pinned serves packages built from the
     # input's own unstable-small tree, not ours.
     nix-cachyos-kernel.url = "github:xddxdd/nix-cachyos-kernel/release";
@@ -31,30 +27,20 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     hermes-agent.url = "github:NousResearch/hermes-agent";
-    home-manager = {
-      url = "github:nix-community/home-manager/master";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    # Manages ~/.config/hypr only (Home Manager no longer touches Hyprland).
-    # hjem-impure swaps the store links for links into the repo on demand.
-    hjem = {
-      url = "github:feel-co/hjem";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    hjem-impure = {
-      url = "github:Rexcrazy804/hjem-impure";
-      # Only needed by its own tests.
-      inputs.nixpkgs.follows = "";
-      inputs.hjem.follows = "";
-    };
     sops-nix = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Keep its own nixpkgs: the package needs a working fastmcp, and the
-    # current alexos nixpkgs marks fastmcp-slim broken.
-    nix-agent.url = "github:JEFF7712/nix-agent";
+    nix-agent = {
+      url = "github:JEFF7712/nix-agent";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     import-tree.url = "github:denful/import-tree";
+    # Programs with their config built in; see docs/architecture/wrappers.md.
+    nix-wrapper-modules = {
+      url = "github:nix-community/nix-wrapper-modules";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     flake-parts = {
       url = "github:hercules-ci/flake-parts";
       inputs.nixpkgs-lib.follows = "nixpkgs";

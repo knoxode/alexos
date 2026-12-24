@@ -1,5 +1,7 @@
 {
-  flake.modules.nixos."network" = {config, ...}: {
+  flake.modules.nixos.common = {config, ...}: {
+    sops.secrets."eduroam/password" = {};
+
     networking.networkmanager.ensureProfiles = {
       profiles.eduroam = {
         connection = {

@@ -17,7 +17,7 @@
 # - Resume is cleared in the specialisation: the initrd cannot resume under
 #   lockdown, and the attempt only logs a failed unit.
 {
-  flake.modules.nixos."eac" = {
+  flake.modules.nixos.eac = {
     config,
     inputs,
     ...

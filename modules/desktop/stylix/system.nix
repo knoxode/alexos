@@ -1,11 +1,10 @@
 {
-  flake.modules.nixos."stylix" = {
+  flake.modules.nixos.desktop = {
     inputs,
     pkgs,
     ...
   }: {
     imports = [inputs.stylix.nixosModules.stylix];
-    home-manager.sharedModules = [inputs.self.modules.homeManager.stylix];
     stylix = {
       enable = true;
       # Stylix tracks nixpkgs unstable here; its release check only compares
@@ -15,7 +14,9 @@
       # The boot splash theme is chosen in modules/hardware/boot/boot.nix; Stylix's
       # own (logo plus palette) would conflict with it.
       targets.plymouth.enable = false;
-      base16Scheme = "${pkgs.base16-schemes}/share/themes/catppuccin-mocha.yaml";
+      targets.nvf.enable = false;
+      polarity = "dark";
+      base16Scheme = import ./_scheme.nix pkgs;
       # Deliberately no `image`: the palette comes entirely from base16Scheme,
       # and no active target consumes one (GRUB defaults to a solid base00
       # background — targets.grub.useWallpaper is false since Stylix 25.05).

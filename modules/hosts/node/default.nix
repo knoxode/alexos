@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."host-node" = {inputs, ...}: {
+  flake.modules.nixos.host-node = {inputs, ...}: {
     imports = with inputs.self.modules.nixos; [
       desktop
       coolercontrol
@@ -22,11 +22,9 @@
       wifiPowersave = false;
     };
 
-    alexos.gpu.devices."nvidia-dgpu".vendor = "0x10de";
+    alexos.gpu.devices.nvidia-dgpu.vendor = "0x10de";
 
     alexos.hyprland = {
-      latitude = 51.75;
-      longitude = -1.25;
       policy = {
         # Static monitor rules suit node: one fixed Acer. Matched by its
         # primary-monitor description rather than by port.

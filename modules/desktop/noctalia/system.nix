@@ -1,8 +1,7 @@
 {
-  flake.modules.nixos."noctalia" = {
+  flake.modules.nixos.desktop = {
     lib,
     config,
-    inputs,
     ...
   }: {
     options.alexos.host.suspendOnIdle = lib.mkOption {
@@ -12,8 +11,6 @@
     };
 
     config = {
-      home-manager.sharedModules = [inputs.self.modules.homeManager.noctalia];
-
       services.displayManager.noctalia-greeter = {
         enable = true;
         settings = {

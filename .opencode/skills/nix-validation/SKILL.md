@@ -1,9 +1,11 @@
 ---
 name: nix-validation
-description: Validate NixOS and Home Manager changes with the cheapest meaningful check. Use when editing modules, host profiles, packages, or flake outputs.
+description: Validate NixOS changes with the cheapest meaningful check. Use when editing modules, host profiles, packages, or flake outputs.
 ---
 
 # Nix validation
+
+How the Nix itself is written: `docs/nix-style.md`.
 
 Use the narrowest check that can fail for this change. Do not skip validation
 because an earlier check passed.
@@ -14,7 +16,7 @@ because an earlier check passed.
 
    ```sh
    nix eval '.#nixosConfigurations.<host>.config.<option>'
-   nix eval '.#nixosConfigurations.<host>.config.home-manager.users.<user>.<option>'
+   nix eval '.#nixosConfigurations.<host>.config.alexos.users.<user>.<option>'
    ```
 
    Add `--json` when the agent needs to compare structured values.

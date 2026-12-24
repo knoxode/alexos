@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."users" = {
+  flake.modules.nixos.common = {
     config,
     lib,
     ...
@@ -17,7 +17,7 @@
               description = ''
                 The account that owns the machine and its checkout: it gets wheel,
                 the repository checkout in its home, the sops secret ownership and
-                the live Hyprland links. Exactly one user must be the owner.
+                the Hyprland development tools. Exactly one user must be the owner.
               '';
             };
             description = lib.mkOption {
@@ -43,44 +43,14 @@
               default = false;
               description = "Keep the user's systemd instance running without a login.";
             };
-            profilePicture = lib.mkOption {
-              type = lib.types.enum ["jpg" "png"];
-              default = "png";
-              description = "File extension for the profile picture in the asset bucket.";
-            };
-            wallpaper = lib.mkOption {
-              type = lib.types.str;
-              default = "";
-              description = "Wallpaper filename under ~/Pictures/DesktopBackground.";
-            };
-            assets = lib.mkOption {
-              type = lib.types.submodule {
-                options = {
-                  wallpapers = lib.mkOption {
-                    type = lib.types.str;
-                    default = "";
-                  };
-                  profile = lib.mkOption {
-                    type = lib.types.str;
-                    default = "";
-                  };
-                };
-              };
-              default = {};
-              description = "SHA-256 hashes for the fetched desktop assets.";
-            };
-            obsidian.enable = lib.mkOption {
-              type = lib.types.bool;
-              default = false;
-              description = "Enable the Obsidian nvf integration and keymaps.";
-            };
           };
         });
         default = {};
         description = ''
           Accounts on this host. Each is defined in modules/users/<name>/ as
-          flake.modules.nixos."user-<name>" (this data) beside the Home Manager
-          module of the same name, and hosts pick the accounts they carry.
+          flake.modules.nixos.user-<name>, and hosts pick the accounts they carry.
+          Modules add options of their own here for what an account can have to
+          itself, such as neovim, firefox, packages and files.
         '';
       };
 

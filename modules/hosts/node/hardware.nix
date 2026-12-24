@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."host-node" = {config, ...}: {
+  flake.modules.nixos.host-node = {config, ...}: {
     boot = {
       extraModprobeConfig = ''
         options it87 force_id=0x8622
@@ -20,7 +20,6 @@
       kernelModules = [
         "k10temp"
         "it87"
-        "i2c-dev"
       ];
       supportedFilesystems = ["ntfs"];
     };

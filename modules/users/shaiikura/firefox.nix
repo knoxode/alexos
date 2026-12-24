@@ -1,16 +1,12 @@
 {
-  flake.modules.homeManager."user-shaiikura" = {
-    inputs,
-    lib,
-    config,
-    pkgs,
-    ...
-  }: {
-    # Enable Firefox
-    programs.firefox = {
+  flake.modules.nixos.user-shaiikura = {lib, ...}: {
+    alexos.users.shaiikura.firefox = {
       enable = true;
-      package = inputs.firefox.packages.${pkgs.stdenv.hostPlatform.system}.firefox-nightly-bin;
-      configPath = "${config.xdg.configHome}/mozilla/firefox";
+      # The main profile is named after the account.
+      profiles = {
+        shaiikura.id = 0;
+        outlook.id = 1;
+      };
       policies = with lib; {
         # Updates & Background Services
         AppAutoUpdate = false;
@@ -42,7 +38,7 @@
         # VA-API via the intel-media-driver; the iGPU is the render device.
         HardwareAcceleration = true;
         OfferToSaveLogins = false;
-        DefaultDownloadDirectory = "/home/${config.home.username}/Downloads";
+        DefaultDownloadDirectory = "/home/shaiikura/Downloads";
 
         ExtensionSettings = let
           moz = short: "https://addons.mozilla.org/firefox/downloads/latest/${short}/latest.xpi";
@@ -110,18 +106,6 @@
               "urlhaus-1"
             ];
           };
-        };
-      };
-
-      # Define a profile named 'shaiikura' with extensions
-      profiles = {
-        shaiikura = {
-          id = 0;
-          isDefault = true;
-        };
-        outlook = {
-          id = 1;
-          isDefault = false;
         };
       };
     };

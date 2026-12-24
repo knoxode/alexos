@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos."aos" = {
+  flake.modules.nixos.common = {
     config,
     lib,
     pkgs,

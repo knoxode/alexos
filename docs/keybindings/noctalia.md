@@ -1,6 +1,6 @@
 # Noctalia Keybindings
 
-**Source**: `modules/desktop/noctalia/main.nix` (keybinds section)
+**Source**: `modules/desktop/noctalia/settings.nix` (keybinds section)
 
 ---
 
@@ -59,7 +59,8 @@
 
 | Key | Action |
 |-----|--------|
-| `Print` | Region screenshot (copy to clipboard) |
+| `SUPER + SHIFT + S` | Region screenshot, copied to the clipboard (via Hyprland) |
+| `SUPER + SHIFT + ALT + S` | The same, to draw on first (via Hyprland) |
 
 ---
 
@@ -76,6 +77,7 @@
 ## Verification
 
 ```bash
-# Noctalia config is in TOML at ~/.config/noctalia/config.toml
+# The config is built into the package
+noctalia config export
 # Or check via noctalia settings (SUPER+Z)
 ```
