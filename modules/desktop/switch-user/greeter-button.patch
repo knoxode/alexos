@@ -1,0 +1,99 @@
+--- a/src/greeter/greeter_surface.cpp
++++ b/src/greeter/greeter_surface.cpp
+@@ -583,6 +583,11 @@
+         makePowerButton("cpu", ColorRole::Secondary, ColorRole::OnSecondary, []() { power::rebootToFirmwareSetup(); });
+     m_firmwareButton->setTooltip("Restart to UEFI firmware setup");
+   }
++  if (power::canSwitchUser()) {
++    m_switchUserButton =
++        makePowerButton("users", ColorRole::Secondary, ColorRole::OnSecondary, []() { power::switchUser(); });
++    m_switchUserButton->setTooltip("Switch user");
++  }
+ 
+   const auto applySyncedPowerButton = [](Button* button, std::string_view action, std::string_view fallbackTooltip) {
+     if (button == nullptr) {
+@@ -603,7 +608,7 @@
+ 
+   m_root.setAnimationManager(&m_animations);
+   // Keep state changes immediate to avoid hover flicker.
+-  for (Button* btn : {m_shutdownButton, m_rebootButton, m_firmwareButton}) {
++  for (Button* btn : {m_shutdownButton, m_rebootButton, m_firmwareButton, m_switchUserButton}) {
+     if (btn != nullptr) {
+       btn->setAnimationManager(nullptr);
+     }
+@@ -2405,6 +2410,9 @@
+     m_focusRing.push_back({m_schemeSelectArea, [this]() { toggleSchemeMenu(); }});
+   }
+ 
++  if (m_switchUserButton != nullptr && m_switchUserButton->inputArea() != nullptr && m_switchUserButton->visible()) {
++    m_focusRing.push_back({m_switchUserButton->inputArea(), []() { power::switchUser(); }});
++  }
+   if (m_firmwareButton != nullptr && m_firmwareButton->inputArea() != nullptr && m_firmwareButton->visible()) {
+     m_focusRing.push_back({m_firmwareButton->inputArea(), []() { power::rebootToFirmwareSetup(); }});
+   }
+@@ -2736,6 +2744,9 @@
+     if (m_firmwareButton != nullptr) {
+       m_firmwareButton->setVisible(false);
+     }
++    if (m_switchUserButton != nullptr) {
++      m_switchUserButton->setVisible(false);
++    }
+     return;
+   }
+ 
+@@ -2781,6 +2792,10 @@
+   if (m_powerButtonsPosition == "bottom-left" || m_powerButtonsPosition == "top-left") {
+     // Left-aligned: firmware → reboot → shutdown (left to right)
+     float x = ox + margin;
++    if (m_switchUserButton != nullptr) {
++      place(m_switchUserButton, x);
++      x += size + gap;
++    }
+     if (m_firmwareButton != nullptr) {
+       place(m_firmwareButton, x);
+       x += size + gap;
+@@ -2798,6 +2813,10 @@
+       x -= size + gap;
+       place(m_firmwareButton, x);
+     }
++    if (m_switchUserButton != nullptr) {
++      x -= size + gap;
++      place(m_switchUserButton, x);
++    }
+   }
+ }
+ 
+--- a/src/greeter/greeter_surface.h
++++ b/src/greeter/greeter_surface.h
+@@ -241,6 +241,7 @@
+   Button* m_shutdownButton = nullptr;
+   Button* m_rebootButton = nullptr;
+   Button* m_firmwareButton = nullptr;
++  Button* m_switchUserButton = nullptr;
+   bool m_canRebootToFirmware = false;
+ 
+   bool m_allowEmptyPassword = false;
+--- a/src/greeter/power_actions.cpp
++++ b/src/greeter/power_actions.cpp
+@@ -270,6 +270,10 @@
+         && (commandExists("systemctl") || commandExists("loginctl"));
+   }
+ 
++  void switchUser() { (void)runChecked({"@switchUser@"}); }
++
++  bool canSwitchUser() { return runChecked({"@switchUser@", "--check"}); }
++
+   bool hasSyncedAction(std::string_view action) {
+     const GreeterSyncedSession* session = syncedSession();
+     if (session == nullptr || session->actions.empty()) {
+--- a/src/greeter/power_actions.h
++++ b/src/greeter/power_actions.h
+@@ -10,6 +10,8 @@
+   bool reboot();
+   bool rebootToFirmwareSetup();
+   [[nodiscard]] bool canRebootToFirmwareSetup();
++  void switchUser();
++  [[nodiscard]] bool canSwitchUser();
+   [[nodiscard]] bool hasSyncedAction(std::string_view action);
+   [[nodiscard]] std::optional<std::string> syncedActionLabel(std::string_view action);
+   [[nodiscard]] std::optional<std::string> syncedActionGlyph(std::string_view action);
