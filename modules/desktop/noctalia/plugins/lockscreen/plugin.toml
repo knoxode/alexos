@@ -20,6 +20,10 @@ entry = "clock.luau"
 id    = "record"
 entry = "record.luau"
 
+[[desktop_widget]]
+id    = "switch-user"
+entry = "switch-user.luau"
+
 # Places the widgets on every connected screen.
 [[service]]
 id    = "layout"
