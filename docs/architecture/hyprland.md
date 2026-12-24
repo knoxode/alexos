@@ -495,6 +495,12 @@ Lua only reads. The sunrise lookup is the example: `lib/sun.lua` reads
 With no sun times the brightness window is the plain 06:00 to 22:00, never no
 window (which would mean the minimum brightness all day).
 
+**Work that must finish gets its own callback.** Each callback has its own
+budget, and what comes last in a long one is what gets cut off. So startup hands
+the applications to `events.autostart`, a 1 ms timer, instead of launching them
+itself. Debug logging roughly doubles the Lua work of a callback, so an overrun
+that passes unnoticed without it can become an error with it.
+
 **Operations time themselves.** An operation that spent 20 ms or more itself,
 not in what it called, or a whole callback of 40 ms or more, logs an `info`
 record `slow` with `ms` and `own_ms`. The clock is `/proc/uptime` (hundredths of

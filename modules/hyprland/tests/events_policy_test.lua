@@ -206,10 +206,18 @@ local APPS = {
   { name = "discord", command = "DiscordCanary", workspace = "special:apps silent" },
 }
 
+--- Start the session, then run the timers startup set to fire straight away.
+local function start(h, timers)
+  h["hyprland.start"]()
+  for _, timer in ipairs(timers) do
+    if timer.kind == "oneshot" and timer.ms < 100 then
+      timer.fn()
+    end
+  end
+end
+
 test("startup launches the policy's apps, after the session command and the layout", function()
-  local counts, cmds = run({ dynamic_monitors = true, autostart = APPS }, function(h)
-    h["hyprland.start"]()
-  end, nil)
+  local counts, cmds = run({ dynamic_monitors = true, autostart = APPS }, start, nil)
   local index = {}
   for i, command in ipairs(cmds) do
     if command:find("dbus%-update") then index.session = i end
@@ -224,10 +232,17 @@ test("startup launches the policy's apps, after the session command and the layo
   assert((counts.workspace_rule or 0) > 0, "layout was applied")
 end)
 
-test("an empty or missing autostart list launches nothing", function()
-  local _, none = run({ dynamic_monitors = true }, function(h)
+test("the startup callback itself launches nothing: apps get a callback of their own", function()
+  local _, cmds = run({ dynamic_monitors = true, autostart = APPS }, function(h)
     h["hyprland.start"]()
   end, nil)
+  for _, command in ipairs(cmds) do
+    assert(command ~= "noctalia" and not command:find("dbus%-update"), "launched in startup: " .. command)
+  end
+end)
+
+test("an empty or missing autostart list launches nothing", function()
+  local _, none = run({ dynamic_monitors = true }, start, nil)
   for _, command in ipairs(none) do
     assert(command ~= "noctalia" and command ~= "DiscordCanary", "launched " .. command)
   end
