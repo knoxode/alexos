@@ -44,6 +44,14 @@ let
         input_radius = 16;
       };
     };
+    switch-user = {
+      type = "alexos/lockscreen:switch-user";
+      left = 400;
+      y = 1215;
+      width = 220;
+      height = 50;
+      settings.background = false;
+    };
     weather = {
       type = "weather";
       right = 330;
@@ -87,7 +95,7 @@ in {
       tint_intensity = 0.45;
       transition = ["fade"];
     };
-    # Our own widgets, clock and record, and the placement of all of them.
+    # Our own widgets (clock, record and switch-user), and the placement of all of them.
     plugins = {
       enabled = ["alexos/lockscreen"];
       source = [

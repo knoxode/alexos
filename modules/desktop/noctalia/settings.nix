@@ -112,7 +112,11 @@
       behavior_order = ["lock" "screen-off" "suspend"];
       behavior = {
         screen-off = {
-          action = "screen_off";
+          # Not Noctalia's own "screen_off", which also runs while someone else uses the
+          # machine: switching back would show a black screen until the mouse moves.
+          action = "command";
+          command = ''[ "$(loginctl show-session "$XDG_SESSION_ID" --property=Active --value)" = no ] || noctalia msg dpms-off'';
+          resume_command = "noctalia msg dpms-on";
           timeout = 60.0;
         };
         lock = {
@@ -120,7 +124,10 @@
           timeout = 300.0;
         };
         suspend = {
-          action = "suspend";
+          # Not Noctalia's own "suspend", which goes on to ask for a password when
+          # refused: a session must not suspend the machine while someone else uses it.
+          action = "command";
+          command = "systemctl suspend --no-ask-password";
           timeout = 600.0;
         };
       };
