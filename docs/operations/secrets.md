@@ -1,46 +1,38 @@
 # Secrets Management
 
-**Source**: `README.md` + `modules/secrets.nix`
+**Source**: `.sops.yaml` + `modules/secrets/sops.nix`
 
 ---
 
 ## Overview
 
-Secrets managed with **sops-nix** (`secrets/secrets.yaml`, age key at `~/.config/sops/age/keys.txt`). Declared in `modules/secrets.nix`, materialized at `/run/secrets/<name>`.
+Secrets are managed with **sops-nix** and materialized at `/run/secrets/<name>`. Each file is
+encrypted to the hosts that need it, by their SSH host keys, and to one recovery key.
 
 ---
 
 ## Structure
 
 ```
+.sops.yaml                # Who can open which file
 secrets/
-├── secrets.yaml          # Encrypted secrets (sops format)
-└── .sops.yaml            # sops config (age keys, creation rules)
+├── default.yaml          # Shared by every host
+├── cachix.yaml, hermes.yaml
+└── hosts/<host>.yaml     # One host's own
 ```
-
----
-
-## Key Files
-
-| File | Purpose |
-|------|---------|
-| `secrets/secrets.yaml` | Encrypted secrets (Git-tracked) |
-| `~/.config/sops/age/keys.txt` | Age private key (NOT in repo) |
-| `modules/secrets.nix` | sops-nix module configuration |
 
 ---
 
 ## Adding a Secret
 
-```bash
-# Edit secrets (opens in $EDITOR)
-sops secrets/secrets.yaml
+sops doesn't look at the SSH host key by itself, so hand it over:
 
-# Or add programmatically
-sops --set '["github"]["token"]' "ghp_..." secrets/secrets.yaml
+```bash
+SOPS_AGE_KEY="$(sudo cat /etc/ssh/ssh_host_ed25519_key | ssh-to-age -private-key)" sops secrets/default.yaml
 ```
 
-Secrets are encrypted with age keys defined in `.sops.yaml`.
+That opens the file in `$EDITOR`. A host can open its own file and the shared ones; the
+recovery key opens them all.
 
 ---
 
@@ -73,7 +65,7 @@ Secrets are materialized at `/run/secrets/<name>` (mode 0400).
 **Always**:
 - Read per-call: `TOKEN=$(cat /run/secrets/github/token)`
 - Use `sops.secrets.<name>` in Nix config
-- Rotate via `sops secrets/secrets.yaml` + rebuild if compromised (401 from GitHub API)
+- Rotate via editing it with sops + rebuild if compromised (401 from GitHub API)
 
 ---
 
@@ -87,14 +79,14 @@ TOKEN=$(cat /run/secrets/github/token)
 curl -H "Authorization: Bearer $TOKEN" ...
 ```
 
-**Token scope**: Fine-grained PAT (repo: Contents RW + Pull requests RW, no admin). Expires — rotate via `sops secrets/secrets.yaml` + rebuild.
+**Token scope**: Fine-grained PAT (repo: Contents RW + Pull requests RW, no admin). Expires — rotate via editing it with sops + rebuild.
 
 ---
 
 ## Rotation
 
 1. Generate new secret (GitHub PAT, API key, etc.)
-2. `sops secrets/secrets.yaml` → update value
+2. Update the value, as in [Adding a Secret](#adding-a-secret)
 3. Commit + push
 4. Rebuild affected hosts: `nixos-rebuild switch` / `home-manager switch`
 5. Verify new secret works

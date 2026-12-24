@@ -136,7 +136,8 @@ it everywhere else. Don't widen another token instead: whoever can write to nixs
 A host's first rebuild with the input has to pass the token itself:
 
 ```sh
-token=$(sops decrypt --extract '["nixstead"]["token"]' secrets/default.yaml)
+key=$(sudo cat /etc/ssh/ssh_host_ed25519_key | ssh-to-age -private-key)
+token=$(SOPS_AGE_KEY=$key sops decrypt --extract '["nixstead"]["token"]' secrets/default.yaml)
 NIX_CONFIG="extra-access-tokens = github.com/knoxode/nixstead=$token" nh os switch
 ```
 
