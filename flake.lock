@@ -640,6 +640,36 @@
         "type": "github"
       }
     },
+    "nixstead": {
+      "inputs": {
+        "comin": [],
+        "disko": [],
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "import-tree": [
+          "import-tree"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-bcachefs": []
+      },
+      "locked": {
+        "lastModified": 1798070243,
+        "narHash": "sha256-MJllOp1DrVMgRF3sKsYxbPYh6frnM+O0mo+ilIv1/5o=",
+        "owner": "knoxode",
+        "repo": "nixstead",
+        "rev": "b863513eb95bfb4934f78373ba4c41aad053c17f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "knoxode",
+        "ref": "unstable-and-vm",
+        "repo": "nixstead",
+        "type": "github"
+      }
+    },
     "nur": {
       "inputs": {
         "flake-parts": "flake-parts_4",
@@ -772,6 +802,7 @@
         "nix-cachyos-kernel": "nix-cachyos-kernel",
         "nixpkgs": "nixpkgs_4",
         "nixpkgs-neovim": "nixpkgs-neovim",
+        "nixstead": "nixstead",
         "nur": "nur",
         "nvf": "nvf",
         "sops-nix": "sops-nix",

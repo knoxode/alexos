@@ -24,6 +24,7 @@
       "memory"
       "network"
       "nh"
+      "nixstead"
       "openssh"
       "packages"
       "platform"
