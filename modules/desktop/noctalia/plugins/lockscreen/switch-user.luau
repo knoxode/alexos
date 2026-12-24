@@ -1,6 +1,6 @@
 --!strict
 -- Opens the greeter for someone else, and leaves this session locked: see
--- modules/desktop/switch-user.nix.
+-- modules/desktop/switch-user/switch-user.nix.
 
 desktopWidget.render(ui.button({
 	text = "Switch user",

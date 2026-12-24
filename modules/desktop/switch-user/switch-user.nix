@@ -1,31 +1,39 @@
 # "Switch user" on the lock screen. greetd shows one greeter or session on tty1, so a
 # second greetd on tty7 takes the other person, started when the button is pressed. The
 # button goes to whichever of the two terminals it is not on, which is enough for two
-# people at a time.
+# people at a time. The greeter has the same button when someone is logged in on the other
+# terminal, to go back to their lock screen.
 let
   units = {
     "1" = "greetd.service";
     "7" = "switch-user.service"; # logind puts text logins on tty2 to tty6
   };
+
+  switchUser = pkgs:
+    pkgs.writeShellApplication {
+      name = "switch-user";
+      runtimeInputs = [pkgs.systemd pkgs.jq];
+      text = ''
+        if [ "$XDG_VTNR" = 1 ]; then
+          unit=${units."7"} vt=7
+        else
+          unit=${units."1"} vt=1
+        fi
+        # For the greeter: is anyone logged in over there?
+        if [ "''${1-}" = --check ]; then
+          loginctl list-sessions --json=short |
+            jq --exit-status "any(.[]; .tty == \"tty$vt\" and .class == \"user\")"
+          exit
+        fi
+        systemctl start --no-ask-password "$unit"
+        # Already running: greetd only changes terminal when it starts.
+        busctl call org.freedesktop.login1 /org/freedesktop/login1/seat/seat0 \
+          org.freedesktop.login1.Seat SwitchTo u "$vt"
+      '';
+    };
 in {
   flake.wrappers.noctalia = {pkgs, ...}: {
-    runtimePkgs = [
-      (pkgs.writeShellApplication {
-        name = "switch-user";
-        runtimeInputs = [pkgs.systemd];
-        text = ''
-          if [ "$XDG_VTNR" = 1 ]; then
-            unit=${units."7"} vt=7
-          else
-            unit=${units."1"} vt=1
-          fi
-          systemctl start --no-ask-password "$unit"
-          # Already running: greetd only changes terminal when it starts.
-          busctl call org.freedesktop.login1 /org/freedesktop/login1/seat/seat0 \
-            org.freedesktop.login1.Seat SwitchTo u "$vt"
-        '';
-      })
-    ];
+    runtimePkgs = [(switchUser pkgs)];
   };
 
   flake.modules.nixos.desktop = {
@@ -66,6 +74,12 @@ in {
       '';
     };
   in {
+    # The greeter has no setting or plugin for a button of our own. If a release breaks
+    # the patch, dropping it loses that button and nothing else.
+    services.displayManager.noctalia-greeter.package = pkgs.noctalia-greeter.overrideAttrs (old: {
+      patches = (old.patches or []) ++ [(pkgs.replaceVars ./greeter-button.patch {switchUser = lib.getExe (switchUser pkgs);})];
+    });
+
     systemd.services.switch-user = {
       description = "Greeter for a second person";
       wants = ["systemd-user-sessions.service"];
