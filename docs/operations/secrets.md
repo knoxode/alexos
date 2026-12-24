@@ -7,7 +7,8 @@
 ## Overview
 
 Secrets are managed with **sops-nix** and materialized at `/run/secrets/<name>`. Each file is
-encrypted to the hosts that need it, by their SSH host keys, and to one recovery key.
+encrypted to the hosts that need it, by their SSH host keys, to the owner's own key on those
+hosts, and to one recovery key.
 
 ---
 
@@ -25,14 +26,22 @@ secrets/
 
 ## Adding a Secret
 
-sops doesn't look at the SSH host key by itself, so hand it over:
+```bash
+sops secrets/default.yaml
+```
+
+That opens the file in `$EDITOR`. It uses your own key on this host, in
+`~/.config/sops/age/keys.txt`, which opens the shared files and this host's own. The recovery
+key opens them all.
+
+On a new host, before you have a key there, use the host's:
 
 ```bash
 SOPS_AGE_KEY="$(sudo cat /etc/ssh/ssh_host_ed25519_key | ssh-to-age -private-key)" sops secrets/default.yaml
 ```
 
-That opens the file in `$EDITOR`. A host can open its own file and the shared ones; the
-recovery key opens them all.
+Then make your own with `age-keygen -pq -o ~/.config/sops/age/keys.txt`, add its public key to
+`.sops.yaml`, and run `sops updatekeys` on each file it should open.
 
 ---
 
