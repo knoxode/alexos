@@ -26,9 +26,7 @@ rewritten in the runner's checkout. Locally: `scripts/preflight.sh lock`.
 
 Build triggers are decided by a paths-filter on `flake.lock` (not labels):
 config-only PRs and config-only merges skip builds and get a green gate. A
-lock-changing merge rebuilds on `main` so the new lock's store is cached in
-`main`'s scope for later lock PRs; a config-only merge does not, because the
-lock (and therefore the cache key) is unchanged.
+lock-changing merge builds again on `main`; a config-only merge does not.
 
 Builds already evaluate the config, so the `eval` matrix is skipped whenever
 builds run (lock-changing PRs/merges and manual dispatch). `Evaluate gate`
@@ -89,32 +87,16 @@ The failure-analysis step streams `build.log`, extracts failed derivation
 paths from Nix's `error:` lines, and appends `nix log` tails to the PR
 comment.
 
-### Nix Store Caching (GitHub Actions cache)
+### No GitHub Actions store cache
 
-`nix-community/cache-nix-action` snapshots the runner store in **build** jobs
-only, keyed on `hashFiles('flake.lock')`. Restore uses host-specific
-`restore-prefixes-all-matches` (`build-<host>-v3-<nix version>-`) so a fresh lock PR can
-see caches from `main` and earlier runs, but never one saved by another Nix
-(their store DB schemas differ and the merge fails). The previous `build-v1-` prefix never
-matched the host-specific keys. Each build entry is capped at `3G` so three
-host caches fit inside the repo-wide 10 GB limit; anything beyond the cap is
-covered by cachix.
+Builds take everything from cachix and the upstream caches. Don't add
+`cache-nix-action` back without checking that it can restore: v7 merges store
+databases into a fixed table of 9 columns, and Determinate Nix's has a tenth
+(`provenance`), so every cache hit failed the build before it started.
 
-Eval jobs do not restore a store cache. Evaluation realizes nothing, so a
-cache only saves re-fetching flake inputs; restoring the large eval entries
-hung in `cache-nix-action`'s tar extraction and blocked the required gate
-indefinitely (#162). The eval job instead fetches inputs directly and has a
-15-minute `timeout-minutes` backstop, so a stall fails visibly instead of
-holding every PR.
-
-GHA store caches are best-effort (the 10 GB repo cap evicts old entries).
-The cachix and upstream binary caches are the authoritative closure cache;
-the GHA cache mainly avoids re-fetching flake inputs and recently built
-stores.
-
-A lock-changing merge runs the build on `main` so the new lock's entry lands
-in `main`'s cache scope. Config-only merges skip that build: the key is
-unchanged, so the entry already exists and the rebuild would save nothing.
+Evals have no cache either. They realize nothing, and restoring one used to hang
+and block the required gate (#162). The eval job fetches its inputs directly, and
+its 15-minute `timeout-minutes` makes a stall fail visibly.
 
 ### The private nixstead input
 

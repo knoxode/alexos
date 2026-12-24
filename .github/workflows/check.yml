@@ -12,10 +12,9 @@ name: CI — Evaluate & Build Hosts
 #   build   -> lock-changing PR/merge and manual builds. Each build publishes
 #              to alexos.cachix.org unconditionally: the full closure on
 #              success, or just the constituents that built before a failure
-#              (cachix skips paths already in the cache). A lock merge rebuilds
-#              on main so the new lock's store lands in main's GHA cache scope;
-#              config-only merges skip that rebuild because the lock - and
-#              therefore the cache key - is unchanged.
+#              (cachix skips paths already in the cache). A lock merge builds
+#              again on main, because hosts deploy only what a push run on main
+#              has built.
 #   hyprland-> Lua/Luau/zsh test suites for modules/hyprland. Runs when that
 #              module, preflight.sh or this file changes (and on manual runs),
 #              so lock-update PRs skip it.
@@ -264,32 +263,6 @@ jobs:
             # api.github.com intermittently answers 429 to flake input tarball
             # fetches (hit on #187); retry through it with Nix's backoff.
             download-attempts = 10
-
-      # Prior lock-PR and lock-merge builds warm this; the store carries
-      # across runs even when only a fix commit (not flake.lock) changed.
-      # all-matches is required to see main's cache for a fresh lock PR.
-      # The key carries the installed Nix version, because another Nix can have
-      # another store DB schema, and then the merge fails ("ValidPaths has 9
-      # columns"). Bump v3 only for other breakage.
-      - name: Record the installed Nix version
-        id: nixver
-        run: |
-          echo "Nix: $(nix --version)"
-          echo "v=$(nix --version | tr -c 'A-Za-z0-9.\n' '-' | sed 's/-*$//')" >> "$GITHUB_OUTPUT"
-
-      # The installer's DB lacks the `provenance` column that the daemon adds when
-      # it first opens the store. The cached DB has it, and a merge needs both alike.
-      - name: Let the daemon finish the store DB schema
-        run: nix store info
-
-      - name: Restore nix store (prior lock-PR/merge builds warm this)
-        uses: nix-community/cache-nix-action@v7
-        with:
-          primary-key: build-${{ matrix.host }}-v3-${{ steps.nixver.outputs.v }}-${{ hashFiles('flake.lock') }}
-          restore-prefixes-all-matches: build-${{ matrix.host }}-v3-${{ steps.nixver.outputs.v }}-
-          # Bound each entry so three host caches fit inside the 10 GB
-          # repo-wide GHA cache; paths beyond the cap are covered by cachix.
-          gc-max-store-size: 3G
 
       - name: Set alexos.cachix.org as binary-cache source (pull-only)
         uses: cachix/cachix-action@v17
