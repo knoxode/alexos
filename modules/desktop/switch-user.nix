@@ -49,15 +49,17 @@ in {
           tty7) unit=${units."7"} other=tty1 ;;
           *) exit 0 ;;
         esac
+        # Only a session found may refuse the login: any failure here lets it through.
         sessions=$(loginctl list-sessions --json=short | jq -r --arg user "$PAM_USER" --arg tty "$other" \
-          '.[] | select(.user == $user and .tty == $tty and .class == "user") | .session')
+          '.[] | select(.user == $user and .tty == $tty and .class == "user") | .session') || exit 0
         for session in $sessions; do
+          state=$(loginctl show-session "$session" --property=State --value) || continue
           # A session that has ended stays listed while a program from it still runs.
-          if [ "$(loginctl show-session "$session" --property=State --value)" != closing ]; then
-            loginctl activate "$session"
-            loginctl unlock-session "$session"
+          if [ "$state" != closing ]; then
+            loginctl activate "$session" || exit 0
+            loginctl unlock-session "$session" || true
             # Or it would show a new greeter, and change terminal to do so.
-            systemctl stop --no-block "$unit"
+            systemctl stop --no-block "$unit" || true
             exit 1
           fi
         done
