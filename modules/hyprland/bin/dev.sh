@@ -6,8 +6,8 @@ aos hypr dev <command>
 Development tools for working on the Hyprland config from an alexos checkout.
 The checkout is $ALEXOS_REPO, else the git repository you are in, else ~/alexos.
 
-  relink on [LUA_DIR]   point ~/.config/hypr at a checkout's Lua, reversibly
-  relink off            put back exactly what was there
+  relink on [LUA_DIR]   run a checkout's Lua: ~/.config/hypr becomes a link to it
+  relink off            go back to the system's config
   relink status
   test lua              run the plain-Lua test suites (no Hyprland needed)
   test headless         headless-monitor test in the running session

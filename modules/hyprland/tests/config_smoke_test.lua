@@ -115,5 +115,17 @@ if type(panel_bind) ~= "table" or panel_bind.exec ~= "noctalia msg panel-toggle 
   os.exit(1)
 end
 
+-- No `screenshot` in this host.lua: the default tool.
+for keys, command in pairs({
+  ["SUPER + SHIFT + S"] = "noctalia msg screenshot-region",
+  ["SUPER + SHIFT + ALT + S"] = "noctalia msg screenshot-region --annotate",
+}) do
+  local bind = binds[keys]
+  if type(bind) ~= "table" or bind.exec ~= command then
+    print(string.format("FAIL %s does not run %q: %s", keys, command, tostring(bind and bind.exec)))
+    os.exit(1)
+  end
+end
+
 print(string.format("config loads: %d Hyprland calls, %d event handlers, hooks defined, %d declarative monitor rule(s)", #calls, #handlers, monitor_rules))
 print("1 passed, 0 failed")

@@ -1,6 +1,6 @@
 # Homelab access
 
-`modules/core/homelab.nix` and `modules/home/homelab.nix` give every alexos host
+`modules/homelab/system.nix` and `modules/homelab/access.nix` give every alexos host
 the same declared path to the homelab:
 
 - per-host SSH key, authorised on `prox`, `ag` and `plex`;
@@ -10,7 +10,7 @@ the same declared path to the homelab:
 - `cf-token` and `gh-token` wrappers that read secrets per call.
 
 All of it comes from `secrets/secrets.yaml` through sops-nix. Nothing is copied
-into the Nix store; the home-manager links point at `/run/secrets/...`.
+into the Nix store; the links in the home directory point at `/run/secrets/...`.
 
 ## Secrets layout
 

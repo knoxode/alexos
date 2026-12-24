@@ -26,9 +26,7 @@ rewritten in the runner's checkout. Locally: `scripts/preflight.sh lock`.
 
 Build triggers are decided by a paths-filter on `flake.lock` (not labels):
 config-only PRs and config-only merges skip builds and get a green gate. A
-lock-changing merge rebuilds on `main` so the new lock's store is cached in
-`main`'s scope for later lock PRs; a config-only merge does not, because the
-lock (and therefore the cache key) is unchanged.
+lock-changing merge builds again on `main`; a config-only merge does not.
 
 Builds already evaluate the config, so the `eval` matrix is skipped whenever
 builds run (lock-changing PRs/merges and manual dispatch). `Evaluate gate`
@@ -40,9 +38,7 @@ the stable gate names, not the matrix jobs.
 ### Binary Cache (alexos.cachix.org)
 
 - **Consumption**: build jobs install `alexos.cachix.org` as a substituter
-  (cachix-action, pull-only) before building. `cachix use` replaces the
-  installer's `extra-substituters`, so a following step re-adds the hosts'
-  upstream caches (`hyprland`, `winapps`, `noctalia`) with `extra-` lines, and
+  (cachix-action, pull-only) before building. A following step adds
   `cache.lantian.pub` (xddxdd's CachyOS kernel cache) only if a one-off probe
   reaches it: it has timed out from GitHub runners, and Nix's download retries
   would stall every command for minutes. The CachyOS kernel is not in
@@ -91,31 +87,38 @@ The failure-analysis step streams `build.log`, extracts failed derivation
 paths from Nix's `error:` lines, and appends `nix log` tails to the PR
 comment.
 
-### Nix Store Caching (GitHub Actions cache)
+### No GitHub Actions store cache
 
-`nix-community/cache-nix-action` snapshots the runner store in **build** jobs
-only, keyed on `hashFiles('flake.lock')`. Restore uses host-specific
-`restore-prefixes-all-matches` (`build-<host>-v2-`) so a fresh lock PR can
-see caches from `main` and earlier runs. The previous `build-v1-` prefix never
-matched the host-specific keys. Each build entry is capped at `3G` so three
-host caches fit inside the repo-wide 10 GB limit; anything beyond the cap is
-covered by cachix.
+Builds take everything from cachix and the upstream caches. Don't add
+`cache-nix-action` back without checking that it can restore: v7 merges store
+databases into a fixed table of 9 columns, and Determinate Nix's has a tenth
+(`provenance`), so every cache hit failed the build before it started.
 
-Eval jobs do not restore a store cache. Evaluation realizes nothing, so a
-cache only saves re-fetching flake inputs; restoring the large eval entries
-hung in `cache-nix-action`'s tar extraction and blocked the required gate
-indefinitely (#162). The eval job instead fetches inputs directly and has a
-15-minute `timeout-minutes` backstop, so a stall fails visibly instead of
-holding every PR.
+Evals have no cache either. They realize nothing, and restoring one used to hang
+and block the required gate (#162). The eval job fetches its inputs directly, and
+its 15-minute `timeout-minutes` makes a stall fail visibly.
 
-GHA store caches are best-effort (the 10 GB repo cap evicts old entries).
-The cachix and upstream binary caches are the authoritative closure cache;
-the GHA cache mainly avoids re-fetching flake inputs and recently built
-stores.
+### The private nixstead input
 
-A lock-changing merge runs the build on `main` so the new lock's entry lands
-in `main`'s cache scope. Config-only merges skip that build: the key is
-unchanged, so the entry already exists and the rebuild would save nothing.
+`nixstead` is a private repo. The build jobs publish their whole store, which would
+include its source, so CI never fetches it: evals and builds replace it with
+`.github/nixstead`, an empty package. A host therefore builds its own last few
+derivations instead of taking them from the cache.
+
+A fine-grained GitHub token (repository: `knoxode/nixstead` only, Contents: read) fetches
+it everywhere else. Don't widen another token instead: whoever can write to nixstead's
+`main` has root on the homelab. The same token goes in two places:
+
+- the `NIXSTEAD_TOKEN` Actions secret, for the lock update;
+- `nixstead/token` in `secrets/default.yaml`, which `modules/homelab/nixstead.nix` hands to
+  Nix on every host.
+
+A host's first rebuild with the input has to pass the token itself:
+
+```sh
+token=$(sops decrypt --extract '["nixstead"]["token"]' secrets/default.yaml)
+NIX_CONFIG="extra-access-tokens = github.com/knoxode/nixstead=$token" nh os switch
+```
 
 ### Required Status Checks
 
@@ -186,7 +189,7 @@ is a Hermes cron job that runs it (outside the repo). Keep the `pin:`/`unpin:` c
 ## Branch Protection
 
 - Required checks: `Evaluate gate`; `Build gate` only for `flake.lock` updates
-- Optional: `Lint` (formatting, shellcheck on every tracked bash script outside `dotfiles/`, deadnix)
+- Optional: `Lint` (formatting, shellcheck on every tracked bash script, deadnix)
 - Auto-merge enabled via `gh pr merge --auto --squash` (GraphQL under the hood)
 - Fine-grained PAT for CI: repo-scoped, Contents RW + Pull requests RW, no admin
 - Token stored via sops-nix as `github/token` → materialized at `/run/secrets/github/token` (mode 0400)

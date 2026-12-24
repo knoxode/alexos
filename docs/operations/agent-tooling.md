@@ -1,6 +1,6 @@
 # Agent tooling
 
-OpenCode is installed by `modules/home/opencode`. MCP servers are **not**
+OpenCode is installed by `modules/editor/opencode`. MCP servers are **not**
 registered globally. Each repository declares the servers it needs in its own
 `.opencode/opencode.json`, so a project that does not need a server never pays
 for its tool definitions.
@@ -25,8 +25,8 @@ authenticated, or stateful interface that the shell cannot provide.
 | `mcp-nixos` | Live package/option truth for NixOS, Home Manager, nvf, Noogle, and FlakeHub. Two tools, about 1k tokens. |
 | `nix-agent` | Build, diff, eval, locate, and check. Runs without activation. |
 
-Both binaries are on the wrapped OpenCode `PATH` via
-`programs.opencode.extraPackages`.
+Both binaries are on the wrapped OpenCode `PATH` via `runtimePkgs` in
+`modules/editor/opencode/opencode.nix`.
 
 `nix-agent` privileged automation stays **off**. `switch` and rollback fail
 with a privilege error until a human authenticates, which matches the rule in

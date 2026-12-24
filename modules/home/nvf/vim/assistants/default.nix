@@ -1,7 +1,0 @@
-{...}: {
-  imports = [
-    ./main.nix
-    # ./avante: removed — the native library build alone pulled in rustc
-    # (~1 GiB) for the in-nvim OpenRouter assistant. opencode covers this.
-  ];
-}

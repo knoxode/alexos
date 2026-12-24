@@ -30,14 +30,41 @@ because it is small.
 
 
 ## Repository Context
-- **System:** NixOS flakes + Home Manager
+- **System:** NixOS flakes, no Home Manager
 - **Desktop:** Hyprland (Wayland)
 - **Editor:** Neovim via nvf/mnw
 - **Shell:** Zsh
 - **Hosts:** reuby, node, nomad (different effective settings)
 - **Root:** `flake.nix`, `flake.lock`
 
-Use NixOS modules (system), Home Manager (user), `hosts/`/`profiles/` (host-specific).
+**Read [`docs/nix-style.md`](docs/nix-style.md) before writing any Nix.** It says where
+things go and what a file looks like.
+
+Every `.nix` under `modules/` is a flake-parts module loaded by import-tree and
+adds to `flake.modules.nixos.<bundle>`, `flake.wrappers.<program>`, or both.
+`<bundle>` is `common` (every host), or `desktop` or
+`gaming` for the hosts that import it in `modules/hosts/<name>/default.nix`. What only
+some machines need gets a name of its own (`gpu-intel`, `razer`, `secure-boot`), which a
+host imports the same way. Any other name loads nowhere and nothing warns, so check the
+spelling. `modules/flake/hosts.nix` builds the hosts.
+Files that must not be loaded as modules (plain data, `callPackage` files) are
+`_`-prefixed or live in `packages/`.
+`modules/` is grouped by domain: `base`, `hardware` (`boot/`, `devices/`, `gpu/`), `network`, `desktop`,
+`shell`, `editor`, `gaming`, `homelab`, `secrets`, `users`, `hosts`,
+`flake`; `hyprland/` and `home/hermes/` keep their paths.
+Accounts are `alexos.users.<name>`, each defined in `modules/users/<name>/` as
+`nixos.user-<name>`; hosts import the accounts they carry, and `alexos.owner` is
+the one with `owner = true`. Do not hard-code user names: use `config.alexos.owner`.
+
+Shared or per account:
+- `environment.*`, `programs.*` and `wrappers.*` apply to every account and root (the shells, tmux, themes).
+- `alexos.users.<name>.*` applies to one: `packages`, `files` (links in the home,
+  `modules/users/files.nix`), `neovim`, `firefox`, and `wrappers.<program>` with an
+  `enable` and the program's settings, set in `modules/users/<name>/features.nix`.
+- A program's config goes in `flake.wrappers.<program>`, not in the home
+  (`docs/architecture/wrappers.md`). Hyprland is the exception: it reloads live.
+- A module gives every account something by extending the `alexos.users` submodule
+  (see `modules/desktop/noctalia/main.nix`), and only the owner with `lib.mkIf config.owner` in it.
 
 ## Working Principles
 - Smallest change that satisfies the request
@@ -62,7 +89,7 @@ Use NixOS modules (system), Home Manager (user), `hosts/`/`profiles/` (host-spec
 | Change Type | Validation |
 |-------------|------------|
 | Formatting | Check formatting only |
-| Application settings | Evaluate affected option / HM config |
+| Application settings | Evaluate affected option |
 | Module changes | Evaluate affected host config |
 | Shared modules | Validate representative affected hosts |
 | System integration | Build only when eval insufficient |
@@ -70,7 +97,7 @@ Use NixOS modules (system), Home Manager (user), `hosts/`/`profiles/` (host-spec
 **Targeted eval (context-dependent — not always needed):**
 ```sh
 nix eval '.#nixosConfigurations.<host>.config.<option>'
-nix eval '.#nixosConfigurations.<host>.config.home-manager.users.<user>.<option>'
+nix eval '.#nixosConfigurations.<host>.config.alexos.users.<user>.<option>'
 ```
 Use actual host/user names. Add `--json` for structured values.
 
@@ -119,13 +146,15 @@ See `docs/` for details:
 | Keybindings (all layers) | `docs/keybindings/README.md` |
 | Cross-layer conflicts | `docs/keybindings/conflicts.md` |
 | Hyprland architecture | `docs/architecture/hyprland.md` |
+| How to write Nix here | `docs/nix-style.md` |
+| Wrapped programs | `docs/architecture/wrappers.md` |
 | Troubleshooting builds | `docs/operations/troubleshooting.md` |
 | Secrets management | `docs/operations/secrets.md` |
 | Oxford University VPN | `docs/operations/oxford-vpn.md` |
 | CI / GitHub Actions | `docs/operations/ci.md` |
 | Ghostty config dump | `docs/reference/ghostty-config.md` |
-| Noctalia config dump | `docs/reference/noctalia-config.md` |
-| nvf modules enabled | `docs/reference/nvf-modules.md` |
+| Noctalia settings | `modules/desktop/noctalia/settings.nix` |
+| nvf modules enabled | `modules/editor/nvf/vim/settings.nix` |
 
 ### When Modifying Keybindings
 1. Check `docs/keybindings/conflicts.md` for existing conflicts

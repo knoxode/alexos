@@ -1,9 +1,10 @@
 # alexos
 
-Multi-host NixOS flake (reuby, node, nomad) with Home Manager, Hyprland on
-Wayland, and Neovim via nvf/mnw.
+Multi-host NixOS flake (reuby, node, nomad) with Hyprland on Wayland and
+Neovim via nvf/mnw.
 
-See `AGENTS.md` for maintenance conventions.
+See `AGENTS.md` for maintenance conventions and `docs/nix-style.md` for how the Nix
+is written.
 
 ## CI
 
@@ -58,7 +59,7 @@ to its last-known-good rev in `flake.nix`:
 firefox.url = "github:nix-community/flake-firefox-nightly/7a44b6c";  # temporarily
 ```
 
-(this is the same pattern as the long-standing `nixpkgs-snapgene` pin),
+(this is the same pattern as the long-standing `nixpkgs-neovim` pin),
 `nix flake lock`, and push to the lock PR branch. The gate then verifies
 the pinned state still builds and the remaining updates merge. Remove the
 pin once upstream lands a fixed rev — the next daily update will pick it
@@ -78,5 +79,5 @@ a PR, and let the build gate verify it.
 ## Secrets
 
 Managed with sops-nix (`secrets/secrets.yaml`, age key at
-`~/.config/sops/age/keys.txt`). Declared in `modules/core/sops.nix`,
+`~/.config/sops/age/keys.txt`). Declared with the feature that uses them,
 materialized at `/run/secrets/<name>`.

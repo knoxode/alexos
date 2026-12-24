@@ -7,7 +7,7 @@
 #   copied kernel gets signed, and an unsigned default kernel is refused.
 # - Prints a results table and exits non-zero if a stage failed.
 # - Run: nix shell nixpkgs#python3 -c python3 scripts/secure-boot-rehearsal.py --key <private key matching
-#   modules/packages/secure-boot-rehearsal-key.pub>
+#   packages/secure-boot-rehearsal-key.pub>
 import argparse
 import json
 import shutil

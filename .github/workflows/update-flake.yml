@@ -39,7 +39,7 @@ jobs:
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v23
 
-      # Raises modules/packages/snapgene-latest-major when a new major is out;
+      # Raises packages/snapgene-latest-major when a new major is out;
       # create-pull-request below commits it into the lock PR. Exit 10 only
       # means a newer release exists.
       - name: Record newest SnapGene major
@@ -67,6 +67,9 @@ jobs:
       - name: Open automated flake.lock PR
         id: update
         uses: DeterminateSystems/update-flake-lock@v29
+        env:
+          # Reads the private nixstead repo, and nothing else.
+          NIX_CONFIG: extra-access-tokens = github.com/knoxode/nixstead=${{ secrets.NIXSTEAD_TOKEN }}
         with:
           token: ${{ secrets.FLAKE_UPDATE_PAT }}
           pr-title: "chore: update flake.lock"
@@ -76,7 +79,7 @@ jobs:
             CI evaluates all hosts against the new lock. Merge when green.
             A dcli-bin change in flake.nix means a newer Dashlane CLI passed
             checks.dcli-smoke; a broken release is reverted by the job.
-            If modules/packages/snapgene-latest-major changed, a new SnapGene
+            If packages/snapgene-latest-major changed, a new SnapGene
             major is out: rebuilds warn until you opt in (see the warning).
             If this PR is red, the new upstream revisions broke evaluation -
             consider pinning the offending input or fixing forward.

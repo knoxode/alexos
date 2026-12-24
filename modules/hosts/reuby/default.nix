@@ -1,0 +1,30 @@
+{
+  flake.modules.nixos.host-reuby = {inputs, ...}: {
+    imports = with inputs.self.modules.nixos; [
+      desktop
+      gpu-intel
+      user-shaiikura
+      user-kuchikopi
+    ];
+
+    alexos.host = {
+      # Not migrated yet: moving the loader needs someone at the machine.
+      bootloader = "grub";
+    };
+
+    alexos.gpu.devices.intel-igpu.vendor = "0x8086";
+
+    alexos.hyprland = {
+      keyboards = {
+        us = [];
+        gb = [
+          "at-translated-set-2-keyboard"
+          "royuan-gaming-kb"
+          "dell-kb216-wired-keyboard"
+          "dell-kb216-wired-keyboard-consumer-control"
+          "dell-kb216-wired-keyboard-system-control"
+        ];
+      };
+    };
+  };
+}

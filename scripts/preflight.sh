@@ -31,16 +31,16 @@ check_fmt() {
 }
 
 # Every tracked bash script, so new ones are covered without editing a list.
-# Excluded: dotfiles/ (vendored third-party scripts) and zsh (unsupported).
+# Excluded: zsh (unsupported).
 # A sourced fragment without a shebang needs a shell=bash directive comment.
 check_shellcheck() {
   local files
-  mapfile -d '' -t files < <(git ls-files -z '*.sh' '*.bash' ':!:dotfiles/**')
+  mapfile -d '' -t files < <(git ls-files -z '*.sh' '*.bash')
   nix run nixpkgs#shellcheck -- "${files[@]}"
 }
 
 check_wifi_test() {
-  bash modules/core/wifi-powersave.test.sh
+  bash modules/network/wifi-powersave.test.sh
 }
 
 check_deadnix() {
@@ -79,14 +79,18 @@ check_hyprland() {
 # Eval stops at the derivation path: proves the config still evaluates and
 # realizes nothing.
 check_eval() {
-  local hosts=("$@") host
+  local hosts=("$@") host options=()
+  # CI has no access to the private nixstead input: see docs/operations/ci.md.
+  if [ -n "${CI:-}" ]; then
+    options=(--override-input nixstead "path:$PWD/.github/nixstead")
+  fi
   if [ "${#hosts[@]}" -eq 0 ]; then
     mapfile -t hosts < <(nix eval --json .#nixosConfigurations \
       --apply builtins.attrNames | tr -d '[]"' | tr ',' '\n')
   fi
   for host in "${hosts[@]}"; do
     echo "== evaluate $host"
-    nix eval --no-update-lock-file \
+    nix eval --no-update-lock-file "${options[@]}" \
       ".#nixosConfigurations.${host}.config.system.build.toplevel.drvPath"
   done
 }

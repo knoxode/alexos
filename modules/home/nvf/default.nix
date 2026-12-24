@@ -1,6 +1,0 @@
-{...}: {
-  imports = [
-    ./vim
-    ./entry.nix
-  ];
-}

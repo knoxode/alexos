@@ -57,8 +57,10 @@
 
 | Key | Action |
 |-----|--------|
-| `SUPER + SHIFT + S` | Region screenshot → clipboard (grim + slurp) |
-| `SUPER + SHIFT + ALT + S` | Region screenshot → swappy editor |
+| `SUPER + SHIFT + S` | Region screenshot → clipboard |
+| `SUPER + SHIFT + ALT + S` | Region screenshot → draw on it, then copy or save |
+
+Noctalia takes them; `alexos.hyprland.screenshot = "grim"` uses grim, slurp and swappy instead.
 
 ---
 

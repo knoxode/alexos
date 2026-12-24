@@ -1,0 +1,36 @@
+{
+  flake.modules.nixos.host-nomad = {inputs, ...}: {
+    imports = with inputs.self.modules.nixos; [
+      desktop
+      razer
+      gaming
+      eac
+      gpu-nvidia-prime
+      user-shaiikura
+      user-kuchikopi
+    ];
+
+    alexos.host = {
+    };
+
+    alexos.gpu.devices.intel-igpu.vendor = "0x8086";
+
+    # Bus IDs of this machine's two GPUs, for PRIME offload.
+    hardware.nvidia.prime = {
+      intelBusId = "PCI:0:2:0";
+      nvidiaBusId = "PCI:1:0:0";
+    };
+
+    alexos.hyprland = {
+      policy.primary = "internal";
+      keyboards = {
+        us = [];
+        gb = [
+          "razer-razer-blade"
+          "razer-razer-blade-1"
+          "razer-razer-blade-3"
+        ];
+      };
+    };
+  };
+}

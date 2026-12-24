@@ -12,10 +12,9 @@ name: CI — Evaluate & Build Hosts
 #   build   -> lock-changing PR/merge and manual builds. Each build publishes
 #              to alexos.cachix.org unconditionally: the full closure on
 #              success, or just the constituents that built before a failure
-#              (cachix skips paths already in the cache). A lock merge rebuilds
-#              on main so the new lock's store lands in main's GHA cache scope;
-#              config-only merges skip that rebuild because the lock - and
-#              therefore the cache key - is unchanged.
+#              (cachix skips paths already in the cache). A lock merge builds
+#              again on main, because hosts deploy only what a push run on main
+#              has built.
 #   hyprland-> Lua/Luau/zsh test suites for modules/hyprland. Runs when that
 #              module, preflight.sh or this file changes (and on manual runs),
 #              so lock-update PRs skip it.
@@ -23,7 +22,7 @@ name: CI — Evaluate & Build Hosts
 #
 # Required checks: `Evaluate gate` for config changes and merges; `Build gate`
 # only when `flake.lock` changes (it is green when builds are skipped). Keep
-# the job names stable: the docs and modules/core/auto-update.sh refer to
+# the job names stable: the docs and modules/base/auto-update.sh refer to
 # these gate names.
 
 on:
@@ -121,6 +120,10 @@ jobs:
 
       - name: Check for unused bindings
         run: bash scripts/preflight.sh deadnix
+
+      # The builds replace the nixstead input, and then Nix no longer notices.
+      - name: Check flake.lock matches flake.nix
+        run: bash scripts/preflight.sh lock
 
       - name: Check pinned inputs are recorded in pins.toml
         run: bash scripts/preflight.sh pins
@@ -256,30 +259,10 @@ jobs:
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@v23
         with:
-          # Mirror the hosts' substituters. The CachyOS kernel is not in
-          # cache.nixos.org; without lantian (added in a later step only when it
-          # answers), a run rebuilds it from
-          # source (~2h per host). See docs/operations/ci.md.
           extra-conf: |
-            extra-substituters = https://hyprland.cachix.org https://winapps.cachix.org https://noctalia.cachix.org
-            extra-trusted-public-keys = hyprland.cachix.org-1:a7pgxzMz8+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc= winapps.cachix.org-1:HI82jWrXZsQRar/PChgIx1unmuEsiQMQq+zt05CD36g= noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4=
             # api.github.com intermittently answers 429 to flake input tarball
             # fetches (hit on #187); retry through it with Nix's backoff.
             download-attempts = 10
-
-      # Prior lock-PR and lock-merge builds warm this; the store carries
-      # across runs even when only a fix commit (not flake.lock) changed.
-      # all-matches is required to see main's cache for a fresh lock PR.
-      # Bump the version suffix when a Nix upgrade changes the store DB schema
-      # (restoring an older cache then fails with "ValidPaths has 9 columns").
-      - name: Restore nix store (prior lock-PR/merge builds warm this)
-        uses: nix-community/cache-nix-action@v7
-        with:
-          primary-key: build-${{ matrix.host }}-v2-${{ hashFiles('flake.lock') }}
-          restore-prefixes-all-matches: build-${{ matrix.host }}-v2-
-          # Bound each entry so three host caches fit inside the 10 GB
-          # repo-wide GHA cache; paths beyond the cap are covered by cachix.
-          gc-max-store-size: 3G
 
       - name: Set alexos.cachix.org as binary-cache source (pull-only)
         uses: cachix/cachix-action@v17
@@ -288,34 +271,25 @@ jobs:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           skipPush: true
 
-      # `cachix use` (above) writes a plain `substituters = ...` line to
-      # ~/.config/nix/nix.conf, which replaces the extra-substituters set by
-      # the installer. Without this step the hyprland, winapps, noctalia and
-      # lantian caches are silently unused and the CachyOS kernel is rebuilt
-      # from source (~2h per host). `extra-` appends instead of replacing.
-      - name: Re-add the hosts' upstream substituters after cachix use
+      # The CachyOS kernel is not in cache.nixos.org. lantian, its cache, has
+      # timed out from GitHub runners. Nix retries each failing query
+      # download-attempts times, which stalls every command for minutes and
+      # still ends in a source build (~2h per host). Probe once and only use it
+      # when it answers; otherwise the kernel comes from alexos.cachix.org. See
+      # docs/operations/ci.md. After `cachix use` (above), which overwrites
+      # the substituters set before it; `extra-` appends.
+      - name: Add the CachyOS kernel cache if it answers
         run: |
           mkdir -p ~/.config/nix
-          subs="https://hyprland.cachix.org https://winapps.cachix.org https://noctalia.cachix.org"
-          keys="hyprland.cachix.org-1:a7pgxzMz8+chwVL3/pzj6jIBMioiJM7ypFP8PwtkuGc= winapps.cachix.org-1:HI82jWrXZsQRar/PChgIx1unmuEsiQMQq+zt05CD36g= noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
-
-          # lantian (the CachyOS kernel cache) has timed out from GitHub
-          # runners. Nix retries each failing query download-attempts times,
-          # which stalls every command for minutes and still ends in a source
-          # build. Probe once and only use it when it answers; otherwise the
-          # kernel comes from alexos.cachix.org.
           if curl -fsS -m 10 --retry 2 -o /dev/null https://cache.lantian.pub/lantian/nix-cache-info; then
-            subs="$subs https://cache.lantian.pub/lantian"
-            keys="$keys lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
+            {
+              echo "extra-substituters = https://cache.lantian.pub/lantian"
+              echo "extra-trusted-public-keys = lantian:WVGO7vsRMSEN+h7Lp7kv6SAmrkEXgUGbbXm7jMDjBuQ="
+            } >> ~/.config/nix/nix.conf
             echo "lantian reachable: enabled"
           else
             echo "::warning title=lantian unreachable::cache.lantian.pub did not answer from this runner; the CachyOS kernel must come from alexos.cachix.org."
           fi
-
-          {
-            echo "extra-substituters = $subs"
-            echo "extra-trusted-public-keys = $keys"
-          } >> ~/.config/nix/nix.conf
           nix config show substituters
 
       - name: Warn if the CachyOS kernel would be built from source
@@ -328,6 +302,7 @@ jobs:
           # The -modules, -modules-shrunk and initrd derivations always build
           # on the runner, in minutes, and must not trigger the warning.
           nix build --dry-run --no-update-lock-file \
+            --override-input nixstead "path:$PWD/.github/nixstead" \
             ".#nixosConfigurations.${HOST}.config.system.build.toplevel" 2>&1 | tee dry-run.log
           if awk '/will be built/{b=1} /will be fetched/{b=0} b' dry-run.log |
              grep -Eq '/[a-z0-9]{32}-linux-cachyos[^ /]*-[0-9]+(\.[0-9]+)+\.drv'; then
@@ -353,9 +328,9 @@ jobs:
           # raw-with-logs keeps the Actions log human-readable and small;
           # internal-json was ~1 GB per job. The full log still lands in
           # build.log for the failure-analysis step below.
-          # --no-update-lock-file: a flake.nix/flake.lock mismatch fails here
-          # instead of being repaired in the runner's checkout.
+          # nixstead is private, and everything in this store gets published.
           nix build --keep-going --no-update-lock-file --log-format raw-with-logs --no-link \
+            --override-input nixstead "path:$PWD/.github/nixstead" \
             ".#nixosConfigurations.${{ matrix.host }}.config.system.build.toplevel" 2>&1 | tee build.log
           status=$?
           set -e
@@ -466,7 +441,7 @@ jobs:
               md += `**Upstream nixpkgs range:** [${oldRev.slice(0,8)}...${newRev.slice(0,8)}](https://github.com/NixOS/nixpkgs/compare/${oldRev}...${newRev})\n\n`;
             }
             
-            md += `**Suggested fix:** Add a temporary overlay in \`modules/core/system.nix\` (vendor the package under \`modules/packages/\` if needed), or pin the offending input in \`flake.nix\`.\n`;
+            md += `**Suggested fix:** Add a temporary overlay in \`modules/base/system.nix\` (vendor the package under \`packages/\` if needed), or pin the offending input in \`flake.nix\`.\n`;
             md += `Record the pin in \`pins.toml\` (reason, revert_when) next to the rev in \`flake.nix\`; Commit with message: \`pin: <pkg> — Revert when nixpkgs#<PR> lands\`\n`;
             
             // PR comments cap at 64 KiB; truncate defensively.

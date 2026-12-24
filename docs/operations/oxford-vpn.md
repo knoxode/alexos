@@ -3,7 +3,7 @@
 A NetworkManager VPN profile, **Oxford VPN**, on every host (`reuby`, `node`,
 `nomad`): Cisco AnyConnect protocol to `vpn.ox.ac.uk/cisco-browser` through the
 `networkmanager-openconnect` plugin. Defined in
-`modules/core/networkProfiles/oxford-vpn.nix`. Not autoconnect; eduroam is
+`modules/network/profiles/oxford-vpn.nix`. Not autoconnect; eduroam is
 untouched.
 
 The `/cisco-browser` path is what selects Oxford's SSO login. Bare

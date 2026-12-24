@@ -2,7 +2,7 @@ name: CI — Package checks
 
 # Executes the packaged binaries that nixpkgs does not cover.
 #
-#   changes       -> flake.lock or modules/packages changed? Skipping is done
+#   changes       -> flake.lock or packages changed? Skipping is done
 #                    per job (not workflow `paths`), so the gate always reports.
 #   dcli-smoke    -> runs the Dashlane CLI; upstream shipped a release that
 #                    builds but crashes at startup.
@@ -49,7 +49,7 @@ jobs:
             packages:
               - 'flake.lock'
               - 'flake.nix'
-              - 'modules/packages/**'
+              - 'packages/**'
               - '.github/workflows/package-checks.yml'
 
       - name: Detect package changes in a merge

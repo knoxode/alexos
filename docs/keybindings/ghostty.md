@@ -1,6 +1,6 @@
 # Ghostty Keybindings
 
-**Source**: `modules/home/ghostty.nix`  
+**Source**: `modules/desktop/ghostty/ghostty.nix`  
 **Modifiers**: `CTRL+SHIFT`, `CTRL+ALT`, `ALT+SHIFT`
 
 ---
