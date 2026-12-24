@@ -189,6 +189,13 @@ local function watch_automation()
   end
 end
 
+-- Its own callback, so it has its own 50 ms: at the end of startup it was what
+-- got cut off when startup ran long, and the apps might not start.
+local launch = ops.op("events.autostart", function(ctx)
+  autostart.session()
+  autostart.apps(ctx)
+end)
+
 local startup = ops.op("events.startup", function()
   local ctx = snapshot()
 
@@ -217,8 +224,7 @@ local startup = ops.op("events.startup", function()
   watch_automation()
 
   -- Applications start last, after the workspace layout is in place.
-  autostart.session()
-  autostart.apps(ctx)
+  ops.after(1, launch, ctx)
 end)
 
 --- The name of a monitor event argument, or nil if it has none.
