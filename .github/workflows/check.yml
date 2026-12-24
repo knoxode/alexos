@@ -268,15 +268,19 @@ jobs:
       # Prior lock-PR and lock-merge builds warm this; the store carries
       # across runs even when only a fix commit (not flake.lock) changed.
       # all-matches is required to see main's cache for a fresh lock PR.
-      # The key carries the installed Nix version: a cache saved by another
-      # Nix has another store DB schema and fails to merge ("ValidPaths has 9
-      # columns"), so caches are never shared across versions. Bump v3 only
-      # for other breakage.
+      # The key carries the installed Nix version, because another Nix can have
+      # another store DB schema, and then the merge fails ("ValidPaths has 9
+      # columns"). Bump v3 only for other breakage.
       - name: Record the installed Nix version
         id: nixver
         run: |
           echo "Nix: $(nix --version)"
           echo "v=$(nix --version | tr -c 'A-Za-z0-9.\n' '-' | sed 's/-*$//')" >> "$GITHUB_OUTPUT"
+
+      # The installer's DB lacks the `provenance` column that the daemon adds when
+      # it first opens the store. The cached DB has it, and a merge needs both alike.
+      - name: Let the daemon finish the store DB schema
+        run: nix store info
 
       - name: Restore nix store (prior lock-PR/merge builds warm this)
         uses: nix-community/cache-nix-action@v7
