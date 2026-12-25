@@ -1,12 +1,10 @@
-# Memory policy: zswap in front of disk swap, tmpfs /tmp, tuned VM sysctls.
+# Memory policy: zswap in front of disk swap, tuned VM sysctls.
 #
 # - zswap, not zram: zswap suits systems with disk swap and hibernation,
 #   handles incompressible data better and tiers automatically. zram
 #   conflicts with it and cannot hibernate, so it is off.
 # - zswap pool: zstd (best ratio for Nix builds), capped at 25% of RAM, with
 #   the shrinker reclaiming under pressure.
-# - /tmp is tmpfs: faster IO for builds, no SSD wear. Large spill goes to the
-#   zswap-backed swap, not straight to disk.
 # - transparent_hugepage=always: helps games and large allocations.
 # - Sysctls for zswap on SSD:
 #   - swappiness 100: prefer swap over dropping cache on fast storage
@@ -23,8 +21,6 @@
     };
 
     zramSwap.enable = false;
-
-    boot.tmp.useTmpfs = true;
 
     boot.kernelParams = [
       "transparent_hugepage=always"
