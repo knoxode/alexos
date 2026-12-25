@@ -15,7 +15,7 @@ in {
     imports = [wlib.wrapperModules.zsh];
     hmSessionVariables = null;
     # What this config calls.
-    runtimePkgs = with pkgs; [coreutils direnv fzf oh-my-posh zoxide];
+    runtimePkgs = with pkgs; [carapace coreutils direnv fzf oh-my-posh zoxide];
 
     zshrc.content = ''
       # Emacs keys, although EDITOR is a vi, which zsh would take as a wish for
@@ -34,6 +34,8 @@ in {
       ZSH_COMPDUMP="''${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump-$ZSH_VERSION"
       [[ -d ''${ZSH_COMPDUMP:h} ]] || mkdir -p "''${ZSH_COMPDUMP:h}"
       autoload -U compinit && compinit -d "$ZSH_COMPDUMP"
+      # Except where the program's own knows more: page names and flake outputs.
+      source <(CARAPACE_EXCLUDES=man,nix carapace _carapace zsh)
 
       eval "$(${pkgs.coreutils}/bin/dircolors -b)"
       zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
@@ -49,6 +51,9 @@ in {
       eval "$(zoxide init zsh --cmd cd)"
       # The hosts already do this, with nix-direnv, in /etc/zshrc.
       (( $+functions[_direnv_hook] )) || eval "$(direnv hook zsh)"
+
+      # nix-shell and nix develop open this shell instead of bash.
+      source <(${lib.getExe pkgs.any-nix-shell} zsh)
 
       # Not where the prompt cannot be drawn, such as TRAMP.
       if [[ $TERM != dumb ]]; then

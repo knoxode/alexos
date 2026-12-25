@@ -7,6 +7,9 @@
   }: {
     zshAliases = {
       c = "clear";
+      v = "nvim";
+      lg = lib.getExe pkgs.lazygit;
+      nsh = "nix-shell -p";
       # Reboot straight into the firmware setup screen.
       bios = "systemctl reboot --firmware-setup";
       nhc = "nh clean all";
