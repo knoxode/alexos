@@ -11,12 +11,8 @@
       bios = "systemctl reboot --firmware-setup";
       nhc = "nh clean all";
       ncg = "nix-collect-garbage --delete-old && sudo nix-collect-garbage -d && sudo /run/current-system/bin/switch-to-configuration boot";
-      ls = "ls --color=auto";
-      ll = "ls -la";
-      lt = "ls -lat";
       cat = lib.getExe pkgs.bat;
       logout = "hyprctl dispatch 'hl.dsp.exit()'";
-      man-nixos = "man configuration.nix";
       setup_nix_env = "echo 'use nix' > .envrc && direnv allow";
       arc-login = "ssh -X reub0524@arc-login.arc.ox.ac.uk || ssh -X reub0524@gateway.arc.ox.ac.uk 'ssh -X reub0524@arc-login.arc.ox.ac.uk'";
       arc-htc = "ssh -X reub0524@htc-login.arc.ox.ac.uk || ssh -X reub0524@gateway.arc.ox.ac.uk 'ssh -X reub0524@arc-login.arc.ox.ac.uk'";
