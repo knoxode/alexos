@@ -56,7 +56,8 @@
             nextflow = {
               enable = true;
               cmd = [
-                "${pkgs.jdk21_headless}/bin/java"
+                # The full JDK, so gaming hosts share one with Prism Launcher.
+                "${pkgs.jdk25}/bin/java"
                 "-jar"
                 "${nextflowLanguageServer}"
               ];

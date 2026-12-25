@@ -2,9 +2,8 @@
   flake.modules.nixos.gaming = {pkgs, ...}: {
     environment.systemPackages = with pkgs; [
       mangohud
-      # Default bundles jdk25+21+17+8 (~1.6 GiB); Minecraft downloads its
-      # own JRE at runtime, so keep only one for the system Java setting.
-      (prismlauncher.override {jdks = [jdk21];})
+      # Default bundles jdk25+21+17+8 (~1.6 GiB). Minecraft 26.x needs Java 25.
+      (prismlauncher.override {jdks = [jdk25];})
       mesa
     ];
   };
