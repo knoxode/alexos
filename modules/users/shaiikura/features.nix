@@ -5,6 +5,7 @@
     btop.enable = true;
     fastfetch.enable = true;
     opencode.enable = true;
+    codex.enable = true;
     yazi.enable = true;
   };
 }

@@ -48,16 +48,8 @@
     # Private. CI uses .github/nixstead in its place: see docs/operations/ci.md.
     # Drop the branch once nixstead's main has the command.
     nixstead = {
-      url = "github:knoxode/nixstead/unstable-and-vm";
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-        flake-parts.follows = "flake-parts";
-        import-tree.follows = "import-tree";
-        # Only its hosts need these.
-        comin.follows = "";
-        disko.follows = "";
-        nixpkgs-bcachefs.follows = "";
-      };
+      url = "github:knoxode/nixstead/production";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
     # PINNED: neovim only. nixpkgs's neovim 0.13 runs a new `autoread` plugin
     # that needs a writable $HOME, which breaks nvf's spellfile build in the
