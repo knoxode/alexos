@@ -63,6 +63,7 @@ jump, `o` jump and close, `<c-s>`/`<c-v>` jump into a split, `p` preview.
 | `<leader>bn` | Next buffer |
 | `<leader>bp` | Previous buffer |
 | `<leader>bc` | Pick a buffer |
+| `<leader>bf` | Find a buffer by name (Telescope) |
 | `<leader>bd` | Close current buffer (`bufdelete`, keeps the window layout) |
 | `<leader>bmn` / `<leader>bmp` | Move buffer right / left |
 | `<leader>bsd` / `<leader>bse` / `<leader>bsi` | Sort by directory / extension / ID |
