@@ -38,11 +38,14 @@ tmux, yazi and zsh their colours that way.
 
 ## Completion in Neovim
 
-nixd completes a wrapper's options in two places:
+nixd completes a wrapper's options at `alexos.users.<name>.wrappers.<program>.` and at
+`flake.wrappers.<program>.`, as plain settings or inside a function.
 
-- `alexos.users.<name>.wrappers.<program>.`
-- `flake.wrappers.<program>.`, when written as plain settings. Inside a function
-  (`flake.wrappers.zsh = {pkgs, ...}: { … }`) nixd cannot tell where it is.
+It is our own patched nixd (`modules/editor/nvf/vim/nixd-patches`). It completes from the
+flake of the file being edited, with this host's options, or the first host's in a flake
+that does not have this one. Outside any flake it uses the checkout in `alexos.repoRoot`.
+Neovim restarts it when a file that declares options changes and the flake still
+evaluates. A new file counts once git knows it: `git add` it.
 
 Noctalia's options are generated when Nix evaluates them, from the Noctalia in
 `flake.lock`: `modules/desktop/noctalia/options.py` asks it for every setting and

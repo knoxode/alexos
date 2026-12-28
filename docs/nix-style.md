@@ -78,16 +78,6 @@ One that needs packages or config asks only for those:
   something that is already off. If the default was rejected for a reason worth
   knowing, write the reason as a comment on what is used instead.
 - Prefer the upstream option to a config file, and a config file to a script.
-- **Keep options completing in the editor.** nixd cannot see inside a function, so write
-  a wrapper's settings as a plain set when they need no `pkgs`:
-
-  ```nix
-  flake.wrappers.noctalia.settings = {
-    location.auto_locate = true;
-    shell.font_family = "Roboto Flex";
-  };
-  ```
-
 - **Generate lists of options, never copy them by hand.** Noctalia's come from the
   installed version: see `modules/desktop/noctalia/_settings-type.nix`. The same goes
   for docs: link to the file rather than repeating its settings.

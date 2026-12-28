@@ -1,0 +1,32 @@
+Complete a name typed as the first thing in a set, in front of another binding:
+
+  { al
+    config = { }; }
+
+libnixf read `{ a b` as the arguments of a function that miss a comma. It is a
+set when `=` or `.` follows.
+
+diff --git a/libnixf/src/Parse/ParseExpr.cpp b/libnixf/src/Parse/ParseExpr.cpp
+index 88062b1..3f77fa3 100644
+--- a/libnixf/src/Parse/ParseExpr.cpp
++++ b/libnixf/src/Parse/ParseExpr.cpp
+@@ -94,9 +94,18 @@ std::shared_ptr<Expr> Parser::parseExpr() {
+       case tok_at:       // { a @
+       case tok_question: // { a ?
+       case tok_comma:    // { a ,
+-      case tok_id:       // { a b
+       case tok_ellipsis: // { a ...
+         return parseExprLambda();
++      case tok_id: // { a b
++        // Either formals without a comma, or a name being typed in front of
++        // another binding.
++        switch (peek(3).kind()) {
++        case tok_eq:  // { a b =
++        case tok_dot: // { a b.
++          return parseExprAttrs();
++        default:
++          return parseExprLambda();
++        }
+       case tok_r_curly:
+         switch (peek(3).kind()) {
+         case tok_colon: // { a } :
