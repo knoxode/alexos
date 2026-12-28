@@ -372,7 +372,12 @@ A bad value (a mode the monitor does not list, a scale of 0, a monitor that is
 not connected) is refused in words before anything is saved or sent. A mode or
 position that cannot be used when the monitors are next planned (it was valid
 when saved) falls back to the automatic one with a warning, never to a dead
-screen. A saved mode beats the battery refresh cap for that monitor.
+screen.
+
+On battery the 60 Hz cap holds for a saved mode too: the monitor keeps the saved
+size and scale, and gets its saved refresh rate back on AC. If that size has no
+mode within the cap, the automatic one is used, and a monitor with nothing
+within the cap keeps its saved mode.
 
 The file is read when the config loads, strictly: anything wrong refuses the
 whole file with a reason in the log, and the usual placement is used. It is
