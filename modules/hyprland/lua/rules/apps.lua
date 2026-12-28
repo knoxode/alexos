@@ -50,7 +50,7 @@ return {
     {
       border_size = 0,
       suppress_event = "fullscreen maximize",
-      opacity = "0.7 override 0.7 override",
+      opacity = "0.98 override 0.98 override",
     }
   ),
 
