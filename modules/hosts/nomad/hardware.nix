@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.host-nomad = {
+  flake.modules.nixos.host-nomad = {lib, ...}: {
     boot = {
       initrd = {
         availableKernelModules = ["xhci_pci" "ahci" "nvme" "usbhid" "usb_storage" "sd_mod"];
@@ -57,5 +57,14 @@
     services.udev.extraRules = ''
       ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x10ec", ATTR{device}=="0x8168", ATTR{power/control}="auto"
     '';
+
+    # Less voltage at the same speed. If nomad crashes, boot the previous
+    # generation and use a smaller offset. A BIOS update may lock this.
+    services.undervolt = {
+      enable = true;
+      coreOffset = -50;
+    };
+    # Kernel lockdown refuses the register writes there.
+    specialisation.eac-gaming.configuration.services.undervolt.enable = lib.mkForce false;
   };
 }
