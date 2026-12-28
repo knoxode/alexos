@@ -5,7 +5,7 @@
 # - cmos.asl: on resume and at boot the EC copies the clock from CMOS, but Linux
 #   handles CMOS access only below the clock device, which is the EC's sibling. The
 #   read fails and aborts the firmware's setup and wake routines before they refresh
-#   the lid state. This makes Linux put its handler on the EC.
+#   the lid state. This makes the handler cover the EC too.
 # - ec.asl: at boot, Linux otherwise sets up the EC before it has the handler.
 # - wmi.asl: turns off a WMI device that lists a method it does not have.
 # - `journalctl -k -b` should show no "ACPI Error" lines naming RTEC, _REG or _WAK.

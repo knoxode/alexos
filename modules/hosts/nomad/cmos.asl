@@ -1,18 +1,13 @@
-// See acpi.nix. Marks the EC as a CMOS clock too, so that Linux installs its CMOS
-// handler there. Linux installs it once, on the first such device it scans, so the
-// real clock has to wait for the EC.
-DefinitionBlock ("", "SSDT", 2, "ALEXOS", "CMOSFIX", 2)
+// See acpi.nix. Marks the LPC bridge as a CMOS clock, so that Linux installs its
+// CMOS handler there and it covers both the clock and the EC below it. The EC itself
+// is too late: Linux runs its setup method just before it would install the handler.
+// Linux also tries to make a clock device of the bridge, and logs that it failed to
+// ("Failed to create a platform device for PNP0B00").
+DefinitionBlock ("", "SSDT", 2, "ALEXOS", "CMOSFIX", 3)
 {
-    External (\_SB.PCI0.LPCB.EC0, DeviceObj)
-    External (\_SB.PCI0.LPCB.RTC, DeviceObj)
-
-    Scope (\_SB.PCI0.LPCB.EC0)
+    External (\_SB.PCI0.LPCB, DeviceObj)
+    Scope (\_SB.PCI0.LPCB)
     {
         Name (_CID, "PNP0B00")
-    }
-
-    Scope (\_SB.PCI0.LPCB.RTC)
-    {
-        Name (_DEP, Package () { \_SB.PCI0.LPCB.EC0 })
     }
 }
