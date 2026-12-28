@@ -16,7 +16,13 @@
         # keeps the lid marked closed and re-suspends after HoldoffTimeoutSec.
         # Report the lid as open on resume instead.
         "button.lid_init_state=open"
+        # Batch the kernel's RCU cleanup, so an idle CPU is woken less. Only
+        # offloaded CPUs (rcu_nocbs) do it.
+        "rcu_nocbs=all"
+        "rcutree.enable_rcu_lazy=1"
       ];
+      # The hard-lockup detector wakes every core regularly.
+      kernel.sysctl."kernel.nmi_watchdog" = 0;
       kernelModules = [
         "kvm-intel"
       ];
