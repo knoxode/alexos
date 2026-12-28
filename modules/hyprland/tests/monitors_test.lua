@@ -147,17 +147,30 @@ test("what is saved about a monitor applies with no setup at all", function()
   eq(a["eDP-1"].position, "auto")
 end)
 
-test("a saved mode is taken at the nearest listed refresh rate, and beats the battery cap", function()
+test("a saved mode is taken at the nearest listed refresh rate", function()
   local plan = require("systems.display.plan")
   local db = require("lib.layouts").empty()
   db.monitors[DELL] = { mode = "2560x1440@60" }
   local on_battery = by_output(plan.modes(ctx_for({ dell() }, db, false)))
   eq(on_battery["DP-1"].mode, "2560x1440@59.950", "60 Hz matches the listed 59.95")
-  db.monitors[DELL] = { mode = "2560x1440@144" }
-  on_battery = by_output(plan.modes(ctx_for({ dell() }, db, false)))
-  eq(on_battery["DP-1"].mode, "2560x1440@144.000", "a saved 144 Hz is not capped to 60 on battery")
   db.monitors[DELL] = { mode = "2560x1440" }
   eq(by_output(plan.modes(ctx_for({ dell() }, db)))["DP-1"].mode, "2560x1440@144.000", "no refresh: the highest")
+end)
+
+test("on battery a saved mode keeps its size and scale, at 60 Hz or below", function()
+  local plan = require("systems.display.plan")
+  local db = require("lib.layouts").empty()
+  local function planned(modes, on_AC)
+    return by_output(plan.modes(ctx_for({ monitor("DP-1", DELL, modes) }, db, on_AC)))["DP-1"]
+  end
+
+  db.monitors[DELL] = { mode = "1920x1080@144", scale = 1.25 }
+  local modes = { mode(2560, 1440, 144), mode(2560, 1440, 60), mode(1920, 1080, 144), mode(1920, 1080, 60), mode(1920, 1080, 50) }
+  eq(planned(modes, true).mode, "1920x1080@144.000", "AC: as saved")
+  eq(planned(modes, false).mode, "1920x1080@60.000", "battery: the saved size, capped")
+  eq(planned(modes, false).scale, 1.25)
+  eq(planned({ mode(2560, 1440, 60), mode(1920, 1080, 144) }, false).mode, "2560x1440@60.000", "that size has nothing under the cap")
+  eq(planned({ mode(1920, 1080, 144) }, false).mode, "1920x1080@144.000", "nothing at all under the cap: as saved")
 end)
 
 test("a saved mode the monitor does not list falls back to the automatic one, and says so", function()
