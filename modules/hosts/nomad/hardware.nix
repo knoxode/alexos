@@ -3,7 +3,9 @@
     boot = {
       initrd = {
         availableKernelModules = ["xhci_pci" "ahci" "nvme" "usbhid" "usb_storage" "sd_mod"];
-        kernelModules = [];
+        # The boot splash needs the panel's driver. Loaded later, it leaves the screen
+        # black until just before the login screen.
+        kernelModules = ["i915"];
       };
       # Hibernation: resume from the /var/lib/swapfile (see swapDevices below).
       # resumeDevice is the partition holding it; resume_offset is its first
@@ -14,15 +16,21 @@
         "resume_offset=4143104"
         # The BIOS turns SGX off, and nothing here uses it.
         "nosgx"
+        # Skip the check for TDX, a server feature this CPU lacks. The name belongs to
+        # one kernel build; after an update, a stale one does nothing. Find the new
+        # one with: sudo grep -o '__initstub.*tdx_enable.*' /proc/kallsyms
+        "initcall_blacklist=__initstub__kmod_tdx__577_1316_tdx_enable4"
+        # With no errors on screen, the text console would only start as the boot splash
+        # ends, and Plymouth crashed when it did. Start it right away instead.
+        "fbcon=nodefer"
         # Batch the kernel's RCU cleanup, so an idle CPU is woken less. Only
         # offloaded CPUs (rcu_nocbs) do it.
         "rcu_nocbs=all"
         "rcutree.enable_rcu_lazy=1"
       ];
-      # Three harmless errors have no fix here: TDX, a server feature Linux always
-      # reports missing; an empty line from the NVIDIA driver; and PNP0B00, from
-      # cmos.asl. This keeps all errors below critical in the journal only, so for a
-      # boot problem look there: journalctl -k -b -p err.
+      # Two harmless errors have no fix here: an empty line from the NVIDIA driver, and
+      # PNP0B00, from cmos.asl. This keeps all errors below critical in the journal
+      # only, so for a boot problem look there: journalctl -k -b -p err.
       consoleLogLevel = 3;
       # The hard-lockup detector wakes every core regularly.
       kernel.sysctl."kernel.nmi_watchdog" = 0;
