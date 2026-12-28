@@ -131,6 +131,19 @@ test("dynamic_monitors = true: startup, power change and monitor change all conf
   eq(counts.monitor, 3, "hl.monitor calls")
 end)
 
+test("the refresh limits follow the power source, for the monitor panel", function()
+  local on_battery, on_AC
+  run({ dynamic_monitors = true }, function()
+    local state = require("core.state")
+    OnBatteryHook()
+    on_battery = state.read("monitor-limits.json")
+    OnACHook()
+    on_AC = state.read("monitor-limits.json")
+  end)
+  eq(on_battery["eDP-1"], 60.01, "battery")
+  eq(next(on_AC), nil, "AC")
+end)
+
 test("dynamic_monitors = false: no runtime monitor settings, whichever event runs", function()
   local counts = run({ dynamic_monitors = false }, function(h)
     h["hyprland.start"]()

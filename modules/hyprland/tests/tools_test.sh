@@ -849,6 +849,11 @@ expect "monitor list --json: the modes it lists" "array" "$(jq -r '.monitors[0].
 empty="$(XDG_STATE_HOME="$mw/nothing" PATH="$mstub:$PATH" aos hypr monitor list --json 2>/dev/null)"
 expect "monitor list --json: nothing saved means an empty saved object and setup none" "{} none" "$(jq -r '"\(.monitors[0].saved) \(.setup.how)"' <<<"$empty")"
 expect "monitor list --json: prints nothing but the JSON" "0" "$(XDG_STATE_HOME="$mw/st" PATH="$mstub:$PATH" aos hypr monitor list --json 2>&1 >/dev/null | wc -c | tr -d ' ')"
+expect "monitor list --json: no refresh limit when none is held" "null" "$(jq -r '.monitors[0].refresh_limit' <<<"$js")"
+echo '{"eDP-1":60.01}' >"$mw/st/hypr/monitor-limits.json"
+expect "monitor list --json: the refresh limit, for the monitor it holds for" "60.01 null" "$(XDG_STATE_HOME="$mw/st" PATH="$mstub:$PATH" aos hypr monitor list --json | jq -r '.monitors | map(.refresh_limit) | map(tostring) | join(" ")')"
+echo '[]' >"$mw/st/hypr/monitor-limits.json"
+expect "monitor list --json: no limits, in the written shape" "null" "$(XDG_STATE_HOME="$mw/st" PATH="$mstub:$PATH" aos hypr monitor list --json | jq -r '.monitors[0].refresh_limit')"
 aos hypr monitor list --nonsense >/dev/null 2>&1; expect "monitor list: an unknown option exits 2" "2" "$?"
 
 js="$(XDG_STATE_HOME="$mw/st" PATH="$mstub:$PATH" aos hypr monitor list --json 2>/dev/null)"
