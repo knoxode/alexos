@@ -19,6 +19,11 @@
         "rcu_nocbs=all"
         "rcutree.enable_rcu_lazy=1"
       ];
+      # Three harmless errors have no fix here: TDX, a server feature Linux always
+      # reports missing; an empty line from the NVIDIA driver; and PNP0B00, from
+      # cmos.asl. This keeps all errors below critical in the journal only, so for a
+      # boot problem look there: journalctl -k -b -p err.
+      consoleLogLevel = 3;
       # The hard-lockup detector wakes every core regularly.
       kernel.sysctl."kernel.nmi_watchdog" = 0;
       kernelModules = [
