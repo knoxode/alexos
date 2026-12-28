@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.host-nomad = {
+  flake.modules.nixos.host-nomad = {lib, ...}: {
     boot = {
       initrd = {
         availableKernelModules = ["xhci_pci" "ahci" "nvme" "usbhid" "usb_storage" "sd_mod"];
@@ -16,7 +16,13 @@
         # keeps the lid marked closed and re-suspends after HoldoffTimeoutSec.
         # Report the lid as open on resume instead.
         "button.lid_init_state=open"
+        # Batch the kernel's RCU cleanup, so an idle CPU is woken less. Only
+        # offloaded CPUs (rcu_nocbs) do it.
+        "rcu_nocbs=all"
+        "rcutree.enable_rcu_lazy=1"
       ];
+      # The hard-lockup detector wakes every core regularly.
+      kernel.sysctl."kernel.nmi_watchdog" = 0;
       kernelModules = [
         "kvm-intel"
       ];
@@ -50,6 +56,20 @@
     # package above C6 (measured 2026-12-28: C6 and C8 reached only with this).
     services.udev.extraRules = ''
       ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x10ec", ATTR{device}=="0x8168", ATTR{power/control}="auto"
+
+      # The SATA controller has no drive, so let it sleep too: first its ports,
+      # then the controller. A drive added later keeps it awake by itself.
+      ACTION=="add", SUBSYSTEM=="ata_port", KERNELS=="0000:00:17.0", ATTR{device/power/control}="auto"
+      ACTION=="add", SUBSYSTEM=="pci", KERNEL=="0000:00:17.0", ATTR{power/control}="auto"
     '';
+
+    # Less voltage at the same speed. If nomad crashes, boot the previous
+    # generation and use a smaller offset. A BIOS update may lock this.
+    services.undervolt = {
+      enable = true;
+      coreOffset = -50;
+    };
+    # Kernel lockdown refuses the register writes there.
+    specialisation.eac-gaming.configuration.services.undervolt.enable = lib.mkForce false;
   };
 }
