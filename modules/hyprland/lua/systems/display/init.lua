@@ -5,6 +5,7 @@
 
 local ops = require("core.ops")
 local pipeline = require("core.pipeline")
+local state = require("core.state")
 local plan = require("systems.display.plan")
 local applier = require("systems.display.apply")
 
@@ -15,13 +16,28 @@ local M = {}
 -- live state (see plan.lua), which is what avoids a pointless modeset flicker.
 local submit = pipeline.submitter("display", applier.apply)
 
+--- Say which outputs have a refresh rate ceiling now, for `aos hypr monitor list`
+--- and the monitor panel: { "eDP-1": 60.01 } on battery, nothing on AC.
+---
+---@param limits table<string, number>
+local function publish_limits(limits)
+  if not state.write("monitor-limits.json", limits) then
+    ops.warn("display: could not write " .. state.path("monitor-limits.json"))
+  end
+end
+
 local plan_modes = ops.op("display.plan.modes", plan.modes)
 
 --- Choose and apply modes for the connected monitors.
 ---
 ---@param ctx ctx.Context
 M.configure = ops.op("display.configure", function(ctx)
-  return submit(plan_modes(ctx))
+  local actions, limits = plan_modes(ctx)
+  local result = submit(actions)
+  if not result.dryrun then
+    publish_limits(limits)
+  end
+  return result
 end)
 
 --- Register the chosen modes while the config loads.
@@ -38,8 +54,9 @@ end)
 ---
 ---@param ctx ctx.Context
 M.declare = ops.op("display.declare", function(ctx)
-  local actions = plan.modes(ctx, { force = true })
+  local actions, limits = plan.modes(ctx, { force = true })
   applier.apply(actions)
+  publish_limits(limits)
   ops.debug("declared monitor rules", { actions = actions })
 end)
 

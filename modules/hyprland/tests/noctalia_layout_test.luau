@@ -206,6 +206,23 @@ test("mode options: a mode that matches nothing selects nothing", function()
 	eq(#layout.mode_options(odd).values, 0, "no modes listed")
 end)
 
+test("a refresh limit marks the faster modes, which can still be picked, and is announced", function()
+	eq(layout.limit_notice({ panel_info }), nil, "no limit, nothing to say")
+	local held = table.clone(panel_info)
+	held.refresh_limit = 60.01
+	local o = layout.mode_options(held)
+	eq(o.labels[1], "1920x1080  144 Hz (blocked)")
+	eq(o.labels[2], "1920x1080  59.99 Hz")
+	eq(o.values[1], "1920x1080@144.00", "the value stays what --mode takes")
+	local notice = layout.limit_notice({ panel_info, held })
+	assert(notice ~= nil)
+	eq(notice.title, "On battery: modes above 60 Hz are blocked")
+	eq(layout.is_blocked(held, "1920x1080@144"), true, "a saved mode")
+	eq(layout.is_blocked(held, "1920x1080"), false, "a mode with no rate")
+	held.modes = { "1920x1080@60.00Hz" }
+	eq(layout.limit_notice({ held }), nil, "no listed mode is blocked")
+end)
+
 test("scale options: the usual ones, plus an unusual current scale first", function()
 	local usual = layout.scale_options(1.5)
 	eq(usual.values[usual.selected], "1.5")

@@ -456,6 +456,12 @@ and the Lua config, so the panel and the command line cannot disagree.
 - **Cards.** Mode, scale, rank ("workspaces") and a "move to" choice for people
   who do not drag. A rank is "auto" until saved, because the effective order
   depends on the policy's primary monitor, which the panel cannot see.
+- **Blocked modes.** On battery the panel announces that modes above 60 Hz are
+  blocked and marks them `(blocked)`. They can still be picked: the choice is
+  saved and used on AC. The limit is the config's (`systems/display/plan.lua`),
+  published per output in `~/.local/state/hypr/monitor-limits.json` whenever it
+  plans the monitors, and passed on as `refresh_limit` by `list --json`. The open
+  panel checks that file each second, so the notice follows the power source.
 - **Changes on trial.** `set ... --confirm N` applies a change, remembers the
   saved state from before it, and schedules `aos hypr monitor revert` with a
   transient systemd timer, one unit per change (`aos-hypr-monitor-revert-<id>`,
