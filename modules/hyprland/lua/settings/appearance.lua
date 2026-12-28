@@ -1,6 +1,6 @@
 local shared = require("shared")
 
--- Blur and shadows follow the power source: see systems/appearance.
+-- Blur and shadows depend on the machine and its power source: see systems/appearance.
 
 hl.config({
   general = {

@@ -135,7 +135,7 @@ Three more options are not sent to Lua:
 | `display` | `monitor` (mode, position, scale per monitor) | the plan leaves out a monitor already in that mode, scale and place (compared with the live monitor, not the last apply). Saved arrangements (below) give the mode, scale and explicit positions |
 | `brightness` | `brightness` (percent from the sun curve, and the command to set it) | remembered for 60 s: the same percent and command inside that minute is skipped, after it the value is sent again (the 30-minute refresh) |
 | `power` | `powerprofile` | applied every time (unless paused) |
-| `appearance` | `decoration` (blur/shadow profile) | the same profile is skipped |
+| `appearance` | `decoration` (blur/shadow profile: laptops never blur, and drop shadows on battery) | the same profile is skipped |
 | `autostart` | `shell` and `launch` | once per session |
 
 Brightness and power can each be **paused** (see "Pausing the automation"

@@ -31,15 +31,18 @@ local M = {}
 local pending_removal = {}
 
 --- A snapshot of the world. `on_AC` is read from the system when not given.
+--- Whether this is a laptop is always read: being told of a power change does
+--- not make a desktop one.
 ---
 ---@param on_AC? boolean
 ---@return ctx.Context
 local function snapshot(on_AC)
+  local reported = power_source.is_on_AC()
   if on_AC == nil then
-    on_AC = power_source.is_on_AC()
+    on_AC = reported
   end
 
-  return ctx_mod.read({ policy = policy, on_AC = on_AC, exclude = pending_removal, layouts = profiles.get() })
+  return ctx_mod.read({ policy = policy, on_AC = on_AC, has_battery = reported ~= nil, exclude = pending_removal, layouts = profiles.get() })
 end
 
 --- A snapshot for code that does not look at power (workspaces).
