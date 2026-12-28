@@ -39,9 +39,10 @@ in {
       fi
       autoload -U compinit && compinit -d "$ZSH_COMPDUMP"
       # These only register themselves when first run, so the first Tab would do nothing.
-      for name in _sops _nom-build _nom-shell; do
-        (( $+functions[$name] )) && $name
+      for f in _sops _nom-build _nom-shell; do
+        (( $+functions[$f] )) && $f
       done
+      unset f
       # Except where the program's own knows more: page names, flake outputs, packages.
       # Unfiltered, so that the matcher-list below decides for its commands too.
       export CARAPACE_UNFILTERED=1 CARAPACE_MATCH=1
