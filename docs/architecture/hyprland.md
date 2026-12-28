@@ -484,7 +484,8 @@ and the Lua config, so the panel and the command line cannot disagree.
   `noctalia msg plugin alexos/hypr-layout:layout all drop 'NAME|right-of:eDP-1'`
   takes the same path as a drag.
 - **Colours** are palette roles (`primary`, `secondary`, `tertiary` with
-  `_container` fills), so the panel follows the theme. `ui.select` counts from 0.
+  `_container` fills), so the panel follows the theme. The battery notice is
+  the exception: always amber, to stand out. `ui.select` counts from 0.
 
 ### Time limits
 

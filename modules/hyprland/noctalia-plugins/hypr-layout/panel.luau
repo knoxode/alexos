@@ -348,7 +348,10 @@ local function banner()
 	})
 end
 
--- Says that the faster modes are blocked, while they are.
+-- Says that the faster modes are blocked, while they are. Amber whatever the
+-- theme: the palette has no warning role, and its error colour is for failures.
+local AMBER, ON_AMBER = "#ffb300", "#241a00"
+
 local function limit_banner()
 	local notice = layout.limit_notice(monitors)
 	if not notice then
@@ -356,16 +359,16 @@ local function limit_banner()
 	end
 	return ui.row({
 		key = "limit",
-		fill = "tertiary_container",
+		fill = AMBER,
 		radius = 14,
 		padding = 12,
 		gap = 12,
 		align = "center",
 	}, {
-		ui.glyph({ name = "battery-2", size = 22, color = "on_tertiary_container" }),
+		ui.glyph({ name = "battery-2", size = 22, color = ON_AMBER }),
 		ui.column({ flexGrow = 1, gap = 2 }, {
-			ui.label({ text = notice.title, fontWeight = "bold", fontSize = 13, color = "on_tertiary_container" }),
-			ui.label({ text = notice.text, fontSize = 11, maxLines = 2, color = "on_tertiary_container/0.8" }),
+			ui.label({ text = notice.title, fontWeight = "bold", fontSize = 13, color = ON_AMBER }),
+			ui.label({ text = notice.text, fontSize = 11, maxLines = 2, color = ON_AMBER }),
 		}),
 	})
 end
