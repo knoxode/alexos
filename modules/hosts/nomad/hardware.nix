@@ -56,6 +56,11 @@
     # package above C6 (measured 2026-12-28: C6 and C8 reached only with this).
     services.udev.extraRules = ''
       ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x10ec", ATTR{device}=="0x8168", ATTR{power/control}="auto"
+
+      # The SATA controller has no drive, so let it sleep too: first its ports,
+      # then the controller. A drive added later keeps it awake by itself.
+      ACTION=="add", SUBSYSTEM=="ata_port", KERNELS=="0000:00:17.0", ATTR{device/power/control}="auto"
+      ACTION=="add", SUBSYSTEM=="pci", KERNEL=="0000:00:17.0", ATTR{power/control}="auto"
     '';
 
     # Less voltage at the same speed. If nomad crashes, boot the previous
