@@ -530,7 +530,10 @@ debug file can select `system.*`.
 
 ## Window rules
 
-Rules are built from named pieces (`rules/compose.lua`):
+How to write one: [`lua/rules/README.md`](../../modules/hyprland/lua/rules/README.md).
+
+Rules are built from named pieces (`rules/compose.lua`). `rules/types.lua` lists
+every match field and effect, for completion in the editor:
 
 ```lua
 rule("Ferdium", { class = "^([Ff]erdium)$" }, t.float, c.size(0.60, 0.70))

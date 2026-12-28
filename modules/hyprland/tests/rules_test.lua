@@ -163,5 +163,33 @@ test("rules: each tag is used by exactly the rules that say so (no tag effect wi
   end
 end)
 
+-- types.lua is what the editor suggests, so a field used here must be in it.
+test("types: every field the rules use is listed for completion", function()
+  local file = assert(io.open("modules/hyprland/lua/rules/types.lua"))
+  local listed, class = {}, nil
+  for line in file:lines() do
+    class = line:match("^%-%-%-@class (%S+)") or class
+    local field = line:match("^%-%-%-@field ([%w_]+)%?")
+    if field then
+      listed[class] = listed[class] or {}
+      listed[class][field] = true
+    end
+  end
+  file:close()
+
+  for _, layer in ipairs(layers_mod.layers) do
+    for _, rule in ipairs(layer.rules) do
+      for key in pairs(rule.match) do
+        assert(listed["rules.Match"][key], rule.name .. " matches on " .. key .. ", which is not in rules.Match")
+      end
+      for key in pairs(rule) do
+        if key ~= "name" and key ~= "match" then
+          assert(listed["rules.Piece"][key], rule.name .. " sets " .. key .. ", which is not in rules.Piece")
+        end
+      end
+    end
+  end
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

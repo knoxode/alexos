@@ -2,6 +2,8 @@
 ---
 --- Layer "dialogs": matched mostly by title, and the most specific thing
 --- that can be said about a window, so these override app rules.
+---
+--- How to write a rule: README.md, beside this file.
 
 local c = require("rules.compose")
 local t, rule = c.traits, c.rule
