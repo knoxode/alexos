@@ -46,17 +46,13 @@
       inputs.nixpkgs-lib.follows = "nixpkgs";
     };
     # Private. CI uses .github/nixstead in its place: see docs/operations/ci.md.
-    # Drop the branch once nixstead's main has the command.
+    # `production` is what the homelab runs, so the command matches it.
     nixstead = {
-      url = "github:knoxode/nixstead/unstable-and-vm";
+      url = "github:knoxode/nixstead/production";
       inputs = {
         nixpkgs.follows = "nixpkgs";
         flake-parts.follows = "flake-parts";
         import-tree.follows = "import-tree";
-        # Only its hosts need these.
-        comin.follows = "";
-        disko.follows = "";
-        nixpkgs-bcachefs.follows = "";
       };
     };
     # PINNED: neovim only. nixpkgs's neovim 0.13 runs a new `autoread` plugin

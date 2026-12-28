@@ -34,7 +34,6 @@
       bash-language-server
       brightnessctl
       cifs-utils
-      codex
       claude-code
       ddcutil
       devenv

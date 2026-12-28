@@ -42,7 +42,7 @@ return {
 
   rule(
     "Kitty dropterm",
-    { class = "^(kitty)$", workspace = "special:terminal" },
+    { class = "^(com.mitchellh.ghostty)$", workspace = "special:terminal" },
     t.float,
     t.centered,
     t.no_blur,
