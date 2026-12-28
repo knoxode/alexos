@@ -4,7 +4,6 @@
   flake.modules.nixos.user-kuchikopi.alexos.users.kuchikopi.wrappers = {
     btop.enable = true;
     fastfetch.enable = true;
-    opencode.enable = true;
     yazi.enable = true;
   };
 }

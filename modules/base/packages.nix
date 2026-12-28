@@ -36,7 +36,8 @@
       cifs-utils
       claude-code
       ddcutil
-      devenv
+      # Pinned; see nixpkgs-devenv in flake.nix.
+      inputs.nixpkgs-devenv.legacyPackages.${pkgs.stdenv.hostPlatform.system}.devenv
       inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.dashlane-cli
       discord-canary
       easyeffects

@@ -14,3 +14,9 @@ reason      = "neovim 0.13's autoread plugin breaks nvf-compile-spellfiles in th
 revert_when = "nvf or nixpkgs runs mkspell with --noplugin or a writable HOME"
 since       = "2026-12-22"
 track       = "nixos-unstable"
+
+[nixpkgs-devenv]
+reason      = "nixos-unstable builds the Nix inside devenv with libgit2 2, which it does not support"
+revert_when = "nixos-unstable has NixOS/nixpkgs#607650"
+since       = "2026-12-28"
+track       = "nixos-unstable"

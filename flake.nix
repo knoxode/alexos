@@ -31,10 +31,6 @@
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    nix-agent = {
-      url = "github:JEFF7712/nix-agent";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     import-tree.url = "github:denful/import-tree";
     # Programs with their config built in; see docs/architecture/wrappers.md.
     nix-wrapper-modules = {
@@ -62,6 +58,11 @@
     # that build; then delete this input and `vim.package` in
     # modules/editor/nvf/entry.nix.
     nixpkgs-neovim.url = "github:NixOS/nixpkgs/f13cc2263db2091fb4650f8029eb334455cbde33";
+    # PINNED: devenv only. nixos-unstable builds the Nix inside devenv with a libgit2
+    # it can't use. The rev below is the last nixpkgs lock whose devenv builds.
+    # Delete this input and take devenv from pkgs again, in modules/base/packages.nix,
+    # once nixos-unstable has nixpkgs#607650.
+    nixpkgs-devenv.url = "github:NixOS/nixpkgs/23bf3288d87fd6d46b0f2ef6e7050b770839f5d6";
     # Dashlane CLI release (not in nixpkgs); bump with scripts/bump-dcli.sh.
     # Held at 6.2642.0: 6.2649.1 crashes at startup.
     dcli-bin = {

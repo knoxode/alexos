@@ -13,7 +13,7 @@ Hyprland is not wrapped. Its Lua has to reload live from the checkout; see
 | zsh, tmux | `modules/shell/zsh/zsh.nix`, `modules/shell/tmux.nix` | every account and root |
 | ghostty | `modules/desktop/ghostty/ghostty.nix` | every account |
 | noctalia | `modules/desktop/noctalia/settings.nix` | every account, with its own paths |
-| btop, fastfetch, opencode, yazi | `modules/shell/`, `modules/editor/opencode/` | accounts that enable it |
+| btop, codex, fastfetch, yazi | `modules/shell/`, `modules/editor/codex/` | accounts that enable it |
 
 ## One definition, three uses
 
@@ -53,13 +53,13 @@ rejects fails the build. Keep only what differs from the defaults in
 ## What to know
 
 - A running program keeps the config it was started with. Restart it after a
-  switch; for OpenCode also its background service.
+  switch.
 - A config file in the home is ignored by a wrapped program, `~/.zshrc` included.
 - `ghostty +show-config` does not know the built-in config. Read `ghostty-config`
   in the package instead.
-- Still linked in the home, because the program looks nowhere else: OpenCode's
-  `AGENTS.md` and agents, and the one line of Ghostty config that Noctalia looks
-  for before it recolours running terminals.
+- Still linked in the home, because the program looks nowhere else: the one
+  line of Ghostty config that Noctalia looks for before it recolours running
+  terminals.
 - Not wrapped: bash (`nix develop` and scripts start it by path, past any wrapper),
   GTK, Qt and SSH config (read by many programs), Hermes (a service). Neovim and
   Firefox have wrappers of their own; `nix run .#neovim` is the owner's Neovim.
