@@ -13,7 +13,15 @@
       # Not an alias: Tab would complete `nix run`.
       (pkgs.writeShellApplication {
         name = "nsd";
-        text = ''exec ${lib.getExe config.nix.package} run "$HOME/nixstead#nixstead" -- "$@"'';
+        text = ''
+          for checkout in ~/coding_projects/nixstead ~/nixstead; do
+            if [[ -e $checkout/flake.nix ]]; then
+              exec ${lib.getExe config.nix.package} run "$checkout#nixstead" -- "$@"
+            fi
+          done
+          echo "nsd: no nixstead checkout in ~/coding_projects or ~" >&2
+          exit 1
+        '';
       })
       (pkgs.writeTextDir "share/zsh/site-functions/_nsd" ''
         #compdef nsd
