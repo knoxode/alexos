@@ -45,5 +45,11 @@
     # Verified 2026-12-20 on the RTX 2060 with the stock 620.85.02 open module:
     # "Runtime D3 status: Enabled (fine-grained)", runtime_status "suspended".
     hardware.nvidia.powerManagement.finegrained = true;
+
+    # Let the Ethernet chip sleep while no cable is in. Awake, it keeps the CPU
+    # package above C6 (measured 2026-12-28: C6 and C8 reached only with this).
+    services.udev.extraRules = ''
+      ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x10ec", ATTR{device}=="0x8168", ATTR{power/control}="auto"
+    '';
   };
 }
