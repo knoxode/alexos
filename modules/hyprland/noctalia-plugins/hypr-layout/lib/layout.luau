@@ -30,6 +30,7 @@ export type Info = {
 	scale: number,
 	focused: boolean?,
 	modes: { string }?,
+	refresh_limit: number?, -- the highest refresh rate allowed now; nil when there is no limit (on AC)
 	saved: Saved?,
 }
 
@@ -239,6 +240,28 @@ local function mode_label(mode: string): string
 	return string.format("%s  %s Hz", size, string.format("%g", tonumber(rate) :: number))
 end
 
+--- Is this mode ("1920x1080@144.00") faster than the monitor may run now? The
+--- Hyprland config sets the limit, on battery; the panel only says so.
+function M.is_blocked(m: Info, mode: string): boolean
+	local rate = tonumber(string.match(mode, "@([%d%.]+)") or "")
+	return m.refresh_limit ~= nil and rate ~= nil and rate > m.refresh_limit
+end
+
+--- What to announce while a limit blocks some of the listed modes, or nil.
+function M.limit_notice(monitors: { Info }): { title: string, text: string }?
+	for _, m in monitors do
+		for _, mode in m.modes or {} do
+			if M.is_blocked(m, mode) then
+				return {
+					title = string.format("On battery: modes above %d Hz are blocked", m.refresh_limit :: number),
+					text = "You can still pick a faster one. It is saved, and used once you plug in.",
+				}
+			end
+		end
+	end
+	return nil
+end
+
 --- The modes a monitor lists, one per size and rate, best first as Hyprland gives
 --- them. `selected` is the one it is in now (0 when none matches).
 function M.mode_options(m: Info): Options
@@ -249,7 +272,7 @@ function M.mode_options(m: Info): Options
 		local value = string.gsub(mode, "Hz$", "")
 		if not seen[value] then
 			seen[value] = true
-			table.insert(labels, mode_label(mode))
+			table.insert(labels, mode_label(mode) .. (if M.is_blocked(m, value) then " (blocked)" else ""))
 			table.insert(values, value)
 			local size, rate = string.match(mode, "^(%d+x%d+)@([%d%.]+)")
 			if size == string.format("%dx%d", m.width, m.height) and math.abs((tonumber(rate) or 0) - (m.refresh or 0)) < 0.02 then

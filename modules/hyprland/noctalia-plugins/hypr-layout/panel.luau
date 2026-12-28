@@ -19,6 +19,8 @@ local status = "" -- the last thing worth telling the user
 local failed = false -- whether status is an error
 local pending = nil -- a refused move waiting for "replace" or "insert"
 local trial = nil -- a change waiting to be kept: { deadline, total, summary }
+local limits = nil -- the config's refresh rate limits as last read: a change means look again
+local look_again = false -- whether to read the monitors once more at the next tick
 local can_confirm = false -- whether the installed aos knows --confirm
 
 local render
@@ -47,6 +49,15 @@ local function refresh()
 		end
 		render()
 	end)
+end
+
+-- The config writes this file whenever the power source or the monitors change.
+-- Only its text is compared here; what it means comes from aos, like the rest.
+local function limits_changed()
+	local state = noctalia.getenv("XDG_STATE_HOME") or noctalia.expandPath("~/.local/state")
+	local before = limits
+	limits = noctalia.readFile(state .. "/hypr/monitor-limits.json")
+	return limits ~= before
 end
 
 -- Is a change waiting to be kept (adopt it, e.g. when the panel was reopened
@@ -249,6 +260,9 @@ local function card(i, m)
 		facts = facts .. string.format(" · %g Hz", m.refresh)
 	end
 	facts = facts .. string.format(" · scale %g · at %g,%g", m.scale, m.x, m.y)
+	if saved.mode and layout.is_blocked(m, saved.mode) then
+		facts = facts .. " · " .. saved.mode .. " Hz once plugged in"
+	end
 
 	local selects = {
 		chooser("mode-" .. m.name, mode, function(value)
@@ -334,6 +348,28 @@ local function banner()
 	})
 end
 
+-- Says that the faster modes are blocked, while they are.
+local function limit_banner()
+	local notice = layout.limit_notice(monitors)
+	if not notice then
+		return nil
+	end
+	return ui.row({
+		key = "limit",
+		fill = "tertiary_container",
+		radius = 14,
+		padding = 12,
+		gap = 12,
+		align = "center",
+	}, {
+		ui.glyph({ name = "battery-2", size = 22, color = "on_tertiary_container" }),
+		ui.column({ flexGrow = 1, gap = 2 }, {
+			ui.label({ text = notice.title, fontWeight = "bold", fontSize = 13, color = "on_tertiary_container" }),
+			ui.label({ text = notice.text, fontSize = 11, maxLines = 2, color = "on_tertiary_container/0.8" }),
+		}),
+	})
+end
+
 local function message()
 	local rows = {}
 	if status ~= "" then
@@ -382,6 +418,10 @@ render = function()
 	if b then
 		table.insert(body, b)
 	end
+	local l = limit_banner()
+	if l then
+		table.insert(body, l)
+	end
 	table.insert(body, ui.column({ fill = "surface_container_low", radius = 14, padding = 14, align = "center" }, { map() }))
 	table.insert(body, message())
 	table.insert(body, ui.scroll({ gap = 8, flexGrow = 1 }, cards))
@@ -394,13 +434,22 @@ end
 function onOpen(_context)
 	status, failed, pending, trial = "", false, nil, nil
 	panel.setWantsSecondTicks(true)
+	limits_changed()
 	render()
 	check_trial(refresh)
 end
 
--- Once a second while open: the countdown. When it runs out the timer has
--- already undone the change, so just look again.
+-- Once a second while open: the power source, and the countdown. When that runs
+-- out the timer has already undone the change, so just look again.
 function update()
+	-- Looking a second time shows the refresh rate after the monitor has switched.
+	if limits_changed() then
+		look_again = true
+		refresh()
+	elseif look_again then
+		look_again = false
+		refresh()
+	end
 	if trial then
 		if trial.deadline - now_seconds() <= 0 then
 			trial = nil

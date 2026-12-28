@@ -173,6 +173,21 @@ test("on battery a saved mode keeps its size and scale, at 60 Hz or below", func
   eq(planned({ mode(1920, 1080, 144) }, false).mode, "1920x1080@144.000", "nothing at all under the cap: as saved")
 end)
 
+test("the refresh ceiling is reported for each monitor it holds for", function()
+  local plan = require("systems.display.plan")
+  local db = require("lib.layouts").empty()
+  db.monitors[DELL] = { mode = "1920x1080@144" }
+  local fast_only = monitor("DP-1", DELL, { mode(1920, 1080, 144) })
+
+  local _, limits = plan.modes(ctx_for({ laptop(), fast_only }, db, false))
+  eq(limits["eDP-1"], 60.01, "battery: held")
+  eq(limits["DP-1"], nil, "a monitor that kept its faster mode is not limited")
+  _, limits = plan.modes(ctx_for({ laptop(), fast_only }, db, true))
+  eq(next(limits), nil, "AC: no limit")
+  _, limits = plan.modes(ctx_for({ laptop(), dell(), lg() }, nil, false))
+  eq(next(limits), nil, "nothing planned: no limit")
+end)
+
 test("a saved mode the monitor does not list falls back to the automatic one, and says so", function()
   local plan = require("systems.display.plan")
   local db = require("lib.layouts").empty()

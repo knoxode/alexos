@@ -344,12 +344,17 @@ case "$cmd" in
     if [ -r "$state/monitors.json" ]; then
       saved="$(cat "$state/monitors.json")"
     fi
+    # The refresh rate ceilings the config holds now (on battery), by port.
+    limits='{}'
+    if [ -r "$state/monitor-limits.json" ]; then
+      limits="$(cat "$state/monitor-limits.json")"
+    fi
 
     # One jq program works out what is connected and what is saved for it, as
     # JSON (this is what --json prints, for tools such as the Noctalia panel).
     # The text view below is drawn from that same JSON.
     # shellcheck disable=SC2016  # jq program, not shell
-    info="$(printf '%s' "$live" | jq -c --argjson db "$saved" '
+    info="$(printf '%s' "$live" | jq -c --argjson db "$saved" --argjson limits "$limits" '
       def pos_text($names): if . == null then null
         else ((capture("^(?<side>right-of|left-of|above|below):(?<ref>.*)$")? // null) as $m
               | if $m then $m.side + ":" + ($names[$m.ref] // $m.ref) else . end) end;
@@ -382,6 +387,7 @@ case "$cmd" in
                 x: $m.x, y: $m.y,
                 focused: ($m.focused // false),
                 modes: ($m.availableModes // []),
+                refresh_limit: ($limits | obj)[$m.name],
                 saved: {
                   mode: $device.mode, scale: $device.scale,
                   position: ($place.position | pos_text($names)),
