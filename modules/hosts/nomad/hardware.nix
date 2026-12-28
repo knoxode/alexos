@@ -21,6 +21,10 @@
         "rcu_nocbs=all"
         "rcutree.enable_rcu_lazy=1"
       ];
+      # Every boot logs a few harmless errors: features this machine lacks, the
+      # USB-C chip on the NVIDIA card, and one from acpi.nix. Keep them in the
+      # journal; the screen still shows anything critical.
+      consoleLogLevel = 3;
       # The hard-lockup detector wakes every core regularly.
       kernel.sysctl."kernel.nmi_watchdog" = 0;
       kernelModules = [
