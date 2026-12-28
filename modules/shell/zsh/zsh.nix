@@ -30,9 +30,11 @@ in {
       HISTFILE=$HOME/.local/share/zsh/history
       [[ -d ''${HISTFILE:h} ]] || mkdir -p "''${HISTFILE:h}"
 
-      # Not in ZDOTDIR, which is in the store.
-      ZSH_COMPDUMP="''${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump-$ZSH_VERSION"
+      # Not in ZDOTDIR, which is in the store. One per system: compinit only counts
+      # the completion files, so it would keep an old list when one replaces another.
+      ZSH_COMPDUMP="''${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump-''${''${:-/run/current-system}:A:t}"
       [[ -d ''${ZSH_COMPDUMP:h} ]] || mkdir -p "''${ZSH_COMPDUMP:h}"
+      [[ -e $ZSH_COMPDUMP ]] || rm -f "''${ZSH_COMPDUMP:h}"/zcompdump-*(N)
       autoload -U compinit && compinit -d "$ZSH_COMPDUMP"
       # Except where the program's own knows more: page names and flake outputs.
       source <(CARAPACE_EXCLUDES=man,nix carapace _carapace zsh)
