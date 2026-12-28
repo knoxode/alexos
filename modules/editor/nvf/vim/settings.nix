@@ -66,7 +66,11 @@
       };
 
       # Finding and moving
-      telescope.enable = true;
+      telescope = {
+        enable = true;
+        # With the other buffer keys; nvf has it at <leader>fb.
+        mappings.buffers = "<leader>bf";
+      };
       filetree.neo-tree.enable = true;
       projects.project-nvim.enable = true;
       utility = {
