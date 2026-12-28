@@ -12,24 +12,20 @@
       resumeDevice = "/dev/disk/by-uuid/723eb7d0-f5f2-4324-b196-b755d7510174";
       kernelParams = [
         "resume_offset=4143104"
-        # Razer firmware does not deliver a lid-open event on resume, so logind
-        # keeps the lid marked closed and re-suspends after HoldoffTimeoutSec.
-        # Report the lid as open on resume instead.
-        "button.lid_init_state=open"
+        # The BIOS turns SGX off, and nothing here uses it.
+        "nosgx"
         # Batch the kernel's RCU cleanup, so an idle CPU is woken less. Only
         # offloaded CPUs (rcu_nocbs) do it.
         "rcu_nocbs=all"
         "rcutree.enable_rcu_lazy=1"
       ];
-      # Every boot logs a few harmless errors: features this machine lacks, the
-      # USB-C chip on the NVIDIA card, and one from acpi.nix. Keep them in the
-      # journal; the screen still shows anything critical.
-      consoleLogLevel = 3;
       # The hard-lockup detector wakes every core regularly.
       kernel.sysctl."kernel.nmi_watchdog" = 0;
       kernelModules = [
         "kvm-intel"
       ];
+      # The USB-C controller it looks for on the NVIDIA card never answers.
+      blacklistedKernelModules = ["ucsi_ccg"];
     };
 
     fileSystems."/" = {
