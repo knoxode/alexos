@@ -15,7 +15,7 @@ in {
     imports = [wlib.wrapperModules.zsh];
     hmSessionVariables = null;
     # What this config calls.
-    runtimePkgs = with pkgs; [coreutils direnv fzf oh-my-posh zoxide];
+    runtimePkgs = with pkgs; [carapace coreutils direnv fzf oh-my-posh zoxide];
 
     zshrc.content = ''
       # Emacs keys, although EDITOR is a vi, which zsh would take as a wish for
@@ -30,17 +30,26 @@ in {
       HISTFILE=$HOME/.local/share/zsh/history
       [[ -d ''${HISTFILE:h} ]] || mkdir -p "''${HISTFILE:h}"
 
-      # Not in ZDOTDIR, which is in the store.
-      ZSH_COMPDUMP="''${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump-$ZSH_VERSION"
+      # Not in ZDOTDIR, which is in the store. One per system: compinit only counts
+      # the completion files, so it would keep an old list when one replaces another.
+      ZSH_COMPDUMP="''${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump-''${''${:-/run/current-system}:A:t}"
       [[ -d ''${ZSH_COMPDUMP:h} ]] || mkdir -p "''${ZSH_COMPDUMP:h}"
+      [[ -e $ZSH_COMPDUMP ]] || rm -f "''${ZSH_COMPDUMP:h}"/zcompdump-*(N)
       autoload -U compinit && compinit -d "$ZSH_COMPDUMP"
+      # These only register themselves when first run, so the first Tab would do nothing.
+      for f in _sops _nom-build _nom-shell; do
+        (( $+functions[$f] )) && $f
+      done
+      unset f
+      # Except where the program's own knows more: page names, flake outputs, packages.
+      # Unfiltered, so that the matcher-list below decides for its commands too.
+      export CARAPACE_UNFILTERED=1 CARAPACE_MATCH=1
+      source <(CARAPACE_EXCLUDES=man,nix,nix-shell carapace _carapace zsh)
 
       eval "$(${pkgs.coreutils}/bin/dircolors -b)"
-      zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}'
+      zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}' 'r:|[._-]=* r:|=*' 'l:|=* r:|=*'
       zstyle ':completion:*' list-colors "''${(s.:.)LS_COLORS}"
       zstyle ':completion:*' menu no
-      zstyle ':fzf-tab:complete:cd:*' fzf-preview 'ls --color $realpath'
-      zstyle ':fzf-tab:complete:__zoxide_z:*' fzf-preview 'ls --color $realpath'
 
       # fzf-tab first: autosuggestions and fzf wrap the widgets it installs.
       source ${pkgs.zsh-fzf-tab}/share/fzf-tab/fzf-tab.plugin.zsh
@@ -51,6 +60,9 @@ in {
       eval "$(zoxide init zsh --cmd cd)"
       # The hosts already do this, with nix-direnv, in /etc/zshrc.
       (( $+functions[_direnv_hook] )) || eval "$(direnv hook zsh)"
+
+      # nix-shell and nix develop open this shell instead of bash.
+      source <(${lib.getExe pkgs.any-nix-shell} zsh)
 
       # Not where the prompt cannot be drawn, such as TRAMP.
       if [[ $TERM != dumb ]]; then

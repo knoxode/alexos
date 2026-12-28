@@ -2,6 +2,8 @@
 ---
 --- Layer "dialogs": matched mostly by title, and the most specific thing
 --- that can be said about a window, so these override app rules.
+---
+--- How to write a rule: README.md, beside this file.
 
 local c = require("rules.compose")
 local t, rule = c.traits, c.rule
@@ -12,23 +14,13 @@ return {
     { initial_title = "Noctalia Settings" },
     t.panel,
     t.centered,
+    c.opacity(0.95),
     c.size(0.75, 0.75)
   ),
 
-  rule(
-    "Select what to share",
-    { initial_title = "Select what to share" },
-    t.panel,
-    t.centered,
-    c.size(0.50, 0.50)
-  ),
+  rule("Select what to share", { initial_title = "Select what to share" }, t.panel, t.centered, c.size(0.50, 0.50)),
 
-  rule(
-    "SnapGene dialog",
-    { class = "^SnapGene$", title = "^SnapGene$", modal = true },
-    t.centered,
-    c.size(0.50, 0.50)
-  ),
+  rule("SnapGene dialog", { class = "^SnapGene$", title = "^SnapGene$", modal = true }, t.centered, c.size(0.50, 0.50)),
 
   -- Fiji's GTK file chooser: centered, sized as a square at half the monitor
   -- height (monitor_w would overflow the height on wide monitors).

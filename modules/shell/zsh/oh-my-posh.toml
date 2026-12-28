@@ -9,6 +9,21 @@ console_title_template = '{{ .Shell }} in {{ .Folder }}'
   alignment = 'left'
   newline = true
 
+  # The Nix shell this is, by its packages when any-nix-shell knows them.
+  [[blocks.segments]]
+    type = 'text'
+    style = 'plain'
+    foreground = 'cyan'
+    background = 'transparent'
+    template = '{{ if .Env.DEVENV_ROOT }} devenv {{ else if .Env.IN_NIX_SHELL }} {{ .Env.ANY_NIX_SHELL_PKGS | trim | default "nix" }} {{ end }}'
+
+  [[blocks.segments]]
+    type = 'text'
+    style = 'plain'
+    foreground = 'yellow'
+    background = 'transparent'
+    template = '{{ if .Env.VIRTUAL_ENV }} venv {{ end }}'
+
   [[blocks.segments]]
     type = 'path'
     style = 'plain'

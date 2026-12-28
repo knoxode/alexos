@@ -2,8 +2,15 @@
 
 local M = {}
 
--- What each profile sets. The battery profile only turns effects off; the AC
--- profile sets them all, so switching back restores every value.
+local SHADOW = {
+  enabled = true,
+  range = 28,
+  render_power = 3,
+  color = 0x890a0a0a,
+}
+
+-- What each profile sets. A profile with an effect on sets all of its values,
+-- so switching back restores them.
 local PROFILES = {
   battery = {
     decoration = {
@@ -11,14 +18,15 @@ local PROFILES = {
       shadow = { enabled = false },
     },
   },
-  ac = {
+  laptop = {
     decoration = {
-      shadow = {
-        enabled = true,
-        range = 28,
-        render_power = 3,
-        color = 0x890a0a0a,
-      },
+      blur = { enabled = false },
+      shadow = SHADOW,
+    },
+  },
+  desktop = {
+    decoration = {
+      shadow = SHADOW,
       blur = {
         enabled = true,
 

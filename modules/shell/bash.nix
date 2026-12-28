@@ -12,7 +12,6 @@
           HISTFILESIZE=100000
           HISTSIZE=10000
           shopt -s histappend extglob globstar checkjobs
-          export MANPAGER='nvim +Man!'
         '';
         # After bash-completion. programs.fzf would also load into zsh, which
         # brings its own.

@@ -1,0 +1,109 @@
+---@meta
+--- What a window rule accepts, for completion and hover in the editor. Nothing
+--- loads this file. Hyprland's own stubs leave these fields out.
+---
+--- From the window rules page of the Hyprland wiki, for 0.57:
+--- https://wiki.hypr.land/configuring/core/rules/window-rules/
+
+---@alias rules.Expression number|string  pixels, or a formula such as `"monitor_w * 0.5"`
+
+--- Two numbers or formulas, `{ x, y }`. A formula can use `monitor_w`, `monitor_h`,
+--- `window_x`, `window_y`, `window_w`, `window_h`, `cursor_x` and `cursor_y`.
+---@alias rules.Pair { [1]: rules.Expression, [2]: rules.Expression }|string
+
+---@alias rules.Content "none"|"photo"|"video"|"game"
+
+--- 0 none, 1 maximized, 2 fullscreen, 3 both.
+---@alias rules.FullscreenState 0|1|2|3
+
+--- Which windows a rule is for. A window must match every field given.
+--- `hyprctl clients` shows these values for the windows that are open.
+---
+--- Text is a regular expression that must match the whole value. Start it with
+--- `negative:` to match everything else.
+---
+---@class rules.Match
+---@field class? string  The app, such as `"^(com.mitchellh.ghostty)$"`.
+---@field title? string  The window title.
+---@field initial_class? string  The app name the window opened with.
+---@field initial_title? string  The title the window opened with.
+---@field tag? string  A tag set in rules/tags.lua, such as `"terminal"`.
+---@field workspace? string  The workspace it is on, such as `"3"` or `"special:terminal"`.
+---@field float? boolean  Floating windows, or tiled ones with `false`.
+---@field fullscreen? boolean  Fullscreen windows.
+---@field fullscreen_state_internal? rules.FullscreenState  What Hyprland treats the window as.
+---@field fullscreen_state_client? rules.FullscreenState  What the app was told it is.
+---@field focus? boolean  The focused window.
+---@field pin? boolean  Pinned windows.
+---@field group? boolean  Windows in a group.
+---@field modal? boolean  Popups such as "Are you sure?".
+---@field xwayland? boolean  X11 apps.
+---@field content? rules.Content  The kind of content the app says it shows.
+---@field xdg_tag? string  The tag the app gives itself.
+
+--- What a rule does to a window.
+---
+--- Fields marked "On open" are set once, when the window opens. The others
+--- follow the window as it changes.
+---
+---@class rules.Piece
+---@field float? boolean  On open: float the window.
+---@field tile? boolean  On open: tile the window.
+---@field size? rules.Pair  On open: size of a floating window. For a share of the monitor use `c.size(0.5, 0.5)`.
+---@field move? rules.Pair  On open: position of a floating window on its monitor, such as `{ 100, "monitor_h * 0.05" }`.
+---@field center? boolean  On open: center a floating window.
+---@field pin? boolean  On open: show a floating window on every workspace.
+---@field workspace? string  On open: the workspace to open on, such as `"3"`. Add ` silent` to stay where you are: `"special:apps silent"`.
+---@field monitor? string  On open: the monitor to open on, such as `"DP-1"`. Add ` silent` to keep focus where it is.
+---@field fullscreen? boolean  On open: make it fullscreen.
+---@field maximize? boolean  On open: maximize it.
+---@field fullscreen_state? string  On open: Hyprland's state then the app's, such as `"1 2"`. 0 none, 1 maximized, 2 fullscreen, 3 both.
+---@field pseudo? boolean  On open: tile it, but keep its own size.
+---@field scrolling_width? number  On open: column width in the scrolling layout, such as `0.5`.
+---@field group? string  On open: group options, such as `"set"`, `"deny"` or `"barred"`.
+---@field no_initial_focus? boolean  On open: do not focus the window.
+---@field suppress_event? string  On open: requests from the app to ignore, separated by spaces: `fullscreen`, `maximize`, `activate`, `activatefocus`, `fullscreenoutput`, `x11configurerequest`.
+---@field content? rules.Content  On open: say what kind of content it shows.
+---@field no_close_for? integer  On open: milliseconds during which the close key does nothing.
+---@field opacity? string|number  1 is solid. See `c.opacity`, which sets the same field.
+---@field opaque? boolean  Ignore the global opacity settings. To beat other rules too, use `t.opaque`.
+---@field force_rgbx? boolean  Turn off transparency the app draws itself.
+---@field no_blur? boolean  No blur behind the window.
+---@field xray? boolean  Blur the wallpaper instead of the windows behind.
+---@field no_shadow? boolean  No shadow.
+---@field no_glow? boolean  No glow.
+---@field no_dim? boolean  Do not dim it when it is not focused.
+---@field dim_around? boolean  Dim everything around it.
+---@field no_anim? boolean  No animations.
+---@field no_wobble? boolean  No wobble.
+---@field animation? string  Its own animation, such as `"popin 80%"`.
+---@field decorate? boolean  `false` removes borders, shadow and other decorations.
+---@field border_size? integer  Border width in pixels. `0` removes it.
+---@field border_color? string|{ colors: string[], angle?: number }  A color such as `"rgb(FF0000)"`, or a gradient.
+---@field rounding? integer  Corner radius in pixels.
+---@field rounding_power? number  Corner shape: 2 is a circle, higher is squarer.
+---@field max_size? rules.Pair  Largest size of a floating window.
+---@field min_size? rules.Pair  Smallest size of a floating window.
+---@field no_max_size? boolean  Ignore the app's own largest size.
+---@field persistent_size? boolean  Reopen a floating window at the size it last had.
+---@field keep_aspect_ratio? boolean  Keep its shape when resizing with the mouse.
+---@field focus_on_activate? boolean  Focus the window when the app asks for it.
+---@field stay_focused? boolean  Keep focus on it while it is visible.
+---@field no_focus? boolean  Never focus it.
+---@field no_follow_mouse? boolean  Do not focus it when the mouse moves over it.
+---@field allows_input? boolean  Send input to an X11 window that asks for none.
+---@field confine_pointer? boolean  Keep the mouse inside the window.
+---@field no_shortcuts_inhibit? boolean  Do not let the app block your shortcuts.
+---@field no_xdg_drags? boolean  Do not let the app start drags, such as from its title bar.
+---@field scroll_mouse? number  Mouse scroll speed, from 0.01 to 10.
+---@field scroll_touchpad? number  Touchpad scroll speed, from 0.01 to 10.
+---@field idle_inhibit? "none"|"always"|"focus"|"fullscreen"  When the window keeps the screen awake.
+---@field no_screen_share? boolean  Black it out in screen sharing.
+---@field render_unfocused? boolean  Keep it drawing while it is hidden.
+---@field sync_fullscreen? boolean  Keep Hyprland's fullscreen state and the app's the same.
+---@field immediate? boolean  Allow tearing, for games.
+---@field nearest_neighbor? boolean  Sharp pixels when scaled.
+---@field no_vrr? boolean  Turn off variable refresh rate.
+---@field no_auto_hdr? boolean  Turn off automatic HDR.
+---@field tonemap? "on"|"off"|"clamp"|"limited"  How HDR brightness is fitted to the screen.
+---@field tag? string  `"+name"` adds a tag, `"-name"` removes it. Groups of apps belong in rules/tags.lua.

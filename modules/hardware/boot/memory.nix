@@ -5,8 +5,6 @@
 #   conflicts with it and cannot hibernate, so it is off.
 # - zswap pool: zstd (best ratio for Nix builds), capped at 25% of RAM, with
 #   the shrinker reclaiming under pressure.
-# - /tmp is tmpfs: faster IO for builds, no SSD wear. Large spill goes to the
-#   zswap-backed swap, not straight to disk.
 # - transparent_hugepage=always: helps games and large allocations.
 # - Sysctls for zswap on SSD:
 #   - swappiness 100: prefer swap over dropping cache on fast storage
@@ -15,28 +13,27 @@
 #   - vfs_cache_pressure 50: keep the dentry and inode cache
 {
   flake.modules.nixos.common = {
-    boot.zswap = {
-      enable = true;
-      compressor = "zstd";
-      maxPoolPercent = 25;
-      shrinkerEnabled = true;
+    boot = {
+      zswap = {
+        enable = true;
+        compressor = "zstd";
+        maxPoolPercent = 25;
+        shrinkerEnabled = true;
+      };
+      tmp.useTmpfs = false;
+      kernelParams = [
+        "transparent_hugepage=always"
+      ];
+      kernel.sysctl = {
+        "vm.swappiness" = 100;
+        "vm.page-cluster" = 0;
+        "vm.watermark_boost_factor" = 0;
+        "vm.watermark_scale_factor" = 125;
+        "vm.vfs_cache_pressure" = 50;
+        "vm.stat_interval" = 10;
+      };
     };
 
     zramSwap.enable = false;
-
-    boot.tmp.useTmpfs = true;
-
-    boot.kernelParams = [
-      "transparent_hugepage=always"
-    ];
-
-    boot.kernel.sysctl = {
-      "vm.swappiness" = 100;
-      "vm.page-cluster" = 0;
-      "vm.watermark_boost_factor" = 0;
-      "vm.watermark_scale_factor" = 125;
-      "vm.vfs_cache_pressure" = 50;
-      "vm.stat_interval" = 10;
-    };
   };
 }

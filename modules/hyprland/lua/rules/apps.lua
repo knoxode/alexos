@@ -2,6 +2,8 @@
 ---
 --- Layer "apps": more specific than a tag group's look, so these override
 --- tag effects. Dialogs and pickers (rules/dialogs.lua) override these.
+---
+--- How to write a rule: README.md, beside this file.
 
 local c = require("rules.compose")
 local t, rule = c.traits, c.rule
@@ -42,7 +44,7 @@ return {
 
   rule(
     "Kitty dropterm",
-    { class = "^(kitty)$", workspace = "special:terminal" },
+    { class = "^(com.mitchellh.ghostty)$", workspace = "special:terminal" },
     t.float,
     t.centered,
     t.no_blur,
@@ -50,7 +52,7 @@ return {
     {
       border_size = 0,
       suppress_event = "fullscreen maximize",
-      opacity = "0.7 override 0.7 override",
+      opacity = "0.98 override 0.98 override",
     }
   ),
 

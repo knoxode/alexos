@@ -380,9 +380,12 @@ test("power: performance on AC, power-saver on battery", function()
   eq(plan.plan(ctx_for({}, false))[1].profile, "power-saver")
 end)
 
-test("appearance: ac profile on AC, battery profile on battery", function()
+test("appearance: laptops have their own profile on AC, desktops keep blur", function()
   local plan = require("systems.appearance.plan")
-  eq(plan.plan(ctx_for({}, true))[1].profile, "ac")
+  eq(plan.plan(ctx_for({}, true))[1].profile, "laptop")
+  eq(plan.plan(ctx_for({}, nil))[1].profile, "desktop", "no power state reported")
+  local told = ctx_mod.read({ policy = {}, monitors = {}, on_AC = false, has_battery = false })
+  eq(plan.plan(told)[1].profile, "desktop", "a mouse running on battery does not make a desktop a laptop")
   eq(plan.plan(ctx_for({}, false))[1].profile, "battery")
 end)
 
@@ -400,13 +403,15 @@ test("appliers: translate actions to Hyprland calls; unknown actions are errors"
   require("systems.brightness.apply").apply({ { kind = "brightness", percent = 42 } }, host)
   require("systems.power.apply").apply({ { kind = "powerprofile", profile = "power-saver" } }, host)
   require("systems.appearance.apply").apply({ { kind = "decoration", profile = "battery" } }, host)
-  require("systems.appearance.apply").apply({ { kind = "decoration", profile = "ac" } }, host)
+  require("systems.appearance.apply").apply({ { kind = "decoration", profile = "laptop" } }, host)
+  require("systems.appearance.apply").apply({ { kind = "decoration", profile = "desktop" } }, host)
 
   eq(calls[1], "monitor DP-1 1920x1080@60.000 auto 1")
   eq(calls[2], "exec noctalia msg brightness-set '*' 42")
   eq(calls[3], "exec powerprofilesctl set power-saver")
   eq(calls[4], "config false", "battery turns blur off")
-  eq(calls[5], "config true", "ac turns it on")
+  eq(calls[5], "config false", "so does a laptop on AC")
+  eq(calls[6], "config true", "a desktop has it on")
 
   for _, apply in ipairs({ "display", "brightness", "power", "appearance" }) do
     local ok = pcall(require("systems." .. apply .. ".apply").apply, { { kind = "teleport" } }, host)

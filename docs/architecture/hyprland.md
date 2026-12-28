@@ -135,7 +135,7 @@ Three more options are not sent to Lua:
 | `display` | `monitor` (mode, position, scale per monitor) | the plan leaves out a monitor already in that mode, scale and place (compared with the live monitor, not the last apply). Saved arrangements (below) give the mode, scale and explicit positions |
 | `brightness` | `brightness` (percent from the sun curve, and the command to set it) | remembered for 60 s: the same percent and command inside that minute is skipped, after it the value is sent again (the 30-minute refresh) |
 | `power` | `powerprofile` | applied every time (unless paused) |
-| `appearance` | `decoration` (blur/shadow profile) | the same profile is skipped |
+| `appearance` | `decoration` (blur/shadow profile: laptops never blur, and drop shadows on battery) | the same profile is skipped |
 | `autostart` | `shell` and `launch` | once per session |
 
 Brightness and power can each be **paused** (see "Pausing the automation"
@@ -372,7 +372,12 @@ A bad value (a mode the monitor does not list, a scale of 0, a monitor that is
 not connected) is refused in words before anything is saved or sent. A mode or
 position that cannot be used when the monitors are next planned (it was valid
 when saved) falls back to the automatic one with a warning, never to a dead
-screen. A saved mode beats the battery refresh cap for that monitor.
+screen.
+
+On battery the 60 Hz cap holds for a saved mode too: the monitor keeps the saved
+size and scale, and gets its saved refresh rate back on AC. If that size has no
+mode within the cap, the automatic one is used, and a monitor with nothing
+within the cap keeps its saved mode.
 
 The file is read when the config loads, strictly: anything wrong refuses the
 whole file with a reason in the log, and the usual placement is used. It is
@@ -451,6 +456,12 @@ and the Lua config, so the panel and the command line cannot disagree.
 - **Cards.** Mode, scale, rank ("workspaces") and a "move to" choice for people
   who do not drag. A rank is "auto" until saved, because the effective order
   depends on the policy's primary monitor, which the panel cannot see.
+- **Blocked modes.** On battery the panel announces that modes above 60 Hz are
+  blocked and marks them `(blocked)`. They can still be picked: the choice is
+  saved and used on AC. The limit is the config's (`systems/display/plan.lua`),
+  published per output in `~/.local/state/hypr/monitor-limits.json` whenever it
+  plans the monitors, and passed on as `refresh_limit` by `list --json`. The open
+  panel checks that file each second, so the notice follows the power source.
 - **Changes on trial.** `set ... --confirm N` applies a change, remembers the
   saved state from before it, and schedules `aos hypr monitor revert` with a
   transient systemd timer, one unit per change (`aos-hypr-monitor-revert-<id>`,
@@ -473,7 +484,8 @@ and the Lua config, so the panel and the command line cannot disagree.
   `noctalia msg plugin alexos/hypr-layout:layout all drop 'NAME|right-of:eDP-1'`
   takes the same path as a drag.
 - **Colours** are palette roles (`primary`, `secondary`, `tertiary` with
-  `_container` fills), so the panel follows the theme. `ui.select` counts from 0.
+  `_container` fills), so the panel follows the theme. The battery notice is
+  the exception: always amber, to stand out. `ui.select` counts from 0.
 
 ### Time limits
 
@@ -530,7 +542,10 @@ debug file can select `system.*`.
 
 ## Window rules
 
-Rules are built from named pieces (`rules/compose.lua`):
+How to write one: [`lua/rules/README.md`](../../modules/hyprland/lua/rules/README.md).
+
+Rules are built from named pieces (`rules/compose.lua`). `rules/types.lua` lists
+every match field and effect, for completion in the editor:
 
 ```lua
 rule("Ferdium", { class = "^([Ff]erdium)$" }, t.float, c.size(0.60, 0.70))

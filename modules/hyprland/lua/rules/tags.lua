@@ -7,14 +7,16 @@
 --- The two halves go into different layers (see rules/init.lua): every tag
 --- is set first, then the group effects come, then app rules and dialogs
 --- override them where they are more specific.
+---
+--- How to write a rule: README.md, beside this file.
 
 local c = require("rules.compose")
 local t, rule = c.traits, c.rule
 
 ---@class rules.TagEntry
 ---@field tag string
----@field set { name: string, match: table }[]
----@field apply? { [1]: string, [integer]: table }  rule name, then pieces
+---@field set { name: string, match: rules.Match }[]
+---@field apply? { [1]: string, [integer]: rules.Piece }  rule name, then pieces
 
 ---@type rules.TagEntry[]
 local TAGS = {
@@ -125,8 +127,9 @@ for _, entry in ipairs(TAGS) do
   end
 
   if entry.apply then
-    local name = entry.apply[1]
-    effect_rules[#effect_rules + 1] = rule(name, { tag = entry.tag }, table.unpack(entry.apply, 2))
+    local name = entry.apply[1] --[[@as string]]
+    effect_rules[#effect_rules + 1] =
+      rule(name, { tag = entry.tag }, table.unpack(entry.apply, 2) --[[@as rules.Piece]])
   end
 end
 

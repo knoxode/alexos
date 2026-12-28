@@ -49,18 +49,24 @@ local function scale(mode)
 end
 
 --- The mode with the most pixels (then the highest refresh) between 720p and
---- 2160p and within the refresh ceiling.
+--- 2160p and within the refresh ceiling. With a size, only modes of that size.
 ---
 ---@param monitor ctx.Monitor
 ---@param max_refresh number
+---@param size? { width: integer, height: integer }
 ---@return { width: integer, height: integer, refresh_rate: number }|nil
-local function best_mode(monitor, max_refresh)
+local function best_mode(monitor, max_refresh, size)
   local best = nil
 
   for _, mode in ipairs(monitor.available_modes) do
-    local fits = mode.refresh_rate <= max_refresh and mode.height >= 720 and mode.height <= 2160
+    local fits
+    if size then
+      fits = mode.width == size.width and mode.height == size.height
+    else
+      fits = mode.height >= 720 and mode.height <= 2160
+    end
 
-    if fits then
+    if fits and mode.refresh_rate <= max_refresh then
       if not best then
         best = mode
       else
@@ -144,10 +150,12 @@ end
 ---@field monitor ctx.Monitor
 ---@field mode { width: integer, height: integer, refresh_rate: number }|nil
 ---@field scale number|nil
----@field saved boolean  the mode came from a saved preference
+---@field saved boolean  the monitor has a saved mode it offers
+---@field limit number|nil  the refresh rate ceiling that holds for it now
 
 --- What each monitor will run at: its saved mode and scale where it has them,
---- the automatic choice otherwise.
+--- the automatic choice otherwise. The battery refresh ceiling holds for a
+--- saved mode too: it keeps its size and gets the highest refresh rate allowed.
 ---
 ---@param ctx ctx.Context
 ---@return display.Choice[]
@@ -164,6 +172,10 @@ function M.choose(ctx)
       mode = M.saved_mode(monitor, device.mode)
       if mode then
         saved = true
+        if mode.refresh_rate > max_refresh then
+          -- A monitor with nothing under the ceiling keeps its saved mode.
+          mode = best_mode(monitor, max_refresh, mode) or best_mode(monitor, max_refresh) or mode
+        end
       else
         ops.warn("saved mode is not offered by the monitor, using the automatic one", { output = monitor.name, saved = device.mode })
       end
@@ -175,6 +187,8 @@ function M.choose(ctx)
       mode = mode,
       scale = mode and (device.scale or scale(mode)) or nil,
       saved = saved,
+      -- Not for a monitor that kept its saved mode for want of a slower one.
+      limit = not ctx.on_AC and mode and mode.refresh_rate <= max_refresh and max_refresh or nil,
     }
   end
 
@@ -230,17 +244,18 @@ end
 ---
 ---@param ctx ctx.Context
 ---@param opts? { force: boolean }  force: also plan monitors that already match (see systems.display declare)
----@return { kind: string, output: string, mode: string, position: string, scale: number }[]
+---@return { kind: string, output: string, mode: string, position: string, scale: number }[] actions
+---@return table<string, number> limits  the refresh rate ceiling of each output that has one
 function M.modes(ctx, opts)
   local count = #ctx.monitors
   if count == 0 then
-    return {}
+    return {}, {}
   end
 
   local setup, how = M.setup(ctx)
   if count > 2 and not setup then
     ops.debug("skipping monitor configuration: only 1-2 monitors are supported", { count = count })
-    return {}
+    return {}, {}
   end
 
   local choices = M.choose(ctx)
@@ -259,9 +274,10 @@ function M.modes(ctx, opts)
     ops.debug("using a saved setup", { how = how, monitors = count })
   end
 
-  local actions = {}
+  local actions, limits = {}, {}
   for _, choice in ipairs(choices) do
     local monitor, mode = choice.monitor, choice.mode
+    limits[monitor.name] = choice.limit
 
     if mode then
       local action = {
@@ -283,7 +299,7 @@ function M.modes(ctx, opts)
     end
   end
 
-  return actions
+  return actions, limits
 end
 
 return M

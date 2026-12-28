@@ -4,33 +4,38 @@
 --- (later pieces win on a clash):
 ---
 ---   rule("Qalculate", { class = "io.github.Qalculate.qalculate-qt" },
----     t.panel, t.pinned, size(0.25, 0.90), { move = { ... } })
+---     t.panel, t.pinned, c.size(0.25, 0.90), { move = { ... } })
 ---
---- A piece is either a trait (a named bundle of properties, below) or a
---- plain table of properties. Traits describe what a window should look like
---- or how a known problem is worked around, so an app is a short list of
---- those, not a copy of their properties.
+--- A piece is a trait (a named one, below), c.size, c.opacity, or a plain table
+--- of effects. README.md here shows how to write each; types.lua lists every
+--- match field and effect.
 
 local M = {}
 
---- Opacity that overrides every other opacity rule (active, inactive,
---- fullscreen): the window is never made transparent.
-local OPAQUE = "1.0 override 1.0 override 1.0 override"
-
----@alias rules.Piece table<string, any>
-
---- Named bundles of properties.
----@type table<string, rules.Piece>
+--- Ready-made pieces, used as `t.<name>`. To add one, give it a name and a
+--- comment here: both then show up when you type `t.` in a rules file.
+---@class rules.Traits
 M.traits = {
+  --- Float the window.
   float = { float = true },
-  centered = { center = true },
-  pinned = { pin = true },
-  no_blur = { no_blur = true },
-  fullscreen = { fullscreen = true },
-  opaque = { opacity = OPAQUE },
 
-  --- A floating, slightly transparent window with no blur: the look of
-  --- settings windows and small utilities. Add `centered` to center it.
+  --- Center the window. For floating windows.
+  centered = { center = true },
+
+  --- Show the window on every workspace. For floating windows.
+  pinned = { pin = true },
+
+  --- No blur behind the window.
+  no_blur = { no_blur = true },
+
+  --- Open fullscreen.
+  fullscreen = { fullscreen = true },
+
+  --- Never transparent, whatever other opacity rules say.
+  opaque = { opacity = "1.0 override 1.0 override 1.0 override" },
+
+  --- The look of settings windows and small utilities: floating, 0.8 opacity,
+  --- no blur, focused when the app asks. Add `t.centered` to center it.
   panel = {
     float = true,
     opacity = 0.8,
@@ -39,12 +44,14 @@ M.traits = {
   },
 }
 
---- A window size as fractions of the monitor.
+--- Window size as a share of the monitor, for floating windows.
 ---
----   size(0.5, 0.5)  -->  { size = { "monitor_w * 0.50", "monitor_h * 0.50" } }
+--- ```lua
+--- c.size(0.90, 0.40) -- 90% of its width, 40% of its height
+--- ```
 ---
----@param width number
----@param height number
+---@param width number  0 to 1
+---@param height number  0 to 1
 ---@return rules.Piece
 function M.size(width, height)
   return {
@@ -55,18 +62,36 @@ function M.size(width, height)
   }
 end
 
+--- Window opacity: 0 is invisible, 1 is solid.
+---
+--- ```lua
+--- c.opacity(0.8) -- always
+--- c.opacity("0.9 0.7") -- focused, not focused
+--- c.opacity("0.9 0.7 1.0") -- focused, not focused, fullscreen
+--- c.opacity("0.6 override 0.6 override") -- exactly 0.6
+--- ```
+---
+--- The value is multiplied by the global opacity settings. `override` after a
+--- number uses that number as it is.
+---
 ---@param value string|number
 ---@return rules.Piece
 function M.opacity(value)
   return { opacity = value }
 end
 
---- Build a rule from a name, a match and pieces.
+--- Build a rule: a name, which windows it is for, then any number of pieces.
+--- When two pieces set the same thing, the later one wins.
 ---
----@param name string
----@param match table
----@param ... rules.Piece
----@return table
+--- ```lua
+--- rule("Calculator", { class = "^(org.gnome.Calculator)$" },
+---   t.float, t.centered, c.size(0.25, 0.50), { border_size = 0 })
+--- ```
+---
+---@param name string  Unique among all rules
+---@param match rules.Match  See `hyprctl clients` for the values
+---@param ... rules.Piece  `t.<trait>`, `c.size()`, `c.opacity()` or a table of effects
+---@return HL.WindowRuleSpec
 function M.rule(name, match, ...)
   local built = { name = name, match = match }
 
